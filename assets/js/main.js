@@ -16,6 +16,7 @@ import * as sales from './views/sales.js';
 import * as purchases from './views/purchases.js';
 import * as efatura from './views/efatura.js';
 import * as imobilizado from './views/assets.js';
+import { attachHelp, helpKey } from './help.js';
 
 export const state = { company: null, info: null, year: null, companies: [] };
 
@@ -159,12 +160,14 @@ async function route_() {
       await refreshInfo();
       if (my !== routing) return;
     }
+    currentHelp = null;
     const section = parts[2] || 'painel';
     const mod = ROUTES[section];
     renderChrome(parts.slice(2).join('/'));
     view.innerHTML = '<div class="loading">A carregar…</div>';
     if (!mod) { view.innerHTML = '<div class="empty">Página não encontrada.</div>'; return; }
     await mod.render({ view, section, params: parts.slice(3), query, state });
+    if (my === routing) { currentHelp = helpKey(section, parts.slice(3)); attachHelp(view, currentHelp); }
     view.focus({ preventScroll: true });
   } catch (err) {
     if (err.auth) { view.innerHTML = ''; return; }
@@ -173,6 +176,10 @@ async function route_() {
   }
 }
 let companyLoad = null;
+// ajuda contextual: os ecrãs que se redesenham sozinhos (ex.: depois de guardar) voltam a receber o botão "?"
+let currentHelp = null;
+new MutationObserver(() => { if (currentHelp) attachHelp(document.getElementById('view'), currentHelp); })
+  .observe(document.getElementById('view'), { childList: true });
 export const rerender = route_;
 
 // ---------------------------------------------------------------- palavra-passe de acesso (opcional)

@@ -65,7 +65,7 @@ A geração dos DFE e o envio pelo Middleware existem desde a v0.5. Falta a homo
 ## Fase 3 — produto
 
 - Versão portátil feita (v0.7): pasta com PHP incluído e lançador "Abrir IDEIA", sem instalação. Falta assinar os binários (Windows SmartScreen, macOS Gatekeeper) para não aparecer o aviso na primeira abertura.
-- Encriptação opcional do ficheiro `.ideia`.
+- Cópias `.ideia` encriptadas (AES-256-GCM) feitas na v0.7.1. O ficheiro de trabalho continua em claro (ver [13-avaliacao-qualidade](13-avaliacao-qualidade.md)).
 - Migrações de esquema automáticas e testadas.
 - Módulos: centros de custo (campo `cost_center` já existe), declarações (Modelo 1B, IUR/IRPC) com exportação.
 - Sincronização opcional de cópias para uma pasta na cloud escolhida pelo utilizador.

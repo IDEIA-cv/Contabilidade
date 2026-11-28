@@ -270,7 +270,19 @@ details summary { cursor: pointer; color: var(--primary); }
 /* Perfil "só leitura": esconde os botões que alteram dados (o servidor recusa-os de qualquer forma) */
 body[data-role="leitura"] .content button.primary:not(.ro-ok),
 body[data-role="leitura"] .content button.danger,
-body[data-role="leitura"] .content :is(#new, #edit, #delete, #del, #cancel, #pay, #pay-all, #credit, #link, #copy, #issue, #register, #reverse, #validate, #dispose, #unpost, #post, #restore, #create, #logo-rm, #new-sup, #new-cust, #new-fam, #fams, #send-sel, #send-all, #ef-send, #match, #exclude, #add-line),
+body[data-role="leitura"] .content :is(#new, #edit, #delete, #del, #cancel, #pay, #pay-all, #credit, #link, #copy, #issue, #register, #reverse, #validate, #dispose, #unpost, #post, #restore, #create, #backup, #logo-rm, #new-sup, #new-cust, #new-fam, #fams, #send-sel, #send-all, #ef-send, #match, #exclude, #add-line),
 body[data-role="leitura"] .content :is([data-edit], [data-del], [data-pay], [data-new], [data-from], [data-convert], [data-unlink], [data-undo], [data-lock], [data-close], [data-sub]) { display: none !important; }
 /* Ações reservadas ao contabilista: escondidas para colaboradores e só leitura */
 body:is([data-role="colaborador"], [data-role="leitura"]) .content [data-admin] { display: none !important; }
+
+/* ajuda contextual (?) — assets/js/help.js */
+.help-btn { margin-left: 10px; width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 50%; font-size: 14px; font-weight: 700; vertical-align: middle; color: var(--primary); }
+.help-btn[aria-expanded="true"] { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+.help-panel { border-left: 4px solid var(--primary); margin-bottom: 16px; }
+.help-panel .help-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.help-panel h2 { margin: 0; font-size: 16px; }
+.help-panel h3 { font-size: 14px; margin: 12px 0 4px; }
+.help-panel ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.help-panel dl { margin: 0; display: grid; gap: 6px; }
+.help-panel dt { font-weight: 600; }
+.help-panel dd { margin: 0 0 0 12px; color: var(--muted); }

@@ -27,7 +27,7 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | `ping` | GET | — | versão da aplicação, PHP e SQLite |
 | `companies.list` | GET | — | lista de empresas (id, nome, NIF, exercícios, tamanho, data de alteração) |
 | `companies.create` | POST | `name`, `nif`, `year`, `address`, `city`, `regime` | empresa criada |
-| `companies.restore` | POST | ficheiro `.ideia` | empresa restaurada (sempre com id novo) |
+| `companies.restore` | POST | ficheiro `.ideia`; `password` se for uma cópia encriptada | empresa restaurada (sempre com id novo) |
 | `portfolio` | GET | — | carteira: KPIs e alertas de todas as empresas |
 
 ## Empresa, plano e terceiros
@@ -215,6 +215,7 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `imports.list` | GET | — histórico de importações |
 | `backup.create` | POST | — grava cópia em `backup_dir` |
 | `backup.download` | GET | — descarrega cópia `.ideia` |
+| `backup.encrypted` | POST | `password` (mín. 8) — descarrega cópia encriptada (AES-256-GCM, `IDEIAENC` no início); permitido ao perfil só leitura |
 | `saft.export` | GET | `year`, `type` (C contabilidade, F completo) — descarrega `SAFT_CV_<NIF>_<ano>_<tipo>.xml` |
 | `saft.validate` | GET | `year`, `type` — `{ok, errors[]}` contra o XSD SAF-T CV 1.01_01 |
 | `saft.preview` | POST | ficheiro XML (ou `.gz`) |

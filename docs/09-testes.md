@@ -32,7 +32,7 @@ php tests/run.php
 | `PagingTest.php` | Extrato e diário paginados iguais à versão completa |
 | `ImportStatsTest.php` | SAF-T (pré-visualização, conflitos, importação com abertura), CSV (erros e tudo-ou-nada), exportação SAF-T, painel, rácios, orçamento, fórmulas |
 
-Estado atual: **70 testes, todos a passar**.
+Estado atual: **72 testes, todos a passar**.
 
 ## Teste no browser (Playwright)
 

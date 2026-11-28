@@ -44,20 +44,17 @@ export const api = {
   },
 
   /** Descarrega um ficheiro gerado pela API; um erro (ex.: filtros sem documentos) chega como exceção com a mensagem. */
-  async download(action, params = {}, fallbackName = 'ficheiro') {
-    const res = await fetch(url(action, { c: this.company, ...params }));
-    if ((res.headers.get('Content-Type') || '').includes('application/json')) return parse(res);
-    if (!res.ok) throw new Error(`Erro do servidor (HTTP ${res.status}).`);
-    const cd = res.headers.get('Content-Disposition') || '';
-    const m = cd.match(/filename\*=UTF-8''([^;]+)/) || cd.match(/filename="([^"]+)"/);
-    const name = m ? decodeURIComponent(m[1]) : fallbackName;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(await res.blob());
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    return name;
+  download(action, params = {}, fallbackName = 'ficheiro') {
+    return save(fetch(url(action, { c: this.company, ...params })), fallbackName);
+  },
+
+  /** Como download, mas por POST (ex.: dados que não devem ir no endereço, como uma palavra-passe). */
+  downloadPost(action, body = {}, fallbackName = 'ficheiro') {
+    return save(fetch(url(action, { c: this.company }), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'IDEIA' },
+      body: JSON.stringify(body),
+    }), fallbackName);
   },
 
   /** URL para descarregar ficheiros (SAF-T, cópias, modelos). */
@@ -65,3 +62,19 @@ export const api = {
     return url(action, { c: this.company, ...params });
   },
 };
+
+async function save(request, fallbackName) {
+  const res = await request;
+  if ((res.headers.get('Content-Type') || '').includes('application/json')) return parse(res);
+  if (!res.ok) throw new Error(`Erro do servidor (HTTP ${res.status}).`);
+  const cd = res.headers.get('Content-Disposition') || '';
+  const m = cd.match(/filename\*=UTF-8''([^;]+)/) || cd.match(/filename="([^"]+)"/);
+  const name = m ? decodeURIComponent(m[1]) : fallbackName;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await res.blob());
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return name;
+}

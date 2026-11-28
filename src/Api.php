@@ -24,7 +24,7 @@ final class Api
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
-    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.login'];
+    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.login', 'backup.encrypted'];
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
@@ -194,7 +194,7 @@ final class Api
                 return Companies::create($in);
             case 'companies.restore':
                 [$tmp, $name] = self::upload();
-                return Companies::restore($tmp, $name);
+                return Companies::restore($tmp, $name, (string) ($in['password'] ?? ''));
             case 'portfolio':
                 return Stats::portfolio();
             case 'company.info':
@@ -583,6 +583,9 @@ final class Api
                 $id = basename($db->path, '.ideia');
                 $file = Companies::backup($id);
                 return new Download(file_get_contents($file), basename($file), 'application/octet-stream');
+            case 'backup.encrypted':
+                [$content, $name] = Companies::encryptedBackup(basename($db->path, '.ideia'), (string) ($in['password'] ?? ''));
+                return new Download($content, $name, 'application/octet-stream');
 
             // ---------------------------------------------------------------- SAF-T e importação
             case 'saft.export':

@@ -67,19 +67,31 @@ function createDialog() {
 }
 
 function restoreDialog() {
-  modal({
+  const { el } = modal({
     title: 'Abrir cópia de uma empresa',
     body: `<p class="muted">Escolha um ficheiro <span class="mono">.ideia</span> (por exemplo, uma cópia trazida de outro computador). É adicionado como uma nova empresa; nada é substituído.</p>
-      <input type="file" name="file" accept=".ideia">`,
+      <input type="file" name="file" accept=".ideia" aria-label="Ficheiro da cópia">
+      <div class="form" id="enc-pw" hidden style="margin-top:12px"><p class="alert info small wide">Esta cópia está encriptada. Indique a palavra-passe escolhida quando a cópia foi feita.</p>
+        <label class="wide">Palavra-passe da cópia<input type="password" name="password" autocomplete="off"></label></div>`,
     actions: [
       { label: 'Cancelar' },
       { label: 'Abrir', primary: true, onClick: async (el) => {
         const f = el.querySelector('input[type=file]').files[0];
         if (!f) throw new Error('Escolha um ficheiro.');
-        const r = await api.upload('companies.restore', f);
+        const pw = el.querySelector('[name=password]').value;
+        if (!el.querySelector('#enc-pw').hidden && !pw) throw new Error('Indique a palavra-passe da cópia.');
+        const r = await api.upload('companies.restore', f, pw ? { password: pw } : {});
         toast(`Empresa "${r.name}" aberta.`, 'good');
         go(`c/${r.id}/painel`);
       } },
     ],
   });
+  // as cópias encriptadas começam por "IDEIAENC": pede a palavra-passe só quando é preciso
+  el.querySelector('input[type=file]').onchange = async (e) => {
+    const f = e.target.files[0];
+    const head = f ? new TextDecoder().decode(await f.slice(0, 8).arrayBuffer()) : '';
+    const box = el.querySelector('#enc-pw');
+    box.hidden = head !== 'IDEIAENC';
+    if (!box.hidden) box.querySelector('input').focus();
+  };
 }

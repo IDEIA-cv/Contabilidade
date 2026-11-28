@@ -72,7 +72,8 @@ async function company({ view }) {
           ${info.logo ? '<button id="logo-rm" data-admin>Retirar</button>' : ''}<span class="muted small">PNG ou JPG, até 300 KB</span></div></div>
       <div class="card"><h2>Cópias de segurança e mudança de computador</h2>
         <p class="muted">A cópia é um ficheiro <span class="mono">.ideia</span> completo e verificado. Para usar noutro computador (PC ou Mac), instale a aplicação, vá a Empresas → "Abrir cópia" e escolha o ficheiro.</p>
-        <div class="toolbar"><a class="btn primary" href="${api.href('backup.download')}">Descarregar cópia (.ideia)</a><button id="backup">Guardar cópia na pasta de cópias</button></div>
+        <div class="toolbar"><a class="btn primary" href="${api.href('backup.download')}">Descarregar cópia (.ideia)</a><button id="backup-enc">Descarregar cópia encriptada</button><button id="backup">Guardar cópia na pasta de cópias</button></div>
+        <p class="small muted" style="margin-top:6px">Use a cópia encriptada quando a cópia sai do escritório (email, nuvem, disco externo): só abre com a palavra-passe que escolher.</p>
         <div class="alert info small" style="margin-top:12px">Não trabalhe com o ficheiro dentro de pastas sincronizadas (Google Drive, OneDrive, Dropbox): guarde lá apenas as cópias.</div>
         <h3 style="margin-top:16px">Integridade</h3>
         ${chain.ok ? `<div class="alert good">Cadeia de integridade válida: ${chain.count} lançamento(s) validados verificados.</div>` : `<div class="alert bad">A cadeia de integridade está quebrada no lançamento ${chain.broken_at}. O ficheiro pode ter sido alterado fora da aplicação.</div>`}
@@ -98,6 +99,7 @@ async function company({ view }) {
     try { await api.upload('company.logo', f); toast('Logótipo guardado.', 'good'); company({ view }); } catch (err) { toast(err.message, 'bad'); }
   };
   view.querySelector('#logo-rm')?.addEventListener('click', async () => { await api.post('company.logo', { remove: true }); toast('Logótipo retirado.'); company({ view }); });
+  view.querySelector('#backup-enc').onclick = encryptedBackupDialog;
   view.querySelector('#backup').onclick = async () => {
     try { const r = await api.post('backup.create'); toast('Cópia guardada em ' + r.file, 'good'); } catch (err) { toast(err.message, 'bad'); }
   };
@@ -153,3 +155,23 @@ async function inventoryCard(box, fy, date = '') {
   });
 }
 
+
+/** Cópia encriptada (AES-256): a palavra-passe vai no corpo do pedido (POST), nunca no endereço. */
+function encryptedBackupDialog() {
+  modal({
+    title: 'Descarregar cópia encriptada',
+    body: `<p class="muted">A cópia fica protegida com a palavra-passe que escolher (AES-256). Guarde-a num local seguro: <b>sem a palavra-passe, a cópia não pode ser aberta por ninguém, nem pela IDEIA</b>.</p>
+      <div class="form"><label class="wide">Palavra-passe (mínimo 8 caracteres)<input type="password" name="password" autocomplete="new-password" minlength="8"></label>
+      <label class="wide">Repita a palavra-passe<input type="password" name="password2" autocomplete="new-password"></label></div>`,
+    actions: [
+      { label: 'Cancelar' },
+      { label: 'Descarregar', primary: true, onClick: async (el) => {
+        const pw = el.querySelector('[name=password]').value;
+        if (pw.length < 8) throw new Error('A palavra-passe deve ter pelo menos 8 caracteres.');
+        if (pw !== el.querySelector('[name=password2]').value) throw new Error('As duas palavras-passe não são iguais.');
+        const name = await api.downloadPost('backup.encrypted', { password: pw }, 'copia-encriptada.ideia');
+        toast('Cópia encriptada descarregada: ' + name, 'good');
+      } },
+    ],
+  });
+}

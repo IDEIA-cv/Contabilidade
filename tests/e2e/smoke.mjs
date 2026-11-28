@@ -374,6 +374,40 @@ console.log('ok', '23-impressao');
   }
 }
 
+// ajuda contextual (?) e cópia encriptada: descarregar com palavra-passe e abrir de novo como empresa nova
+{
+  await visit(`${c}/relatorios/balanco`, '29-ajuda-fechada', '.help-btn');
+  await page.click('.help-btn');
+  await page.waitForSelector('.help-panel:not([hidden])');
+  if (!(await page.innerText('.help-panel')).includes('ativo')) errors.push('[ajuda] painel do balanço sem o texto esperado');
+  await page.screenshot({ path: `${OUT}29-ajuda-balanco.png`, fullPage: false });
+  for (const p of ['lancamentos', 'contas', 'iva', 'exercicios', 'reconciliacao?account=121', 'imobilizado']) {
+    await visit(`${c}/${p}`, '29-ajuda-' + p.split('?')[0], '.help-btn');
+  }
+  await page.click('.help-btn');
+  await page.click('.help-close');
+  if (await page.isVisible('.help-panel')) errors.push('[ajuda] o painel não fechou');
+  console.log('ok', '29-ajuda-contextual');
+
+  await visit(`${c}/empresa`, '30-empresa', '#backup-enc');
+  await page.click('#backup-enc');
+  await page.fill('.modal [name=password]', 'cofre-e2e-1');
+  await page.fill('.modal [name=password2]', 'cofre-e2e-1');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.modal button.primary')]);
+  const encPath = `${OUT}copia-encriptada.ideia`;
+  await dl.saveAs(encPath);
+  if (readFileSync(encPath).subarray(0, 8).toString() !== 'IDEIAENC') errors.push('[cópia encriptada] o ficheiro não está encriptado');
+  await page.goto(`${BASE}/#/`);
+  await page.click('#restore');
+  await page.setInputFiles('.modal input[type=file]', encPath);
+  await page.waitForSelector('.modal #enc-pw:not([hidden])');
+  await page.fill('.modal [name=password]', 'cofre-e2e-1');
+  await page.screenshot({ path: `${OUT}30-abrir-copia-encriptada.png`, fullPage: false });
+  await page.click('.modal button.primary');
+  await page.waitForSelector('.kpi');
+  console.log('ok', '30-copia-encriptada');
+}
+
 await browser.close();
 if (errors.length) {
   console.error('\nERROS:\n' + errors.join('\n'));

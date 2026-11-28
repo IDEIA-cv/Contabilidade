@@ -23,11 +23,11 @@ export async function render({ view, query }) {
       <div class="kpi"><div class="label">Resultado ${label}</div><div class="value">${money(Math.abs(r.resultado))}</div></div>
     </div>
     <div class="grid cols-2">
-      <div class="card"><h2>Por código de IVA <span><button class="icon-btn small" data-xlsx="t1">Excel</button> <button class="icon-btn small" data-csv="t1">CSV</button></span></h2><div class="table-wrap"><table id="t1">
+      <div class="card"><h2>Por código de IVA <span><button class="icon-btn small" data-xlsx="t1">Excel</button> <button class="icon-btn small" data-csv="t1">CSV</button></span></h2><div class="table-wrap" tabindex="0" role="region" aria-label="IVA por código"><table id="t1">
         <thead><tr><th>Código</th><th>Descrição</th><th class="num">Taxa</th><th class="num">Base</th><th class="num">IVA</th></tr></thead>
         <tbody>${r.by_code.map((c) => `<tr><td class="mono">${esc(c.vat_code)}</td><td>${esc(c.name)}</td><td class="num">${(c.rate_bp / 100).toFixed(0)}%</td><td class="num">${money(c.base)}</td><td class="num">${money(c.vat)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sem linhas com código de IVA.</td></tr>'}</tbody></table></div>
         <p class="muted small">A base vem do campo "Base IVA" das linhas. Preencha-o nos lançamentos para obter este mapa.</p></div>
-      <div class="card"><h2>Por cliente / fornecedor <span><button class="icon-btn small" data-xlsx="t2">Excel</button> <button class="icon-btn small" data-csv="t2">CSV</button></span></h2><div class="table-wrap"><table id="t2">
+      <div class="card"><h2>Por cliente / fornecedor <span><button class="icon-btn small" data-xlsx="t2">Excel</button> <button class="icon-btn small" data-csv="t2">CSV</button></span></h2><div class="table-wrap" tabindex="0" role="region" aria-label="IVA por cliente e fornecedor"><table id="t2">
         <thead><tr><th>NIF</th><th>Nome</th><th>Tipo</th><th class="num">Base</th><th class="num">IVA</th></tr></thead>
         <tbody>${r.by_party.map((p) => `<tr><td class="mono">${esc(p.nif || '')}</td><td>${esc(p.name)}</td><td>${p.kind === 'liquidado' ? 'Vendas' : 'Compras'}</td><td class="num">${money(p.base)}</td><td class="num">${money(p.vat)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sem dados por terceiro.</td></tr>'}</tbody></table></div></div>
     </div>
