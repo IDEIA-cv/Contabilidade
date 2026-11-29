@@ -1,0 +1,59 @@
+<?php
+// Avisos do relatório de testes funcionais de 28/11/2026 (N4, H4, N5, D3, N10, N11).
+use Ideia\Ledger;
+use Ideia\Reports;
+use Ideia\Sales;
+use Ideia\Stats;
+
+return [
+    'N4: balanço separa clientes por terceiro (saldo credor de um cliente vai para o passivo)' => function () {
+        $db = demoCompany();
+        $a = Ledger::saveThirdParty($db, ['name' => 'Mercearia', 'nif' => '111111112', 'kind' => 'C']);
+        $b = Ledger::saveThirdParty($db, ['name' => 'Hotel', 'nif' => '111111113', 'kind' => 'C']);
+        Ledger::saveEntry($db, ['date' => '2025-05-02', 'journal' => 'VEN', 'description' => 'Venda Mercearia', 'validate' => true, 'lines' => [
+            ['account' => '211', 'debit' => '23000', 'third_party' => $a['id']], ['account' => '721', 'credit' => '23000'],
+        ]]);
+        Ledger::saveEntry($db, ['date' => '2025-05-03', 'journal' => 'BCO', 'description' => 'Hotel paga a mais', 'validate' => true, 'lines' => [
+            ['account' => '121', 'debit' => '11500'], ['account' => '211', 'credit' => '11500', 'third_party' => $b['id']],
+        ]]);
+        $bs = Reports::balanceSheet($db, 2025);
+        $line = static function (string $sec, string $label) use ($bs): int {
+            foreach ($bs['sections'] as $s) {
+                foreach ($s['key'] === $sec ? $s['lines'] : [] as $l) {
+                    if ($l['label'] === $label) {
+                        return (int) $l['value'];
+                    }
+                }
+            }
+            return -1;
+        };
+        same(2300000, $line('ac', 'Clientes'), 'ativo mostra o que a Mercearia deve');
+        same(1150000, $line('pc', 'Outras contas a pagar'), 'saldo a favor do Hotel no passivo');
+        same(0, $bs['difference']);
+    },
+    'N5: caixa negativa vai para o passivo e aparece como alerta no painel' => function () {
+        $db = demoCompany();
+        Ledger::saveEntry($db, ['date' => '2025-05-10', 'journal' => 'CXA', 'description' => 'Despesa em numerário', 'validate' => true, 'lines' => [
+            ['account' => '622', 'debit' => '13800'], ['account' => '111', 'credit' => '13800'],
+        ]]);
+        $bs = Reports::balanceSheet($db, 2025);
+        $pc = array_column(array_values(array_filter($bs['sections'], fn($s) => $s['key'] === 'pc'))[0]['lines'], 'value', 'label');
+        same(1380000, (int) $pc['Caixa e bancos com saldo credor']);
+        same(0, $bs['difference']);
+        $neg = Stats::dashboard($db, 2025)['negative_cash'];
+        same('111', $neg[0]['account'] ?? null);
+        same(-1380000, (int) $neg[0]['balance']);
+    },
+    'H4: painel de vendas não abate documentos pagos a mais (igual à lista de dívidas)' => function () {
+        [$db, $cli, $prod] = salesSetup();
+        $other = Ledger::saveThirdParty($db, ['name' => 'Hotel', 'nif' => '111111113', 'kind' => 'C']);
+        $ft1 = Sales::save($db, ['type' => 'FT', 'date' => '2025-04-02', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '2']]]);
+        $ft2 = Sales::save($db, ['type' => 'FT', 'date' => '2025-04-02', 'third_party' => $other['id'], 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '1']]]);
+        $rc = Sales::pay($db, (int) $ft2['id'], ['date' => '2025-04-10', 'amount' => '977,50', 'payment_method' => 'TB']);
+        // simula um documento com saldo negativo (pago a mais)
+        $db->run('UPDATE sales_settlements SET amount_cents = amount_cents + 50000 WHERE receipt_id = ?', [$rc['id']]);
+        $debt = array_sum(array_column(Sales::debtors($db)['rows'], 'open'));
+        same(195500, $debt);
+        same($debt, Sales::summary($db, 2025)['open']);
+    },
+];
