@@ -118,7 +118,7 @@ async function editor({ view, params, query }) {
         <span class="muted small">${readonly ? 'Pode acrescentar documentos a um lançamento validado, mas não retirá-los.' : 'Os documentos escolhidos antes de guardar são anexados quando gravar o lançamento.'}</span></div>
     </div>
     <div class="toolbar no-print" style="justify-content:flex-end">
-      ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted" style="margin-right:auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger">Estornar</button>'}<button data-print>Imprimir</button>`
+      ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted" style="margin-right:auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger" data-admin>Estornar</button>'}<button data-print>Imprimir</button>`
         : `${id ? '<button id="delete" class="danger">Apagar rascunho</button>' : ''}<button id="save">Guardar rascunho</button><button class="primary" id="validate">Validar</button>`}
     </div>`;
 

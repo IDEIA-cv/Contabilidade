@@ -13,7 +13,7 @@ use Ideia\Saft\Importer;
 final class Api
 {
     /** Ações que não precisam de empresa aberta. */
-    private const GLOBAL = ['ping', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
+    private const GLOBAL = ['ping', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
 
     /** Ações disponíveis sem sessão iniciada (quando há palavra-passe). */
     private const PUBLIC = ['ping', 'auth.status', 'auth.login'];
@@ -21,14 +21,16 @@ final class Api
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
         'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'fiscal.save', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
-        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost'];
+        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost',
+        // operações fiscais irreversíveis (relatório de testes, N10)
+        'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
     private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.login', 'backup.encrypted'];
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
-        'ping', 'auth.status', 'auth.users', 'system.check', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
+        'ping', 'auth.status', 'auth.users', 'auth.log', 'system.check', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
         'reports.trial', 'reports.ledger', 'reports.journal', 'reports.balance', 'reports.income', 'vat.settlement',
         'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms',
         'chain.verify', 'audit.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
@@ -175,6 +177,8 @@ final class Api
                 return Auth::setup((string) ($in['username'] ?? ''), (string) ($in['name'] ?? ''), (string) ($in['password'] ?? ''));
             case 'auth.users':
                 return ['users' => Auth::users(), 'roles' => Auth::ROLES];
+            case 'auth.log':
+                return Auth::accessLog();
             case 'auth.user_save':
                 return Auth::saveUser($in);
             case 'auth.user_delete':

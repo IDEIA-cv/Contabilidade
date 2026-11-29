@@ -5,6 +5,7 @@ use Ideia\Reports;
 use Ideia\Sales;
 use Ideia\Stats;
 use Ideia\Vat;
+use Ideia\Auth;
 
 return [
     'N4: balanço separa clientes por terceiro (saldo credor de um cliente vai para o passivo)' => function () {
@@ -98,5 +99,25 @@ return [
         $r2 = \Ideia\Companies::restore($tmp, 'adulterada.ideia');
         same(false, $r2['chain_ok']);
         @unlink($tmp);
+    },
+
+    'N10: palavras-passe fáceis recusadas e acessos no registo' => function () {
+        Auth::actAs(null);
+        foreach (['123456', '12345678', 'abcdefgh', 'aaaaaaaa', 'Password', 'joana2025x'] as $weak) {
+            throws(fn() => Auth::checkPassword($weak, 'joana'), '');
+        }
+        Auth::checkPassword('sal-e-mar-24', 'joana');
+        Auth::setup('chefe', 'Chefe', 'segredo-forte');
+        Auth::saveUser(['username' => 'rui', 'name' => 'Rui', 'role' => 'colaborador', 'password' => 'colab-123']);
+        Auth::logout();
+        try { Auth::login('rui', 'errada-000'); } catch (\Ideia\UserError) {}
+        Auth::login('chefe', 'segredo-forte');
+        $events = array_column(Auth::accessLog(), 'event');
+        foreach (['acessos.ativados', 'utilizador.criado', 'saida', 'entrada.falhada', 'entrada'] as $ev) {
+            check(in_array($ev, $events, true), "registo de acessos tem $ev");
+        }
+        same('entrada', $events[0]);
+        Auth::disable('segredo-forte');
+        Auth::actAs(null);
     },
 ];

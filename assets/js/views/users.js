@@ -18,7 +18,7 @@ export async function accessCard(box, onChange) {
       <div class="form" id="setup">
         <label>Nome de utilizador<input name="username" autocomplete="username" placeholder="ex.: ana"></label>
         <label>Nome completo<input name="name" autocomplete="name"></label>
-        <label>Palavra-passe<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 6 caracteres"></label>
+        <label>Palavra-passe<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label>
         <label>Repetir<input type="password" name="password2" autocomplete="new-password"></label></div>
       <div class="toolbar" style="margin-top:10px"><button class="primary" id="setup-go">Ativar acessos</button></div>`;
     box.querySelector('#setup-go').onclick = async () => {
@@ -41,14 +41,14 @@ export async function accessCard(box, onChange) {
     ${isAdmin ? `<div class="table-wrap"><table id="users"><caption class="sr-only">Utilizadores</caption><thead><tr><th>Utilizador</th><th>Nome</th><th>Perfil</th><th>Última entrada</th><th></th></tr></thead><tbody>
       ${data.users.map((u) => `<tr><td class="mono">${esc(u.username)}${u.active ? '' : ' <span class="badge">Desativado</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.role_name)}</td><td class="small">${esc(u.last_login || '—')}</td>
         <td><button data-edit="${esc(u.username)}">Alterar</button>${u.username !== me.username ? ` <button class="danger" data-del="${esc(u.username)}">Apagar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
-      <div class="toolbar" style="margin-top:10px"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button class="danger" id="acc-off">Desligar acessos</button></div>
+      <div class="toolbar" style="margin-top:10px"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button id="acc-log">Registo de acessos</button><button class="danger" id="acc-off">Desligar acessos</button></div>
       <ul class="small muted" style="margin-top:10px">${Object.entries(data.roles).map(([k, r]) => `<li><b>${esc(r.name)}</b>: ${esc(r.help || ROLE_HELP[k])}</li>`).join('')}</ul>`
       : `<p class="muted small">${esc(ROLE_HELP[auth.role] || '')} Os utilizadores são geridos pelo administrador.</p><div class="toolbar"><button id="pw-mine">Mudar a minha palavra-passe</button></div>`}`;
 
   box.querySelector('#pw-mine').onclick = () => modal({
     title: 'Mudar a minha palavra-passe',
     body: `<div class="form"><label class="wide">Palavra-passe atual<input type="password" name="current" autocomplete="current-password"></label>
-      <label>Nova palavra-passe<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 6 caracteres"></label><label>Repetir<input type="password" name="password2" autocomplete="new-password"></label></div>`,
+      <label>Nova palavra-passe<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label><label>Repetir<input type="password" name="password2" autocomplete="new-password"></label></div>`,
     actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
       const f = formData(el);
       if (f.password !== f.password2) throw new Error('As duas palavras-passe não são iguais.');
@@ -57,6 +57,22 @@ export async function accessCard(box, onChange) {
     } }],
   });
   if (!isAdmin) return;
+
+  const EVENTS = { entrada: 'Entrou', saida: 'Saiu', 'entrada.falhada': 'Tentativa de entrada falhada', 'entrada.recusada': 'Entrada recusada (utilizador desativado)',
+    'utilizador.bloqueado': 'Bloqueado por tentativas falhadas', 'acessos.ativados': 'Acessos ativados', 'acessos.desligados': 'Acessos desligados',
+    'utilizador.criado': 'Utilizador criado', 'utilizador.alterado': 'Utilizador alterado', 'utilizador.apagado': 'Utilizador apagado', 'palavra_passe.alterada': 'Mudou a sua palavra-passe' };
+  const fmtTs = (ts) => `${ts.slice(8, 10)}/${ts.slice(5, 7)}/${ts.slice(0, 4)} ${ts.slice(11, 16)}`;
+  const detail = (d) => d ? Object.entries(d).map(([k, v]) => `${k.replace('_', ' ')}: ${v === true ? 'sim' : v === false ? 'não' : v}`).join(' · ') : '';
+  box.querySelector('#acc-log').onclick = async () => {
+    const rows = await api.get('auth.log');
+    modal({
+      title: 'Registo de acessos',
+      body: `<p class="muted small">Entradas, saídas, tentativas falhadas e alterações aos utilizadores, do mais recente para o mais antigo (últimos 300).</p>
+        <div class="table-wrap"><table><thead><tr><th>Data e hora</th><th>Utilizador</th><th>O quê</th><th>Detalhe</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td class="small">${esc(fmtTs(r.ts))}</td><td class="mono">${esc(r.user || '—')}</td><td>${esc(EVENTS[r.event] || r.event)}</td><td class="small muted">${esc(detail(r.details))}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Ainda não há registos.</td></tr>'}</tbody></table></div>`,
+      actions: [{ label: 'Fechar', primary: true }],
+    });
+  };
 
   const userDialog = (u) => {
     const roles = Object.entries(data.roles);
@@ -67,7 +83,7 @@ export async function accessCard(box, onChange) {
         <label>Nome completo<input name="name" value="${esc(u?.name || '')}"></label>
         <label class="wide">Perfil<select name="role">${roles.map(([k, r]) => `<option value="${k}" ${(u?.role || 'colaborador') === k ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
         <p class="small muted wide" id="role-help"></p>
-        <label>${u ? 'Nova palavra-passe (vazio = manter)' : 'Palavra-passe'}<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 6 caracteres"></label>
+        <label>${u ? 'Nova palavra-passe (vazio = manter)' : 'Palavra-passe'}<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label>
         ${u ? `<label class="check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}> Ativo (pode entrar)</label>` : ''}</div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
         const f = formData(el);

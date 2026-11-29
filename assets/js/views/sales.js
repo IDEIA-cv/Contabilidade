@@ -619,7 +619,7 @@ async function renderDoc(ctx, id) {
       ${d.can_convert.map((t) => `<button data-convert="${t}">${t === 'ND' ? 'Emitir nota de débito' : `Converter em ${esc(T[t].name.toLowerCase())}`}</button>`).join('')}
       ${canCredit ? '<button id="credit">Emitir nota de crédito</button>' : ''}
       ${d.type !== 'RC' ? '<button id="copy">Duplicar</button>' : ''}
-      ${d.cancel_block ? '' : '<button id="cancel" class="danger">Anular documento</button>'}</div>
+      ${d.cancel_block ? '' : '<button id="cancel" class="danger" data-admin>Anular documento</button>'}</div>
       <p class="small muted">${d.cancel_block ? `${esc(d.cancel_block)}` : (canCredit ? 'Para corrigir valores ou registar uma devolução, emita uma nota de crédito. Anule apenas um documento emitido por engano, antes de o comunicar à DNRE e de apurar o IVA do mês.' : 'Anule apenas se o documento foi emitido por engano.')}</p></div>` : ''}`;
 
   view.querySelector('#print').onclick = () => openPrint(d.id);
