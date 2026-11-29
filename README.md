@@ -2,7 +2,7 @@
 
 Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF), que funciona **no seu computador** (PC ou Mac), sem cloud. Cada empresa é um único ficheiro `.ideia` que se copia para outro computador.
 
-## Funcionalidades (v0.7)
+## Funcionalidades (v0.9)
 
 - **Vendas**: artigos (produtos e serviços), faturas, faturas-recibo, orçamentos, pro-formas, guias de entrega e de transporte, notas de crédito e de débito, recibos — numeração automática por tipo e série, impressão A4/PDF, lançamento contabilístico automático (a comunicação e-Fatura à DNRE será ligada quando houver credenciais)
 - **Documentos relacionados**: nota de crédito e recibo a partir da lista, associar documentos (ex.: orçamento ↔ fatura), duplicar para outro tipo com associação
@@ -11,6 +11,8 @@ Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF
 - **Compras**: faturas de fornecedores, despesas pagas, notas de crédito de fornecedores e pagamentos, com lançamento automático; dívidas a fornecedores por antiguidade e mapa de pagamentos
 - **Artigos** com famílias definidas por si (IVA e conta sugeridos)
 - **Extrato de conta corrente** de clientes e fornecedores (movimentos da contabilidade), em Excel ou PDF
+- **Fiscalidade** (v0.9): códigos de IVA configuráveis (não dedutível, pro rata, autoliquidação), retenção na fonte, moeda estrangeira com diferenças de câmbio, faturas de adiantamento, devolução a clientes, estimativa de IRPC; parâmetros fiscais configuráveis
+- **Pessoal**: trabalhadores, processamento de salários simplificado (INPS e IRPS), lançamento, pagamento, recibos e mapa
 - **Dívidas de clientes** com antiguidade, ficha do cliente com faturas por pagar e extrato de conta corrente imprimível
 
 - Plano de contas SNCRF, clientes e fornecedores (NIF), vários exercícios e várias empresas
@@ -54,7 +56,7 @@ node tests/e2e/smoke.mjs     # teste no browser (Playwright), com o servidor a c
 
 ## Estado
 
-Versão 0.6, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
+Versão 0.9, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
 
 ## Ramos
 

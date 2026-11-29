@@ -18,12 +18,16 @@ Código: `src/Sales.php` (regras), `src/SalesPrint.php` (impressão A4), `assets
 | ND | Nota de débito | sim | sim | NDE | vencimento 30 dias |
 | NC | Nota de crédito | da fatura de origem | sim (movimentos ao contrário) | NCE | — |
 | RC | Recibo | sim | sim (caixa/banco a débito, cliente a crédito) | RCE | — |
+| DC | Devolução a cliente (v0.9) | da fatura | sim (cliente a débito, caixa/banco a crédito) | — (documento interno) | — |
 
 NC, ND e RC nascem sempre de uma fatura. As notas exigem o motivo de emissão (artigo 65.º do CIVA).
 
 - **Nota de crédito**: botão na lista de vendas (escolhe-se a fatura, fatura-recibo, talão ou nota de débito emitidos numa janela com pesquisa) ou **Emitir nota de crédito** na página da fatura.
 - **Recibo**: botão na lista de vendas (escolhe-se uma fatura por receber e abre o registo do pagamento) ou **Emitir recibo** na página da fatura. Uma fatura pode ter vários recibos (pagamentos parciais); cada recibo não pode passar do valor ainda em dívida, que a janela mostra junto com o já recebido.
 - **Nota de débito**: **Emitir nota de débito** na página da fatura.
+- **Devolução a cliente** (v0.9): **Devolver ao cliente** na página da fatura quando uma nota de crédito deixou o cliente com saldo a favor; o valor não passa desse saldo.
+- **Fatura de adiantamento** (v0.9): caixa *Fatura de adiantamento* no formulário (receita na 218, IVA na emissão); na fatura final, **Deduzir adiantamento** acrescenta a linha de dedução.
+- **Retenção na fonte e moeda estrangeira** (v0.9): campos no cabeçalho do formulário; ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md).
 
 ### Documentos relacionados, associar e duplicar
 
@@ -48,7 +52,14 @@ Isenções e unidades usam as listas oficiais da e-Fatura (códigos). Com a e-Fa
 - Ao emitir calcula-se `hash = SHA-256(data; momento da emissão; n.º; total; NIF do cliente; hash anterior da série)`.
 - `Sales::verifyChain` verifica números sem saltos e hashes. O resultado aparece em **Empresa e cópias → Numeração dos documentos de venda**.
 - Os dados do cliente (nome, NIF, morada) são copiados para o documento na emissão. Alterar a ficha do cliente depois não altera documentos emitidos.
-- Documentos emitidos não podem ser alterados. Corrige-se com nota de crédito, ou anula-se com motivo, o que estorna o lançamento. Uma fatura com recibos ou notas de crédito ativos só se anula depois de anular esses documentos.
+- Documentos emitidos não podem ser alterados. **Corrigem-se com nota de crédito.** A anulação (com motivo, estorna o lançamento na data do documento) serve só para erros detetados logo a seguir à emissão e é recusada (`Sales::cancelBlock`, mostrado no ecrã em vez do botão) quando:
+  - o documento já foi comunicado à DNRE (estado e-Fatura autorizado ou enviado);
+  - o IVA do mês do documento já foi apurado;
+  - o período está bloqueado ou o exercício fechado;
+  - há recibos, notas de crédito ou notas de débito ativos sobre o documento.
+- **Notas de crédito:** podem emitir-se várias sobre a mesma fatura (ex.: duas devoluções, devolução e depois desconto), desde que a soma não ultrapasse o total da fatura. O rascunho criado a partir da fatura traz só as quantidades ainda por creditar e mostra o total, o já creditado e o que falta; o limite é verificado na emissão.
+- **Conta de caixa/banco:** faturas-recibo, talões e recibos têm o campo *Conta de caixa/banco* (contas de tesouraria de movimento). Por omissão: a conta de caixa para numerário e a conta bancária para os outros meios, definidas em *Empresa e cópias* (`sales_cash_account`, `sales_bank_account`; sem definição, 111 e 121). Se a conta por omissão tiver subcontas, é obrigatório escolher.
+- As linhas de venda e os artigos só aceitam contas de rendimentos (classe 7).
 
 ## Cálculos
 
@@ -72,7 +83,12 @@ Na emissão de FT, FR, TV, ND, NC e RC é criado e validado um lançamento, liga
 | FT / ND | VEN | conta corrente do cliente (`third_parties.account`, por omissão 211) | rendimentos por conta do artigo (71x/72x) + IVA liquidado (conta do código de IVA, 2433) |
 | FR, TV | VEN | caixa (111) ou banco (121), conforme o meio de pagamento | igual à FT |
 | NC | VEN | rendimentos + IVA (base negativa no mapa do IVA) | cliente |
-| RC | CXA (numerário) ou BCO | caixa / banco | cliente |
+| RC | CXA (numerário) ou BCO | caixa / banco (+ 241 pela retenção; + 698 se diferença de câmbio desfavorável) | cliente (+ 788 se favorável) |
+| DC | CXA ou BCO | cliente | caixa / banco |
+| Fatura de adiantamento | VEN | cliente ou caixa/banco | 218 + IVA liquidado |
+| Linha de dedução de adiantamento | VEN | 218 (base deduzida) | — (o IVA liquidado é abatido) |
+
+FR e TV com retenção: caixa/banco pelo total menos a retenção e 241 pela retenção.
 
 As contas de caixa e banco podem ser mudadas em `meta.sales_cash_account` e `meta.sales_bank_account`. As linhas de IVA levam `vat_code` e `vat_base_cents`, e as linhas isentas levam o código ISE na conta de rendimentos. Assim as vendas entram automaticamente no **Apuramento do IVA**.
 

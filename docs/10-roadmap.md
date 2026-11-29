@@ -43,6 +43,29 @@ Núcleo contabilístico SNCRF, relatórios legais, IVA, fecho/abertura, importa�
 - Paginação em vendas, compras, clientes e fornecedores e artigos, com escolha de linhas por página (25/50/100/200, guardada no browser); a exportação Excel leva todas as linhas do filtro.
 - Menu lateral por secções (Vendas, Compras, Fatura eletrónica, Contabilidade, Relatórios, Estatísticas, Dados) com ícone e submenus que abrem e fecham; a secção do ecrã atual abre sozinha e as que o utilizador abre ficam guardadas no browser.
 
+## Feito — versão 0.8
+
+Correções do relatório de testes funcionais de 28/11/2026 (ver [BUG_REPORT_2026-11-28_testes-funcionais](BUG_REPORT_2026-11-28_testes-funcionais.md)):
+
+- Documentos de venda comunicados à DNRE, com o IVA do mês apurado ou em período bloqueado já não se anulam: corrigem-se com nota de crédito (o mesmo nas compras para IVA apurado e período bloqueado).
+- Várias notas de crédito sobre a mesma fatura, com o rascunho a trazer só o que falta creditar e o limite verificado na emissão.
+- Estorno manual recusado em lançamentos gerados por documentos e operações; o ecrã indica onde corrigir.
+- Mapa do IVA por código: as operações isentas mostram IVA zero.
+- Hash v2 (esquema v12): lançamentos protegem também o código/base de IVA e a descrição das linhas; documentos de venda protegem as linhas.
+- Conta de caixa/banco escolhida em cada recebimento e pagamento, com contas por omissão em Empresa e cópias.
+- Vendas e artigos só aceitam contas de rendimentos (classe 7).
+
+## Feito — versão 0.9
+
+Lacunas do relatório de testes funcionais (ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md) e [BUG_REPORT_2026-11-28_lacunas-v0.9](BUG_REPORT_2026-11-28_lacunas-v0.9.md)):
+
+- Códigos de IVA configuráveis, IVA não dedutível / parcialmente dedutível e autoliquidação.
+- Retenção na fonte em vendas (e-Fatura IR) e compras; moeda estrangeira informativa com diferenças de câmbio.
+- Faturas de adiantamento e dedução na fatura final; devolução de saldo a favor do cliente (DC).
+- Parâmetros fiscais (taxas em branco, contas configuráveis).
+- Módulo Pessoal: trabalhadores, processamento simplificado de salários, lançamento, pagamento, recibo e mapa INPS/IRPS.
+- Estimativa de IRPC antes do fecho.
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |
@@ -67,7 +90,8 @@ A geração dos DFE e o envio pelo Middleware existem desde a v0.5. Falta a homo
 - Versão portátil feita (v0.7): pasta com PHP incluído e lançador "Abrir IDEIA", sem instalação. Falta assinar os binários (Windows SmartScreen, macOS Gatekeeper) para não aparecer o aviso na primeira abertura.
 - Encriptação opcional do ficheiro `.ideia`.
 - Migrações de esquema automáticas e testadas.
-- Módulos: centros de custo (campo `cost_center` já existe), declarações (Modelo 1B, IUR/IRPC) com exportação.
+- Módulos: centros de custo (campo `cost_center` já existe), declarações (Modelo 1B, IUR/IRPC) com exportação, tabelas de retenção de IRPS.
+- Ainda abertos do relatório de testes: reporte do crédito de IVA do mês anterior no mapa (D3), ficha do bem criada a partir da fatura (E1), dígito de controlo do NIF, leitura de "1.500" como 1,50 (A7).
 - Sincronização opcional de cópias para uma pasta na cloud escolhida pelo utilizador.
 
 ## Melhorias técnicas conhecidas

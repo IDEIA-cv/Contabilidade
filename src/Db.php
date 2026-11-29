@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 11;
+    public const SCHEMA_VERSION = 13;
 
     public PDO $pdo;
     public string $path;
@@ -68,6 +68,43 @@ final class Db
             if (!in_array('user', array_column($this->all('PRAGMA table_info(audit_log)'), 'name'), true)) {
                 $this->pdo->exec('ALTER TABLE audit_log ADD COLUMN user TEXT');
             }
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 12) {
+            // v12: versão do hash (lançamentos e documentos de venda) e conta de caixa/banco escolhida em recebimentos e pagamentos.
+            // Os registos existentes ficam com hash_v = 1 e continuam a ser verificados com o cálculo antigo.
+            $add = function (string $table, array $cols): void {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            };
+            $add('entries', ['hash_v' => 'INTEGER NOT NULL DEFAULT 1']);
+            $add('sales_docs', ['hash_v' => 'INTEGER NOT NULL DEFAULT 1', 'cash_account' => 'TEXT']);
+            $add('purchase_docs', ['cash_account' => 'TEXT']);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 13) {
+            // v13: códigos de IVA (ativo, % dedutível, autoliquidação), retenção na fonte, moeda alternativa e câmbio,
+            // adiantamentos (linhas de dedução) e pessoal (employees, payroll_runs, payroll_lines, criadas pelo schema.sql).
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $add = function (string $table, array $cols): void {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            };
+            $add('vat_codes', ['active' => 'INTEGER NOT NULL DEFAULT 1', 'deductible_bp' => 'INTEGER NOT NULL DEFAULT 10000', 'reverse_charge' => 'INTEGER NOT NULL DEFAULT 0']);
+            $add('sales_doc_lines', ['withholding_bp' => 'INTEGER NOT NULL DEFAULT 0', 'line_type' => "TEXT NOT NULL DEFAULT 'N'", 'advance_doc_id' => 'INTEGER REFERENCES sales_docs(id)']);
+            $add('sales_docs', ['withholding_cents' => 'INTEGER NOT NULL DEFAULT 0', 'cash_cents' => 'INTEGER', 'fx_currency' => 'TEXT', 'fx_rate' => 'TEXT', 'is_advance' => 'INTEGER NOT NULL DEFAULT 0']);
+            $add('purchase_doc_lines', ['withholding_bp' => 'INTEGER NOT NULL DEFAULT 0']);
+            $add('purchase_docs', ['withholding_cents' => 'INTEGER NOT NULL DEFAULT 0', 'cash_cents' => 'INTEGER', 'fx_currency' => 'TEXT', 'fx_rate' => 'TEXT', 'fx_total_cents' => 'INTEGER']);
+            $add('employees', ['allowance_taxable' => 'INTEGER NOT NULL DEFAULT 1']);
+            $add('payroll_lines', ['irps_manual' => 'INTEGER NOT NULL DEFAULT 0']);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchase_iud ON purchase_docs(iud) WHERE iud IS NOT NULL');

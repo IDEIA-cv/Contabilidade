@@ -48,8 +48,10 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `Money` | Converte texto ↔ centavos (aceita `1.234,56`, `1 234,56`, `1234.56`, `(50)`) e formata |
 | `Ledger` | Plano de contas, diários, códigos de IVA, exercícios, terceiros, lançamentos (guardar, validar, estornar), cadeia de hash |
 | `Reports` | Saldos por conta folha, balancete, razão, diário, balanço, DR |
-| `Vat` | Apuramento do IVA e lançamento de apuramento |
-| `Closing` | Fecho do exercício e abertura do seguinte |
+| `Vat` | Apuramento do IVA e lançamento de apuramento; códigos de IVA (criar, alterar, desativar) |
+| `Closing` | Fecho do exercício e abertura do seguinte; estimativa de IRPC |
+| `FiscalParams` | Parâmetros fiscais (taxas de INPS/IRPC, contas de retenção, câmbio, imposto e salários) guardados em `meta` |
+| `Payroll` | Pessoal: trabalhadores, processamento de salários, lançamento, pagamento e recibo de vencimento |
 | `Stats` | Painel, rácios, gastos, terceiros, antiguidade de saldos, previsão, orçamento, fórmulas próprias, carteira |
 | `Saft\Exporter` / `Saft\Importer` | SAF-T de contabilidade |
 | `Import\Csv` | Importação de folhas CSV |

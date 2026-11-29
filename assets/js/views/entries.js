@@ -89,7 +89,7 @@ async function editor({ view, params, query }) {
   const leafs = accountsCache.filter((a) => Number(a.movement) && Number(a.active));
   const partyByLabel = Object.fromEntries(partiesCache.map((p) => [`${p.name}${p.nif ? ' · ' + p.nif : ''}`, p]));
   const partyLabel = (pid) => { const p = partiesCache.find((x) => Number(x.id) === Number(pid)); return p ? `${p.name}${p.nif ? ' · ' + p.nif : ''}` : ''; };
-  const vatOpts = (sel) => '<option value=""></option>' + state.info.vat_codes.map((v) => `<option value="${esc(v.code)}" ${sel === v.code ? 'selected' : ''}>${esc(v.code)}</option>`).join('');
+  const vatOpts = (sel) => '<option value=""></option>' + state.info.vat_codes.filter((v) => Number(v.active ?? 1) || v.code === sel).map((v) => `<option value="${esc(v.code)}" ${sel === v.code ? 'selected' : ''}>${esc(v.code)}</option>`).join('');
 
   view.innerHTML = `
     <datalist id="dl-accounts">${leafs.map((a) => `<option value="${esc(a.code)}">${esc(a.name)}</option>`).join('')}</datalist>
@@ -118,7 +118,7 @@ async function editor({ view, params, query }) {
         <span class="muted small">${readonly ? 'Pode acrescentar documentos a um lançamento validado, mas não retirá-los.' : 'Os documentos escolhidos antes de guardar são anexados quando gravar o lançamento.'}</span></div>
     </div>
     <div class="toolbar no-print" style="justify-content:flex-end">
-      ${readonly ? `${e.reversed_by ? '' : '<button id="reverse" class="danger">Estornar</button>'}<button data-print>Imprimir</button>`
+      ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted" style="margin-right:auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger">Estornar</button>'}<button data-print>Imprimir</button>`
         : `${id ? '<button id="delete" class="danger">Apagar rascunho</button>' : ''}<button id="save">Guardar rascunho</button><button class="primary" id="validate">Validar</button>`}
     </div>`;
 

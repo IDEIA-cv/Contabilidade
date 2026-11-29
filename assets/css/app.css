@@ -274,3 +274,6 @@ body[data-role="leitura"] .content :is(#new, #edit, #delete, #del, #cancel, #pay
 body[data-role="leitura"] .content :is([data-edit], [data-del], [data-pay], [data-new], [data-from], [data-convert], [data-unlink], [data-undo], [data-lock], [data-close], [data-sub]) { display: none !important; }
 /* Ações reservadas ao contabilista: escondidas para colaboradores e só leitura */
 body:is([data-role="colaborador"], [data-role="leitura"]) .content [data-admin] { display: none !important; }
+
+/* v0.9: linhas de dedução de adiantamento */
+tr.deduction td { background: var(--warn-soft); }

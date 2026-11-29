@@ -27,6 +27,8 @@ final class Sales
         'ND' => ['name' => 'Nota de débito', 'plural' => 'Notas de débito', 'party' => true, 'accounting' => true, 'sign' => 1, 'efatura' => 'NDE', 'due' => 30, 'due_label' => 'Vencimento'],
         'NC' => ['name' => 'Nota de crédito', 'plural' => 'Notas de crédito', 'party' => true, 'accounting' => true, 'sign' => -1, 'efatura' => 'NCE', 'due' => 0, 'due_label' => ''],
         'RC' => ['name' => 'Recibo', 'plural' => 'Recibos', 'party' => true, 'accounting' => true, 'sign' => 0, 'efatura' => 'RCE', 'due' => 0, 'due_label' => ''],
+        // v0.9: documento interno (não fiscal) que devolve ao cliente um saldo a seu favor (ex.: nota de crédito sobre fatura já paga)
+        'DC' => ['name' => 'Devolução a cliente', 'plural' => 'Devoluções a clientes', 'party' => true, 'accounting' => true, 'sign' => 0, 'efatura' => null, 'due' => 0, 'due_label' => ''],
     ];
 
     /** Para que tipos se pode converter cada documento. */
@@ -247,6 +249,9 @@ final class Sales
         if (!$v || !in_array($v['kind'], ['liquidado', 'isento'], true)) {
             throw new UserError('Escolha uma taxa de IVA de vendas (liquidado ou isento).');
         }
+        if (!(int) $v['active']) {
+            throw new UserError("O código de IVA {$code} está desativado.");
+        }
         return $v;
     }
 
@@ -257,6 +262,9 @@ final class Sales
         }
         if (!Ledger::isMovementAccount($db, $account)) {
             throw new UserError("A conta {$account} tem subcontas. Escolha uma conta de movimento (por exemplo 711 ou 721).");
+        }
+        if ($account[0] !== '7') {
+            throw new UserError("A conta {$account} não é de rendimentos. As vendas lançam-se em contas da classe 7 (ex.: 711 mercadorias, 721 serviços, 791 juros).");
         }
     }
 
@@ -345,7 +353,7 @@ final class Sales
     private static function openSql(): string
     {
         return "d.total_cents
-            - COALESCE((SELECT SUM(s.amount_cents) FROM sales_settlements s JOIN sales_docs r ON r.id = s.receipt_id
+            - COALESCE((SELECT SUM(CASE WHEN r.type = 'DC' THEN -s.amount_cents ELSE s.amount_cents END) FROM sales_settlements s JOIN sales_docs r ON r.id = s.receipt_id
                         WHERE s.invoice_id = d.id AND r.status = 'emitido'), 0)
             - COALESCE((SELECT SUM(n.total_cents) FROM sales_docs n WHERE n.origin_id = d.id AND n.type = 'NC' AND n.status = 'emitido'), 0)";
     }
@@ -378,11 +386,15 @@ final class Sales
         );
         $d['open_cents'] = in_array($d['type'], ['FT', 'ND'], true) && $d['status'] === 'emitido' ? self::openAmount($db, $id) : null;
         $d['vat_summary'] = $db->all(
-            'SELECT vat_code, vat_rate_bp, exemption, SUM(net_cents) AS base, SUM(vat_cents) AS vat FROM sales_doc_lines WHERE doc_id = ? GROUP BY vat_code, vat_rate_bp, exemption ORDER BY vat_rate_bp DESC',
+            "SELECT vat_code, vat_rate_bp, exemption, SUM(CASE WHEN line_type = 'D' THEN -net_cents ELSE net_cents END) AS base,
+                    SUM(CASE WHEN line_type = 'D' THEN -vat_cents ELSE vat_cents END) AS vat FROM sales_doc_lines WHERE doc_id = ? GROUP BY vat_code, vat_rate_bp, exemption ORDER BY vat_rate_bp DESC",
             [$id]
         );
         $d['entry'] = $d['entry_id'] ? $db->one('SELECT id, journal, number FROM entries WHERE id = ?', [$d['entry_id']]) : null;
         $d['can_convert'] = $d['status'] === 'emitido' ? (self::CONVERT[$d['type']] ?? []) : [];
+        $d['advance_info'] = (int) $d['is_advance'] ? self::advanceRemaining($db, $id) : null;
+        $d['cancel_block'] = self::cancelBlock($db, $d);
+        $d['credit_info'] = $d['type'] === 'NC' && $d['origin_id'] ? self::creditInfo($db, (int) $d['origin_id'], (int) $d['id']) : null;
         return $d;
     }
 
@@ -449,11 +461,17 @@ final class Sales
                 throw new UserError('Escolha o cliente. ' . ($type === 'FT' ? 'Para vendas a consumidor final use um talão de venda.' : ''));
             }
             $method = (string) ($d['payment_method'] ?? '');
-            if (in_array($type, ['FR', 'TV', 'RC'], true)) {
+            $cashAccount = null;
+            if (in_array($type, ['FR', 'TV', 'RC', 'DC'], true)) {
                 $method = $method ?: 'NU';
                 if (!isset(self::PAYMENT_METHODS[$method])) {
                     throw new UserError('Meio de pagamento inválido.');
                 }
+                $chosen = preg_replace('/\D/', '', (string) ($d['cash_account'] ?? '')) ?: null;
+                if ($id && !array_key_exists('cash_account', $d)) {
+                    $chosen = $db->value('SELECT cash_account FROM sales_docs WHERE id = ?', [$id]) ?: null;
+                }
+                $cashAccount = $chosen !== null ? self::cashAccount($db, $method, $chosen) : null;
             }
             $origin = !empty($d['origin_id']) ? (int) $d['origin_id'] : null;
             if ($type === 'NC' || ($type === 'ND' && $origin)) {
@@ -480,7 +498,33 @@ final class Sales
 
             $lines = [];
             $settlements = [];
-            if ($type === 'RC') {
+            $isAdvance = in_array($type, ['FT', 'FR'], true) && !empty($d['is_advance']) && $d['is_advance'] !== 'false';
+            if ($id && !array_key_exists('is_advance', $d)) {
+                $isAdvance = (bool) $db->value('SELECT is_advance FROM sales_docs WHERE id = ?', [$id]);
+            }
+            $extra = ['withholding' => 0, 'cash' => null];
+            if ($type === 'DC') {
+                foreach ((array) ($d['settlements'] ?? []) as $s) {
+                    $inv = (int) ($s['invoice_id'] ?? 0);
+                    $amount = isset($s['amount_cents']) ? (int) $s['amount_cents'] : Money::toCents((string) ($s['amount'] ?? ''));
+                    $row = $db->one('SELECT * FROM sales_docs WHERE id = ?', [$inv]);
+                    if (!$row || !in_array($row['type'], ['FT', 'ND'], true) || $row['status'] !== 'emitido' || (int) $row['third_party'] !== $party) {
+                        throw new UserError('A devolução tem de indicar uma fatura emitida deste cliente.');
+                    }
+                    $credit = -self::openAmount($db, $inv);
+                    if ($credit <= 0) {
+                        throw new UserError("A fatura {$row['doc_no']} não tem saldo a favor do cliente.");
+                    }
+                    if ($amount <= 0 || $amount > $credit) {
+                        throw new UserError('O valor a devolver tem de estar entre 0 e o saldo a favor do cliente (' . Money::format($credit) . ').');
+                    }
+                    $settlements[] = ['invoice_id' => $inv, 'amount_cents' => $amount];
+                }
+                if (!$settlements) {
+                    throw new UserError('Indique a fatura e o valor a devolver.');
+                }
+                $totals = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => array_sum(array_column($settlements, 'amount_cents'))];
+            } elseif ($type === 'RC') {
                 foreach ((array) ($d['settlements'] ?? []) as $s) {
                     $inv = (int) ($s['invoice_id'] ?? 0);
                     $amount = isset($s['amount_cents']) ? (int) $s['amount_cents'] : Money::toCents((string) ($s['amount'] ?? ''));
@@ -505,20 +549,43 @@ final class Sales
                 if (!$settlements) {
                     throw new UserError('Indique as faturas que o recibo liquida e os valores recebidos.');
                 }
-                $totals = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => array_sum(array_column($settlements, 'amount_cents'))];
+                $total = array_sum(array_column($settlements, 'amount_cents'));
+                // retenção feita pelo cliente: por omissão a parte proporcional da retenção das faturas liquidadas
+                $wDefault = 0;
+                foreach ($settlements as $st) {
+                    $inv = $db->one('SELECT withholding_cents, total_cents FROM sales_docs WHERE id = ?', [$st['invoice_id']]);
+                    if ((int) $inv['withholding_cents'] && (int) $inv['total_cents']) {
+                        $wDefault += intdiv((int) $inv['withholding_cents'] * $st['amount_cents'] + intdiv((int) $inv['total_cents'], 2), (int) $inv['total_cents']);
+                    }
+                }
+                $w = ($d['withholding'] ?? '') !== '' ? Money::toCents((string) $d['withholding']) : (isset($d['withholding_cents']) ? (int) $d['withholding_cents'] : $wDefault);
+                if ($w < 0 || $w > $total) {
+                    throw new UserError('O valor retido pelo cliente não pode ser negativo nem maior do que o valor liquidado.');
+                }
+                $cash = ($d['cash_received'] ?? '') !== '' ? Money::toCents((string) $d['cash_received']) : (isset($d['cash_cents']) && $d['cash_cents'] !== null ? (int) $d['cash_cents'] : $total - $w);
+                if ($cash <= 0) {
+                    throw new UserError('Indique o valor recebido.');
+                }
+                if ($cash !== $total - $w) {
+                    $ids = implode(',', array_map('intval', array_column($settlements, 'invoice_id')));
+                    if ((int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE id IN ($ids) AND fx_currency IS NOT NULL") !== count($settlements)) {
+                        throw new UserError('O valor recebido só pode ser diferente do valor liquidado (menos a retenção) em faturas com moeda estrangeira (diferença de câmbio).');
+                    }
+                }
+                $extra = ['withholding' => $w, 'cash' => $cash];
+                $totals = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => $total];
             } else {
-                [$lines, $totals] = self::normalizeLines($db, (array) ($d['lines'] ?? []), $info['efatura'] !== null || $info['accounting']);
+                [$lines, $totals] = self::normalizeLines($db, (array) ($d['lines'] ?? []), $info['efatura'] !== null || $info['accounting'], $party, $type, $isAdvance, $id);
+                $extra['withholding'] = $totals['withholding'];
+                if ($totals['total'] < 0) {
+                    throw new UserError('As deduções de adiantamentos não podem ser maiores do que o valor da fatura.');
+                }
                 if (!$lines) {
                     throw new UserError('Acrescente pelo menos uma linha ao documento.');
                 }
             }
-            if ($type === 'NC') {
-                $credited = (int) $db->value("SELECT COALESCE(SUM(total_cents),0) FROM sales_docs WHERE origin_id = ? AND type = 'NC' AND status = 'emitido' AND id IS NOT ?", [$origin, $id]);
-                $orig = (int) $db->value('SELECT total_cents FROM sales_docs WHERE id = ?', [$origin]);
-                if ($totals['total'] > $orig - $credited) {
-                    throw new UserError('O total da nota de crédito (' . Money::format($totals['total']) . ') é maior do que o valor ainda por creditar da fatura (' . Money::format($orig - $credited) . ').');
-                }
-            }
+            // O limite das notas de crédito (soma das NC emitidas ≤ total da fatura) é verificado na emissão, para que o rascunho
+            // possa ser gravado e corrigido (ex.: segunda devolução sobre a mesma fatura).
 
             $row = [
                 'type' => $type, 'date' => $date, 'due_date' => $due ?: null, 'third_party' => $party,
@@ -526,11 +593,12 @@ final class Sales
                 'customer_nif' => $party ? null : (preg_replace('/\D/', '', (string) ($d['customer_nif'] ?? '')) ?: null),
                 'reference' => trim((string) ($d['reference'] ?? '')) ?: null,
                 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
-                'origin_id' => $origin, 'payment_method' => $method ?: null,
+                'origin_id' => $origin, 'payment_method' => $method ?: null, 'cash_account' => $cashAccount,
                 'delivery_place' => trim((string) ($d['delivery_place'] ?? '')) ?: null,
                 'issue_reason' => $reason,
                 'net_cents' => $totals['net'], 'discount_cents' => $totals['discount'], 'vat_cents' => $totals['vat'], 'total_cents' => $totals['total'],
-            ];
+                'withholding_cents' => $extra['withholding'], 'cash_cents' => $extra['cash'], 'is_advance' => $isAdvance ? 1 : 0,
+            ] + self::fxFields($d, $type);
             if ($row['customer_nif'] !== null && strlen($row['customer_nif']) !== 9) {
                 throw new UserError('O NIF do cliente deve ter 9 dígitos.');
             }
@@ -555,10 +623,53 @@ final class Sales
         });
     }
 
-    private static function normalizeLines(Db $db, array $in, bool $fiscal): array
+    /** Moeda alternativa (informativa) de um documento de venda: o documento é sempre em CVE (manual da e-Fatura). */
+    private static function fxFields(array $d, string $type): array
+    {
+        $cur = strtoupper(trim((string) ($d['fx_currency'] ?? '')));
+        if ($cur === '' || $cur === 'CVE' || in_array($type, ['RC', 'DC', 'GE', 'GT'], true)) {
+            return ['fx_currency' => null, 'fx_rate' => null];
+        }
+        if (!preg_match('/^[A-Z]{3}$/', $cur)) {
+            throw new UserError('Moeda inválida: use o código ISO de 3 letras (ex.: EUR, USD).');
+        }
+        $rate = str_replace([' ', ','], ['', '.'], (string) ($d['fx_rate'] ?? ''));
+        if (!is_numeric($rate) || (float) $rate <= 0) {
+            throw new UserError("Indique o câmbio do {$cur} (CVE por 1 {$cur}, segundo o BCV).");
+        }
+        return ['fx_currency' => $cur, 'fx_rate' => rtrim(rtrim(number_format((float) $rate, 6, '.', ''), '0'), '.')];
+    }
+
+    /** Valor ainda por deduzir de uma fatura de adiantamento (base e IVA), sem contar o documento $exclude. */
+    public static function advanceRemaining(Db $db, int $advanceId, ?int $exclude = null): array
+    {
+        $a = $db->one('SELECT net_cents, vat_cents FROM sales_docs WHERE id = ?', [$advanceId]);
+        $used = $db->one("SELECT COALESCE(SUM(l.net_cents),0) AS net, COALESCE(SUM(l.vat_cents),0) AS vat FROM sales_doc_lines l JOIN sales_docs d ON d.id = l.doc_id
+            WHERE l.advance_doc_id = ? AND l.line_type = 'D' AND d.status <> 'anulado' AND d.id IS NOT ?", [$advanceId, $exclude]);
+        return ['net' => (int) $a['net_cents'] - (int) $used['net'], 'vat' => (int) $a['vat_cents'] - (int) $used['vat']];
+    }
+
+    /** Faturas de adiantamento emitidas de um cliente com valor ainda por deduzir. */
+    public static function openAdvances(Db $db, int $party, ?int $exclude = null): array
     {
         $out = [];
-        $t = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => 0];
+        foreach ($db->all("SELECT id, doc_no, date, total_cents FROM sales_docs WHERE third_party = ? AND is_advance = 1 AND status = 'emitido' ORDER BY date, id", [$party]) as $a) {
+            $r = self::advanceRemaining($db, (int) $a['id'], $exclude);
+            if ($r['net'] > 0) {
+                $a['remaining_net'] = $r['net'];
+                $a['remaining_vat'] = $r['vat'];
+                $a['lines'] = $db->all('SELECT description, vat_code, vat_rate_bp, exemption, net_cents FROM sales_doc_lines WHERE doc_id = ? ORDER BY line_no', [(int) $a['id']]);
+                $out[] = $a;
+            }
+        }
+        return $out;
+    }
+
+    private static function normalizeLines(Db $db, array $in, bool $fiscal, ?int $party = null, string $type = '', bool $isAdvance = false, ?int $docId = null): array
+    {
+        $out = [];
+        $t = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => 0, 'withholding' => 0];
+        $deducted = [];
         foreach ($in as $l) {
             $desc = trim((string) ($l['description'] ?? ''));
             $itemId = !empty($l['item_id']) ? (int) $l['item_id'] : null;
@@ -605,9 +716,44 @@ final class Sales
                 }
                 $unit = $unitIn;
             }
-            $account = preg_replace('/\D/', '', (string) (($l['account'] ?? '') ?: ($item['account'] ?? ''))) ?: (($item['kind'] ?? 'P') === 'S' ? '721' : '711');
-            self::requireRevenueAccount($db, $account);
+            $lineType = ($l['line_type'] ?? 'N') === 'D' ? 'D' : 'N';
+            $advId = null;
+            if ($lineType === 'D') {
+                // dedução de uma fatura de adiantamento: debita 218 e anula o IVA já liquidado no adiantamento
+                $advId = (int) ($l['advance_doc_id'] ?? 0);
+                $adv = $advId ? $db->one('SELECT * FROM sales_docs WHERE id = ?', [$advId]) : null;
+                if (!in_array($type, ['FT', 'FR', 'TV'], true) || $isAdvance) {
+                    throw new UserError('Os adiantamentos deduzem-se na fatura final (fatura, fatura-recibo ou talão).');
+                }
+                if (!$adv || !(int) $adv['is_advance'] || $adv['status'] !== 'emitido' || (int) $adv['third_party'] !== (int) $party) {
+                    throw new UserError('A dedução tem de indicar uma fatura de adiantamento emitida para este cliente.');
+                }
+                $account = '218';
+            } elseif ($isAdvance) {
+                $account = '218'; // adiantamentos de clientes (a fatura final transfere para rendimentos)
+            } else {
+                $account = preg_replace('/\D/', '', (string) (($l['account'] ?? '') ?: ($item['account'] ?? ''))) ?: (($item['kind'] ?? 'P') === 'S' ? '721' : '711');
+                self::requireRevenueAccount($db, $account);
+            }
+            if (in_array($account, ['218'], true) && !Ledger::isMovementAccount($db, $account)) {
+                throw new UserError('A conta 218 (adiantamentos de clientes) tem de existir e ser de movimento.');
+            }
+            $wText = str_replace([',', '%', ' '], ['.', '', ''], (string) ($l['withholding'] ?? ''));
+            $wbp = isset($l['withholding_bp']) && $l['withholding_bp'] !== '' ? (int) $l['withholding_bp'] : (int) round(((float) ($wText ?: 0)) * 100);
+            if ($wbp < 0 || $wbp > 10000) {
+                throw new UserError("A taxa de retenção da linha \"{$desc}\" tem de estar entre 0 e 100%.");
+            }
+            if ($lineType === 'D') {
+                $wbp = 0;
+            }
             [$net, $discount, $vatAmount] = self::lineAmounts($qty, $price, $disc, $rate);
+            if ($lineType === 'D') {
+                $deducted[$advId] = ($deducted[$advId] ?? 0) + $net;
+                $rem = self::advanceRemaining($db, $advId, $docId);
+                if ($deducted[$advId] > $rem['net']) {
+                    throw new UserError("A dedução do adiantamento {$adv['doc_no']} (" . Money::format($deducted[$advId]) . ') é maior do que o valor ainda por deduzir (' . Money::format($rem['net']) . ' sem IVA).');
+                }
+            }
             $out[] = [
                 'item_id' => $itemId, 'code' => ($l['code'] ?? '') !== '' ? (string) $l['code'] : ($item['code'] ?? null),
                 'description' => $desc, 'qty_milli' => $qty,
@@ -615,10 +761,13 @@ final class Sales
                 'price_cents' => $price, 'discount_bp' => $disc, 'vat_code' => $vatCode, 'vat_rate_bp' => $rate,
                 'exemption' => $rate === 0 ? ($exemption ?: null) : null, 'account' => $account,
                 'net_cents' => $net, 'vat_cents' => $vatAmount,
+                'withholding_bp' => $wbp, 'line_type' => $lineType, 'advance_doc_id' => $advId,
             ];
-            $t['net'] += $net;
-            $t['discount'] += $discount;
-            $t['vat'] += $vatAmount;
+            $sign = $lineType === 'D' ? -1 : 1;
+            $t['net'] += $sign * $net;
+            $t['discount'] += $lineType === 'D' ? 0 : $discount;
+            $t['vat'] += $sign * $vatAmount;
+            $t['withholding'] += intdiv($net * $wbp + 5000, 10000);
         }
         $t['total'] = $t['net'] + $t['vat'];
         return [$out, $t];
@@ -652,6 +801,16 @@ final class Sales
                 throw new UserError('Um documento fiscal não pode ter data futura.');
             }
             self::checkBeforeIssue($db, $d);
+            if ($d['type'] === 'NC') {
+                $credit = self::creditInfo($db, (int) $d['origin_id'], $id);
+                if ((int) $d['total_cents'] > $credit['remaining']) {
+                    throw new UserError('O total da nota de crédito (' . Money::format((int) $d['total_cents']) . ') é maior do que o valor ainda por creditar da fatura ('
+                        . Money::format($credit['remaining']) . '; já creditado ' . Money::format($credit['credited']) . ' de ' . Money::format($credit['origin_total']) . ').');
+                }
+            }
+            if (in_array($d['type'], self::PAID_ON_ISSUE, true) || in_array($d['type'], ['RC', 'DC'], true)) {
+                self::cashAccount($db, $d['payment_method'], $d['cash_account'] ?: null); // conta de caixa/banco válida antes de numerar
+            }
             $series = substr($d['date'], 0, 4);
             $counter = self::counterType($db, $d['type'], $series);
             $s = $db->one('SELECT * FROM doc_series WHERE type = ? AND series = ?', [$counter, $series]);
@@ -663,14 +822,14 @@ final class Sales
             $docNo = "{$d['type']} {$series}/{$number}";
             $issuedAt = date('Y-m-d H:i:s');
             $prev = (string) ($s['last_hash'] ?? '');
-            $hash = hash('sha256', implode(';', [$d['date'], $issuedAt, $docNo, (string) $d['total_cents'], $d['customer_nif'] ?? $d['party_nif'] ?? '', $prev]));
+            $hash = self::docHash($d['date'], $issuedAt, $docNo, (int) $d['total_cents'], (string) ($d['customer_nif'] ?? $d['party_nif'] ?? ''), $prev, self::HASH_VERSION, self::linesDigest($d['lines'], $d['settlements']));
             if ($s) {
                 $db->run('UPDATE doc_series SET last_number = ?, last_date = ?, last_hash = ? WHERE type = ? AND series = ?', [$number, $d['date'], $hash, $counter, $series]);
             } else {
                 $db->insert('doc_series', ['type' => $counter, 'series' => $series, 'last_number' => $number, 'last_date' => $d['date'], 'last_hash' => $hash]);
             }
             $db->run(
-                "UPDATE sales_docs SET status = 'emitido', series = ?, number = ?, doc_no = ?, issued_at = ?, hash = ?, prev_hash = ?, efatura_status = ?,
+                "UPDATE sales_docs SET status = 'emitido', series = ?, number = ?, doc_no = ?, issued_at = ?, hash = ?, prev_hash = ?, hash_v = " . self::HASH_VERSION . ", efatura_status = ?,
                         customer_name = COALESCE(?, customer_name), customer_nif = COALESCE(?, customer_nif), customer_address = ?
                  WHERE id = ?",
                 [$series, $number, $docNo, $issuedAt, $hash, $prev ?: null, $info['efatura'] ? self::initialEfaturaStatus($db, $d['date']) : null,
@@ -728,12 +887,34 @@ final class Sales
         return substr($iso, 8, 2) . '/' . substr($iso, 5, 2) . '/' . substr($iso, 0, 4);
     }
 
-    /** Conta de caixa ou banco para o meio de pagamento. */
-    public static function cashAccount(Db $db, ?string $method): string
+    /** Contas de tesouraria (classe 1) de movimento e ativas, para escolher a conta de caixa/banco. */
+    public static function treasuryAccounts(Db $db): array
     {
-        return $method === 'NU' || $method === null
-            ? ($db->meta('sales_cash_account') ?: '111')
-            : ($db->meta('sales_bank_account') ?: '121');
+        return $db->all("SELECT a.code, a.name FROM accounts a WHERE a.code LIKE '1%' AND a.active = 1
+            AND NOT EXISTS (SELECT 1 FROM accounts c WHERE c.parent = a.code) ORDER BY a.code");
+    }
+
+    /** Contas de caixa e de banco por omissão (Empresa e cópias). */
+    public static function cashDefaults(Db $db): array
+    {
+        return ['cash' => $db->meta('sales_cash_account') ?: '111', 'bank' => $db->meta('sales_bank_account') ?: '121'];
+    }
+
+    /**
+     * Conta de caixa ou banco de um recebimento/pagamento: a escolhida no documento ou, sem escolha, a conta por omissão
+     * do meio de pagamento (numerário → caixa; restantes → banco). Tem de ser uma conta de tesouraria (classe 1) de movimento.
+     */
+    public static function cashAccount(Db $db, ?string $method, ?string $chosen = null): string
+    {
+        $def = self::cashDefaults($db);
+        $acc = $chosen ?: ($method === 'NU' || $method === null ? $def['cash'] : $def['bank']);
+        if ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc)) {
+            throw new UserError($chosen
+                ? "A conta {$acc} não é uma conta de caixa ou banco de movimento (classe 1, sem subcontas)."
+                : "A conta {$acc}, usada por omissão para " . ($method === 'NU' || $method === null ? 'numerário' : 'transferências, cartões e cheques')
+                    . ', não é de movimento (tem subcontas ou está inativa). Escolha a conta de caixa/banco no documento ou altere a conta por omissão em Empresa e cópias.');
+        }
+        return $acc;
     }
 
     /** Lançamento contabilístico de um documento emitido. */
@@ -744,33 +925,61 @@ final class Sales
         $who = $d['customer_name'] ?: 'Consumidor final';
         $lines = [];
         if ($d['type'] === 'RC') {
-            $lines[] = ['account' => self::cashAccount($db, $d['payment_method']), 'debit_cents' => $d['total_cents'], 'credit_cents' => 0, 'third_party' => $party];
+            $withheld = (int) $d['withholding_cents'];
+            $cash = $d['cash_cents'] !== null ? (int) $d['cash_cents'] : (int) $d['total_cents'] - $withheld;
+            $lines[] = ['account' => self::cashAccount($db, $d['payment_method'], $d['cash_account'] ?: null), 'debit_cents' => $cash, 'credit_cents' => 0, 'third_party' => $party];
+            if ($withheld) {
+                $lines[] = ['account' => FiscalParams::account($db, 'acc_withholding_suffered'), 'debit_cents' => $withheld, 'credit_cents' => 0, 'third_party' => $party, 'description' => 'Retenção na fonte feita pelo cliente'];
+            }
+            $diff = $cash + $withheld - (int) $d['total_cents']; // > 0: recebeu-se mais CVE do que o registado (ganho de câmbio)
+            if ($diff > 0) {
+                $lines[] = ['account' => FiscalParams::account($db, 'acc_fx_gain'), 'debit_cents' => 0, 'credit_cents' => $diff, 'description' => 'Diferença de câmbio favorável'];
+            } elseif ($diff < 0) {
+                $lines[] = ['account' => FiscalParams::account($db, 'acc_fx_loss'), 'debit_cents' => -$diff, 'credit_cents' => 0, 'description' => 'Diferença de câmbio desfavorável'];
+            }
             $lines[] = ['account' => $clientAcc, 'debit_cents' => 0, 'credit_cents' => $d['total_cents'], 'third_party' => $party];
+            $journal = $d['payment_method'] === 'NU' ? 'CXA' : 'BCO';
+        } elseif ($d['type'] === 'DC') {
+            $lines[] = ['account' => $clientAcc, 'debit_cents' => $d['total_cents'], 'credit_cents' => 0, 'third_party' => $party];
+            $lines[] = ['account' => self::cashAccount($db, $d['payment_method'], $d['cash_account'] ?: null), 'debit_cents' => 0, 'credit_cents' => $d['total_cents'], 'third_party' => $party];
             $journal = $d['payment_method'] === 'NU' ? 'CXA' : 'BCO';
         } else {
             $credit = $d['type'] === 'NC'; // nota de crédito: movimentos ao contrário
             $side = static fn(int $v, bool $isDebit) => ($isDebit xor $credit) ? ['debit_cents' => $v, 'credit_cents' => 0] : ['debit_cents' => 0, 'credit_cents' => $v];
-            $debitAcc = in_array($d['type'], self::PAID_ON_ISSUE, true) ? self::cashAccount($db, $d['payment_method']) : $clientAcc;
-            $lines[] = ['account' => $debitAcc, 'third_party' => $party] + $side((int) $d['total_cents'], true);
-            // rendimentos por conta (e por código de IVA nas linhas isentas, para o mapa do IVA)
+            $paidNow = in_array($d['type'], self::PAID_ON_ISSUE, true);
+            $withheld = (int) $d['withholding_cents'];
+            $debitAcc = $paidNow ? self::cashAccount($db, $d['payment_method'], $d['cash_account'] ?: null) : $clientAcc;
+            if ($paidNow && $withheld) {
+                // fatura-recibo/talão com retenção: recebe-se o total menos a retenção; a retenção fica a recuperar no IRPC
+                $lines[] = ['account' => $debitAcc, 'third_party' => $party] + $side((int) $d['total_cents'] - $withheld, true);
+                $lines[] = ['account' => FiscalParams::account($db, 'acc_withholding_suffered'), 'third_party' => $party, 'description' => 'Retenção na fonte feita pelo cliente'] + $side($withheld, true);
+            } else {
+                $lines[] = ['account' => $debitAcc, 'third_party' => $party] + $side((int) $d['total_cents'], true);
+            }
+            // rendimentos por conta (e por código de IVA nas linhas isentas, para o mapa do IVA); as deduções de adiantamentos
+            // (linhas D) debitam a 218
             $rev = [];
             foreach ($d['lines'] as $l) {
                 $k = $l['account'] . '|' . ((int) $l['vat_rate_bp'] === 0 ? $l['vat_code'] : '');
-                $rev[$k] = ($rev[$k] ?? 0) + (int) $l['net_cents'];
+                $rev[$k] = ($rev[$k] ?? 0) + (($l['line_type'] ?? 'N') === 'D' ? -1 : 1) * (int) $l['net_cents'];
             }
             foreach ($rev as $k => $v) {
                 [$acc, $vc] = explode('|', $k);
                 if ($v === 0) {
                     continue;
                 }
-                $lines[] = ['account' => $acc, 'third_party' => $party, 'vat_code' => $vc ?: null, 'vat_base_cents' => $vc ? ($credit ? -$v : $v) : null] + $side($v, false);
+                $amt = abs($v);
+                $base = $vc ? ($credit ? -$v : $v) : null;
+                $lines[] = ['account' => $acc, 'third_party' => $party, 'vat_code' => $vc ?: null, 'vat_base_cents' => $base] + ($v > 0 ? $side($amt, false) : $side($amt, true));
             }
             foreach ($d['vat_summary'] as $vs) {
                 if ((int) $vs['vat'] === 0) {
                     continue;
                 }
                 $acc = $db->value('SELECT account FROM vat_codes WHERE code = ?', [$vs['vat_code']]) ?: '2433';
-                $lines[] = ['account' => $acc, 'third_party' => $party, 'vat_code' => $vs['vat_code'], 'vat_base_cents' => $credit ? -(int) $vs['base'] : (int) $vs['base']] + $side((int) $vs['vat'], false);
+                $amt = (int) $vs['vat'];
+                $lines[] = ['account' => $acc, 'third_party' => $party, 'vat_code' => $vs['vat_code'], 'vat_base_cents' => $credit ? -(int) $vs['base'] : (int) $vs['base']]
+                    + ($amt > 0 ? $side($amt, false) : $side(-$amt, true));
             }
             $journal = 'VEN';
         }
@@ -797,9 +1006,8 @@ final class Sales
             if ($d['status'] !== 'emitido') {
                 throw new UserError($d['status'] === 'rascunho' ? 'Um rascunho apaga-se, não se anula.' : 'O documento já está anulado.');
             }
-            $active = array_filter([...$d['receipts'], ...array_filter($d['derived'], static fn($x) => $x['type'] === 'NC')], static fn($x) => $x['status'] === 'emitido');
-            if ($active) {
-                throw new UserError('Este documento tem recibos ou notas de crédito emitidos (' . implode(', ', array_column($active, 'doc_no')) . '). Anule-os primeiro.');
+            if ($block = self::cancelBlock($db, $d)) {
+                throw new UserError($block);
             }
             if ($d['entry_id']) {
                 Ledger::reverseEntry($db, (int) $d['entry_id']);
@@ -808,6 +1016,53 @@ final class Sales
             $db->audit('venda.anulada', ['id' => $id, 'doc' => $d['doc_no'], 'motivo' => $reason]);
             return self::get($db, $id);
         });
+    }
+
+    /**
+     * Motivo pelo qual um documento emitido já não pode ser anulado (null = pode).
+     * Um documento fiscal comunicado à DNRE, ou cujo IVA já foi apurado ou cujo período está bloqueado, não se anula:
+     * corrige-se com nota de crédito. A anulação serve só para erros detetados logo a seguir à emissão.
+     */
+    public static function cancelBlock(Db $db, array $d): ?string
+    {
+        if ($d['status'] !== 'emitido') {
+            return null;
+        }
+        $fix = in_array($d['type'], ['FT', 'FR', 'TV', 'ND'], true) ? ' Para corrigir ou cancelar o documento, emita uma nota de crédito.' : '';
+        if (self::TYPES[$d['type']]['efatura'] && in_array($d['efatura_status'], ['autorizado', 'enviado'], true)) {
+            return 'Este documento já foi comunicado à DNRE (e-Fatura) e não pode ser anulado.' . ($fix ?: ' Um documento comunicado não se anula.');
+        }
+        if ((int) ($d['is_advance'] ?? 0) && ($used = $db->value("SELECT d.doc_no FROM sales_doc_lines l JOIN sales_docs d ON d.id = l.doc_id WHERE l.advance_doc_id = ? AND d.status = 'emitido' LIMIT 1", [(int) $d['id']]))) {
+            return "Este adiantamento já foi deduzido na fatura {$used}. Anule-a primeiro.";
+        }
+        $active = array_filter([...$d['receipts'], ...array_filter($d['derived'], static fn($x) => in_array($x['type'], ['NC', 'ND'], true))], static fn($x) => $x['status'] === 'emitido');
+        if ($active) {
+            return 'Este documento tem recibos, notas de crédito ou notas de débito emitidos (' . implode(', ', array_column($active, 'doc_no')) . '). Anule-os primeiro.';
+        }
+        if ($d['entry_id']) {
+            $e = $db->one('SELECT fiscal_year, date FROM entries WHERE id = ?', [(int) $d['entry_id']]);
+            $fy = $e ? $db->one('SELECT status, locked_until FROM fiscal_years WHERE year = ?', [(int) $e['fiscal_year']]) : null;
+            if ($fy && ($fy['status'] !== 'aberto' || ($fy['locked_until'] && $e['date'] <= $fy['locked_until']))) {
+                return 'O período do documento (' . self::dmy($e['date']) . ') está ' . ($fy['status'] !== 'aberto' ? 'fechado' : 'bloqueado') . ': o documento já não pode ser anulado.' . $fix;
+            }
+            if ((int) $d['vat_cents'] !== 0 && $e) {
+                $month = (int) substr($e['date'], 5, 2);
+                foreach (Vat::postedPeriods($db, (int) $e['fiscal_year']) as [$f, $t]) {
+                    if ($month >= $f && $month <= $t) {
+                        return sprintf('O IVA de %02d/%s já foi apurado: anular o documento alteraria um período já declarado.', $month, substr($e['date'], 0, 4)) . $fix;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Nota de crédito: total da fatura de origem, já creditado (NC emitidas, sem a própria) e ainda por creditar. */
+    public static function creditInfo(Db $db, int $origin, ?int $exclude = null): array
+    {
+        $total = (int) $db->value('SELECT total_cents FROM sales_docs WHERE id = ?', [$origin]);
+        $credited = (int) $db->value("SELECT COALESCE(SUM(total_cents),0) FROM sales_docs WHERE origin_id = ? AND type = 'NC' AND status = 'emitido' AND id IS NOT ?", [$origin, $exclude]);
+        return ['origin_total' => $total, 'credited' => $credited, 'remaining' => max(0, $total - $credited)];
     }
 
     public static function deleteDraft(Db $db, int $id): void
@@ -840,6 +1095,12 @@ final class Sales
             'unit' => $l['unit'], 'price_cents' => (int) $l['price_cents'], 'discount_bp' => (int) $l['discount_bp'],
             'vat_code' => $l['vat_code'], 'exemption' => $l['exemption'], 'account' => $l['account'],
         ], $src['lines']);
+        if ($type === 'NC' && $mode !== 'copy') {
+            $lines = self::linesStillToCredit($db, $id, $lines);
+            if (!$lines || self::creditInfo($db, $id)['remaining'] <= 0) {
+                throw new UserError("A {$src['type_name']} {$src['doc_no']} já está totalmente creditada.");
+            }
+        }
         if ($mode === 'copy' && !in_array($type, ['FT', 'TV', 'FR', 'OR', 'PF', 'GE', 'GT'], true)) {
             throw new UserError('Uma cópia pode ser fatura, talão, fatura-recibo, orçamento, pró-forma ou guia.');
         }
@@ -859,6 +1120,29 @@ final class Sales
             $doc = self::link($db, (int) $doc['id'], $id);
         }
         return $doc;
+    }
+
+    /**
+     * Linhas da fatura ainda por creditar: a cada linha retira-se a quantidade já creditada em NC emitidas com a mesma
+     * descrição, preço, desconto e IVA. Linhas totalmente creditadas desaparecem.
+     */
+    private static function linesStillToCredit(Db $db, int $origin, array $lines): array
+    {
+        $credited = [];
+        foreach ($db->all("SELECT l.* FROM sales_doc_lines l JOIN sales_docs n ON n.id = l.doc_id WHERE n.origin_id = ? AND n.type = 'NC' AND n.status = 'emitido'", [$origin]) as $l) {
+            $k = implode('|', [$l['description'], $l['price_cents'], $l['discount_bp'], $l['vat_code']]);
+            $credited[$k] = ($credited[$k] ?? 0) + (int) $l['qty_milli'];
+        }
+        $out = [];
+        foreach ($lines as $l) {
+            $k = implode('|', [$l['description'], $l['price_cents'], $l['discount_bp'], $l['vat_code']]);
+            $take = min($credited[$k] ?? 0, (int) $l['qty_milli']);
+            $credited[$k] = ($credited[$k] ?? 0) - $take;
+            if ((int) $l['qty_milli'] - $take > 0) {
+                $out[] = ['qty_milli' => (int) $l['qty_milli'] - $take] + $l;
+            }
+        }
+        return $out;
     }
 
     /** Associa dois documentos de venda (sem efeito nos valores): ex. um orçamento à fatura emitida à parte. */
@@ -903,10 +1187,29 @@ final class Sales
             'date' => (string) ($d['date'] ?? date('Y-m-d')),
             'third_party' => $inv['third_party'],
             'payment_method' => (string) ($d['payment_method'] ?? 'NU'),
+            'cash_account' => (string) ($d['cash_account'] ?? ''),
+            'withholding' => (string) ($d['withholding'] ?? ''), 'cash_received' => (string) ($d['cash_received'] ?? ''),
             'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
             'origin_id' => $invoiceId,
             'settlements' => [['invoice_id' => $invoiceId, 'amount_cents' => $amount]],
             'issue' => true,
+        ]);
+    }
+
+    /** Devolve ao cliente um saldo a seu favor numa fatura (ex.: nota de crédito sobre fatura já paga): documento DC. */
+    public static function refund(Db $db, int $invoiceId, array $d): array
+    {
+        $inv = self::get($db, $invoiceId);
+        $credit = -(int) ($inv['open_cents'] ?? 0);
+        if ($credit <= 0) {
+            throw new UserError('Esta fatura não tem saldo a favor do cliente.');
+        }
+        $amount = ($d['amount'] ?? '') !== '' ? Money::toCents((string) $d['amount']) : $credit;
+        return self::save($db, [
+            'type' => 'DC', 'date' => (string) (($d['date'] ?? '') ?: date('Y-m-d')), 'third_party' => $inv['third_party'],
+            'payment_method' => (string) ($d['payment_method'] ?? 'TB'), 'cash_account' => (string) ($d['cash_account'] ?? ''),
+            'notes' => trim((string) ($d['notes'] ?? '')) ?: null, 'origin_id' => $invoiceId,
+            'settlements' => [['invoice_id' => $invoiceId, 'amount_cents' => $amount]], 'issue' => true,
         ]);
     }
 
@@ -987,8 +1290,8 @@ final class Sales
         if (!self::validDate($from) || !self::validDate($to) || $from > $to) {
             throw new UserError('Período inválido.');
         }
-        $sign = "CASE WHEN type IN ('FT','ND') THEN total_cents WHEN type IN ('NC','RC') THEN -total_cents ELSE 0 END";
-        $base = "FROM sales_docs WHERE third_party = ? AND status = 'emitido' AND type IN ('FT','ND','NC','RC')";
+        $sign = "CASE WHEN type IN ('FT','ND','DC') THEN total_cents WHEN type IN ('NC','RC') THEN -total_cents ELSE 0 END";
+        $base = "FROM sales_docs WHERE third_party = ? AND status = 'emitido' AND type IN ('FT','ND','NC','RC','DC')";
         $opening = (int) $db->value("SELECT COALESCE(SUM($sign),0) $base AND date < ?", [$party, $from]);
         $rows = $db->all("SELECT id, type, doc_no, date, due_date, total_cents, ($sign) AS amount $base AND date BETWEEN ? AND ? ORDER BY date, issued_at, id", [$party, $from, $to]);
         $bal = $opening;
@@ -1057,7 +1360,9 @@ final class Sales
                     $errors[] = "Falta o número " . ($expected - 1) . " na série {$s['type']} {$s['series']}.";
                     $expected = (int) $d['number'] + 1;
                 }
-                $h = hash('sha256', implode(';', [$d['date'], $d['issued_at'], $d['doc_no'], (string) $d['total_cents'], $d['customer_nif'] ?? '', $prev]));
+                $v = (int) ($d['hash_v'] ?? 1);
+                $digest = $v >= 2 ? self::linesDigest($db->all('SELECT * FROM sales_doc_lines WHERE doc_id = ? ORDER BY line_no', [(int) $d['id']]), $db->all('SELECT invoice_id, amount_cents FROM sales_settlements WHERE receipt_id = ? ORDER BY invoice_id', [(int) $d['id']])) : '';
+                $h = self::docHash($d['date'], $d['issued_at'], $d['doc_no'], (int) $d['total_cents'], (string) ($d['customer_nif'] ?? ''), $prev, $v, $digest);
                 if ($h !== $d['hash']) {
                     $errors[] = "O documento {$d['doc_no']} foi alterado depois de emitido.";
                 }
@@ -1065,6 +1370,37 @@ final class Sales
             }
         }
         return ['ok' => !$errors, 'documents' => $count, 'errors' => $errors];
+    }
+
+    /** Versão do hash dos documentos emitidos a partir de agora (2 = inclui as linhas e as liquidações). */
+    public const HASH_VERSION = 2;
+
+    /** Hash de um documento: versão 1 (antigos) sem as linhas; versão 2 com o resumo das linhas e das liquidações. */
+    private static function docHash(string $date, string $issuedAt, string $docNo, int $total, string $nif, string $prev, int $version, string $linesDigest): string
+    {
+        $parts = [$date, $issuedAt, $docNo, (string) $total, $nif, $prev];
+        if ($version >= 2) {
+            $parts[] = 'v2:' . $linesDigest;
+        }
+        return hash('sha256', implode(';', $parts));
+    }
+
+    /** Resumo (SHA-256) das linhas de um documento: descrição, quantidades, preços, descontos, IVA, isenção, conta e valores. */
+    private static function linesDigest(array $lines, ?array $settlements = null): string
+    {
+        $p = [];
+        foreach ($lines as $l) {
+            $p[] = implode(':', [$l['line_no'] ?? '', $l['description'], (int) $l['qty_milli'], (int) $l['price_cents'], (int) $l['discount_bp'], $l['vat_code'],
+                (int) $l['vat_rate_bp'], (string) ($l['exemption'] ?? ''), $l['account'], (int) $l['net_cents'], (int) $l['vat_cents']])
+                . ((int) ($l['withholding_bp'] ?? 0) ? ':w' . (int) $l['withholding_bp'] : '')
+                . (($l['line_type'] ?? 'N') === 'D' ? ':D' . (int) $l['advance_doc_id'] : '');
+        }
+        $settlements ??= [];
+        usort($settlements, static fn($a, $b) => (int) $a['invoice_id'] <=> (int) $b['invoice_id']);
+        foreach ($settlements as $st) {
+            $p[] = 'rc:' . (int) $st['invoice_id'] . ':' . (int) $st['amount_cents'];
+        }
+        return hash('sha256', implode('|', $p));
     }
 
     /** Resumo para o painel de vendas. */

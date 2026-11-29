@@ -32,7 +32,10 @@ Clientes (`C`), fornecedores (`F`), ambos (`A`) ou outros (`O`). NIF de Cabo Ver
 Diários. Por omissão: `ABE` abertura, `DIV` diversos, `VEN` vendas, `COM` compras, `CXA` caixa, `BCO` bancos, `SAL` salários, `APU` apuramento. `kind` (`normal`, `abertura`, `apuramento`) é usado pelos relatórios: a DR exclui o diário de apuramento e o saldo de abertura vem dos diários de abertura.
 
 ### `vat_codes`
-`NOR` (IVA liquidado 15 %, conta 2433), `DED` (dedutível 15 %, 2432), `ISE` (isento). `rate_bp` em pontos base (1500 = 15 %).
+`NOR` (IVA liquidado 15 %, conta 2433), `DED` (dedutível 15 %, 2432), `ISE` (isento). `rate_bp` em pontos base (1500 = 15 %). Desde a v13: `active`, `deductible_bp` (10000 = 100 % dedutível) e `reverse_charge` (autoliquidação); códigos novos criados no ecrã Códigos de IVA.
+
+### `employees`, `payroll_runs`, `payroll_lines` (v13)
+Trabalhadores e processamentos de salários (um por `year`+`month`, `status` `rascunho`/`lancado`, taxas de INPS copiadas, `entry_id` e `payment_entry_id`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md#salários-módulo-pessoal-modelo-simplificado).
 
 ### `entries`
 Cabeçalho do lançamento.
@@ -42,7 +45,7 @@ Cabeçalho do lançamento.
 | `status` | `rascunho` (editável, apagável, fora dos relatórios) ou `validado` (imutável) |
 | `number` | Atribuído só na validação: sequencial por (`fiscal_year`, `journal`), sem buracos. `UNIQUE` |
 | `total_cents` | Soma dos débitos (= soma dos créditos) |
-| `source` | `manual`, `saft`, `csv`, `fecho`, `abertura`, `apuramento_iva`, `estorno` |
+| `source` | `manual`, `saft`, `csv`, `fecho`, `abertura`, `apuramento_iva`, `estorno`, `salarios`, `irpc`, … |
 | `reverses` / `reversed_by` | Ligação entre um lançamento e o seu estorno |
 | `validated_seq`, `hash`, `prev_hash` | Cadeia de integridade (ver [regras](05-regras-contabilisticas.md#integridade)) |
 
@@ -75,7 +78,7 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 
 ## Versões do esquema
 
-`Db::SCHEMA_VERSION` (atualmente `10`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
+`Db::SCHEMA_VERSION` (atualmente `13`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
 |--------|-----------|
@@ -90,3 +93,5 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 | 9 | Documentos recebidos da e-Fatura: coluna `purchase_docs.iud` (índice único `ux_purchase_iud`) |
 | 10 | Associações entre documentos de venda: `sales_doc_links` (ver [vendas](12-vendas.md#documentos-relacionados-associar-e-duplicar)) |
 | 11 | Imobilizado: `fixed_assets`, `fixed_asset_depreciations` (ver [imobilizado](16-imobilizado.md#dados-esquema-v11)); coluna `audit_log.user` com o autor (ver [utilizadores](17-utilizadores.md)) |
+| 12 | `entries.hash_v` e `sales_docs.hash_v` (versão do hash: 2 inclui IVA e descrição das linhas dos lançamentos e o resumo das linhas dos documentos; registos antigos ficam com 1); `sales_docs.cash_account` e `purchase_docs.cash_account` (conta de caixa/banco escolhida) |
+| 13 | `vat_codes.active`, `deductible_bp`, `reverse_charge`; retenção (`withholding_bp` nas linhas, `withholding_cents` nos documentos), `cash_cents`, `fx_currency`, `fx_rate` (e `purchase_docs.fx_total_cents`); `sales_docs.is_advance`, `sales_doc_lines.line_type` (`N`/`D`) e `advance_doc_id`; tipo de venda `DC`; tabelas `employees`, `payroll_runs`, `payroll_lines` (com `irps_manual`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md) |

@@ -35,7 +35,7 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | Ação | Método | Parâmetros |
 |------|--------|-----------|
 | `company.info` | GET | — (faz a cópia automática diária, se devida; devolve nome, NIF, morada, regime, ficheiro, exercícios, diários, códigos de IVA, nº de rascunhos) |
-| `company.update` | POST | `name`, `nif`, `address`, `city`, `regime` |
+| `company.update` | POST | `name`, `nif`, `address`, `city`, `regime`, `cash_account_default?`, `bank_account_default?` (contas de caixa/banco por omissão, classe 1 de movimento) |
 | `accounts.list` | GET | — (com saldo, nível e indicação de movimento) |
 | `accounts.save` | POST | `code`, `name`, `active` |
 | `thirdparties.list` | GET | `q` (pesquisa) |
@@ -59,7 +59,7 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | `entries.save` | POST | `id?`, `date`, `journal`, `description`, `document`, `lines[]`, `validate` (bool) |
 | `entries.validate` | POST | `id` |
 | `entries.delete` | POST | `id` (só rascunhos) |
-| `entries.reverse` | POST | `id`, `date?` |
+| `entries.reverse` | POST | `id`, `date?` — recusado em lançamentos gerados por documentos/operações (`entries.get` devolve `origin_doc`) |
 | `attachments.list` | GET | `entry_id` |
 | `attachments.upload` | POST | ficheiro (`file`), `entry_id` |
 | `attachments.download` | GET | `id`, `inline=1` (abre PDF/imagem no browser) |
@@ -98,14 +98,14 @@ Cada linha: `account`, `debit` ou `credit` (texto, ex. `"1.234,56"`) **ou** `deb
 | `items.family_delete` | POST | `id` — os artigos ficam sem família |
 | `sales.list` | GET | `type?` (código, `faturas` ou `creditaveis` = FT, FR, TV, ND), `status?`, `pay?` (aberto, vencido, pago), `party?`, `q?`, `from?`, `to?`, `limit`, `offset` |
 | `sales.get` | GET | `id` |
-| `sales.save` | POST | `id?`, `type`, `date`, `due_date?`, `third_party?`, `customer_name?`/`customer_nif?` (FR e TV sem ficha), `reference?`, `notes?`, `payment_method?`, `delivery_place?`, `origin_id?`, `issue_reason?` (NC, ND), `lines[]`, `issue?` |
+| `sales.save` | POST | `id?`, `type`, `date`, `due_date?`, `third_party?`, `customer_name?`/`customer_nif?` (FR e TV sem ficha), `reference?`, `notes?`, `payment_method?`, `cash_account?` (FR, TV, RC), `delivery_place?`, `origin_id?`, `issue_reason?` (NC, ND), `lines[]`, `issue?` |
 | `sales.issue` | POST | `id` — atribui número, hash e lançamento |
-| `sales.cancel` | POST | `id`, `reason` |
+| `sales.cancel` | POST | `id`, `reason` — recusado se comunicado à DNRE, IVA apurado, período bloqueado ou com recibos/NC/ND ativos (`sales.get` devolve `cancel_block`) |
 | `sales.delete` | POST | `id` (só rascunhos) |
 | `sales.derive` | POST | `id`, `type`, `mode` (convert, credit, copy), `link?` (só em copy: associa a cópia ao original) — novo rascunho a partir de outro documento |
 | `sales.link` | POST | `id`, `other` — associa dois documentos do mesmo cliente; devolve o documento com `links` |
 | `sales.unlink` | POST | `id`, `other` — remove a associação |
-| `sales.pay` | POST | `id` (FT/ND), `date`, `amount?` (por omissão o valor em dívida), `payment_method`, `notes?` — emite recibo |
+| `sales.pay` | POST | `id` (FT/ND), `date`, `amount?` (por omissão o valor em dívida), `payment_method`, `cash_account?`, `notes?` — emite recibo |
 | `sales.print` | GET | `id` — página HTML A4 |
 | `sales.export_zip` | GET | `ids` (lista separada por vírgulas) ou os mesmos filtros de `sales.list` — ZIP com HTML, XML da e-Fatura e CSV |
 | `sales.summary` | GET | `year` — faturado, por receber, vencido, rascunhos, orçamentos em aberto |
@@ -149,12 +149,33 @@ Linhas: `item_id?`, `description`, `qty` (texto, ex. `"1,5"`) ou `qty_milli`, `p
 | `purchases.cancel` | POST | `id`, `reason` |
 | `purchases.delete` | POST | `id` (só rascunhos) |
 | `purchases.credit` | POST | `id` (FC registada) — rascunho de nota de crédito com as mesmas linhas |
-| `purchases.pay` | POST | `invoices[]` ou `id`, `amount?` (só com uma fatura), `date`, `payment_method`, `notes?` |
+| `purchases.pay` | POST | `invoices[]` ou `id`, `amount?` (só com uma fatura), `date`, `payment_method`, `cash_account?`, `notes?` |
 | `purchases.creditors` | GET | `q?`, `overdue?`, `as_of?` — dívida por fornecedor com antiguidade |
 | `purchases.schedule` | GET | `as_of?` — mapa de pagamentos |
 | `purchases.supplier` | GET | `id`, `year` — ficha do fornecedor |
 | `purchases.summary` | GET | `year` — compras, por pagar, vencido, próximos 7 dias, rascunhos |
 | `purchases.last_account` | GET | `id` (fornecedor) — última conta usada |
+
+Desde a v0.9, `purchases.save` aceita também `withholding`/`withholding_bp` por linha, `fx_currency`, `fx_rate`, e `purchases.pay` aceita `withholding?` e `cash_paid?` (valor efetivo em CVE, só para faturas em moeda estrangeira). Em vendas, `sales.save` aceita `is_advance`, linhas com `line_type: 'D'` e `advance_doc_id`, `withholding` por linha, `fx_currency`, `fx_rate`; `sales.pay` aceita `withholding?` e `cash_received?`.
+
+## Fiscalidade e pessoal (v0.9)
+
+| Ação | Método | Parâmetros |
+|------|--------|-----------|
+| `vat.codes` | GET | — códigos de IVA com `used` |
+| `vat.code_save` | POST (contabilista) | `code`, `name`, `kind`, `rate`, `account?`, `deductible?`, `reverse_charge?`, `active?`, `new?` |
+| `fiscal.params` / `fiscal.save` | GET / POST (contabilista) | parâmetros fiscais (taxas em %, contas) |
+| `sales.advances` | GET | `party` — adiantamentos por deduzir |
+| `sales.refund` | POST | `id` (fatura), `date`, `payment_method`, `cash_account?`, `amount?` — devolução DC |
+| `irpc.preview` | GET | `year`, `additions?`, `deductions?` |
+| `irpc.post` | POST (contabilista) | `year`, `additions?`, `deductions?` |
+| `payroll.employees` / `payroll.employee_save` | GET / POST | ficha do trabalhador |
+| `payroll.runs` / `payroll.get` | GET | `year?` / `id` |
+| `payroll.create` | POST | `year`, `month`, `date?` |
+| `payroll.line_save` | POST | `id` (linha) e só os campos alterados: `base`, `allowance`, `other`, `absence`, `irps` (vazio = taxa da ficha), `other_deductions` |
+| `payroll.post` / `payroll.unpost` / `payroll.delete` | POST | `id` |
+| `payroll.pay` | POST | `id`, `date`, `payment_method`, `cash_account?` |
+| `payroll.payslip` | GET | `line` — recibo de vencimento (HTML) |
 
 ## Acesso e diagnóstico
 

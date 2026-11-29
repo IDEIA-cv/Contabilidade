@@ -9,6 +9,55 @@ namespace Ideia;
 final class Closing
 {
     /**
+     * Estimativa do IRPC do exercício (antes do fecho): resultado antes de impostos ± acréscimos e deduções indicados pelo
+     * contabilista = matéria coletável estimada × taxa dos Parâmetros fiscais. Mostra também o saldo devedor da conta de
+     * imposto (retenções sofridas e pagamentos por conta) para dar o valor a pagar ou a recuperar.
+     * Simplificação: não calcula derrama, tributações autónomas, benefícios fiscais nem reporte de prejuízos.
+     */
+    public static function irpcPreview(Db $db, int $year, array $d = []): array
+    {
+        $is = Reports::incomeStatement($db, $year, 1, 12);
+        $rai = (int) $is['resultado_antes_impostos'];
+        $add = ($d['additions'] ?? '') !== '' ? Money::toCents((string) $d['additions']) : 0;
+        $ded = ($d['deductions'] ?? '') !== '' ? Money::toCents((string) $d['deductions']) : 0;
+        if ($add < 0 || $ded < 0) {
+            throw new UserError('Os acréscimos e as deduções indicam-se em valor positivo.');
+        }
+        $base = max(0, $rai + $add - $ded);
+        $rate = FiscalParams::get($db, 'irpc_rate_bp');
+        $tax = $rate === null ? null : intdiv($base * (int) $rate + 5000, 10000);
+        $acc = (string) FiscalParams::get($db, 'acc_irpc');
+        $balance = (int) $db->value("SELECT COALESCE(SUM(l.debit_cents - l.credit_cents),0) FROM entry_lines l JOIN entries e ON e.id = l.entry_id
+            WHERE e.status = 'validado' AND e.fiscal_year = ? AND l.account LIKE ? AND e.source <> 'irpc'
+              AND NOT EXISTS (SELECT 1 FROM entries o WHERE o.id = e.reverses AND o.source = 'irpc')", [$year, $acc . '%']);
+        $posted = $db->one("SELECT id, journal, number FROM entries WHERE fiscal_year = ? AND source = 'irpc' AND status = 'validado' AND reversed_by IS NULL AND reverses IS NULL", [$year]);
+        return ['year' => $year, 'rai' => $rai, 'additions' => $add, 'deductions' => $ded, 'base' => $base, 'rate_bp' => $rate, 'tax' => $tax,
+            'account' => $acc, 'prepaid' => $balance, 'to_pay' => $tax === null ? null : $tax - $balance, 'posted' => $posted];
+    }
+
+    /** Lança a estimativa de IRPC a 31/12: débito 812, crédito conta de imposto (por omissão 241). */
+    public static function irpcPost(Db $db, int $year, array $d = []): array
+    {
+        return $db->transaction(static function () use ($db, $year, $d) {
+            $p = self::irpcPreview($db, $year, $d);
+            if ($p['posted']) {
+                throw new UserError("A estimativa de IRPC de {$year} já foi lançada ({$p['posted']['journal']}/{$p['posted']['number']}). Para a refazer, estorne esse lançamento.");
+            }
+            FiscalParams::rate($db, 'irpc_rate_bp');
+            if (!$p['tax']) {
+                throw new UserError('Não há imposto estimado a lançar (matéria coletável nula).');
+            }
+            $e = Ledger::saveEntry($db, ['date' => "{$year}-12-31", 'journal' => 'DIV', 'description' => "Estimativa de IRPC {$year}", 'document' => "IRPC {$year}", 'source' => 'irpc',
+                'validate' => true, 'lines' => [
+                    ['account' => '812', 'debit_cents' => $p['tax'], 'credit_cents' => 0, 'description' => 'Imposto estimado'],
+                    ['account' => FiscalParams::account($db, 'acc_irpc'), 'debit_cents' => 0, 'credit_cents' => $p['tax'], 'description' => sprintf('Matéria coletável %s × %s%%', Money::format($p['base']), rtrim(rtrim(number_format($p['rate_bp'] / 100, 2, ',', ''), '0'), ','))],
+                ]]);
+            $db->audit('irpc.estimativa', ['ano' => $year, 'imposto' => $p['tax'], 'lancamento' => $e['id']]);
+            return $e + ['preview' => $p];
+        });
+    }
+
+    /**
      * Fecha o exercício:
      *  1. salda as contas das classes 6 e 7 contra 811 (resultado antes de impostos);
      *  2. transfere 811 e 812 para 818 (resultado líquido);

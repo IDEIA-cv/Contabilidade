@@ -54,7 +54,10 @@ CREATE TABLE IF NOT EXISTS vat_codes (
     name     TEXT NOT NULL,
     rate_bp  INTEGER NOT NULL,               -- taxa em pontos base (1500 = 15%)
     kind     TEXT NOT NULL CHECK (kind IN ('liquidado','dedutivel','isento')),
-    account  TEXT REFERENCES accounts(code)
+    account  TEXT REFERENCES accounts(code),
+    active   INTEGER NOT NULL DEFAULT 1,             -- v13: códigos desativados não aparecem em documentos novos
+    deductible_bp  INTEGER NOT NULL DEFAULT 10000,   -- v13: compras: % do IVA dedutível (0 = não dedutível; o resto vai para o gasto)
+    reverse_charge INTEGER NOT NULL DEFAULT 0        -- v13: compras com autoliquidação (o adquirente liquida e deduz o IVA)
 );
 
 CREATE TABLE IF NOT EXISTS entries (
@@ -75,6 +78,7 @@ CREATE TABLE IF NOT EXISTS entries (
     validated_seq INTEGER,                   -- ordem de validação (cadeia de hash)
     hash          TEXT,
     prev_hash     TEXT,
+    hash_v        INTEGER NOT NULL DEFAULT 1,  -- v12: versão do cálculo do hash (2 inclui IVA e descrição das linhas)
     UNIQUE (fiscal_year, journal, number)
 );
 CREATE INDEX IF NOT EXISTS ix_entries_date ON entries(date);
@@ -232,6 +236,12 @@ CREATE TABLE IF NOT EXISTS sales_docs (
     notes           TEXT,
     origin_id       INTEGER REFERENCES sales_docs(id), -- documento de origem (conversão, nota de crédito)
     payment_method  TEXT,
+    cash_account    TEXT,                              -- v12: conta de caixa/banco escolhida (FR, TV, RC)
+    withholding_cents INTEGER NOT NULL DEFAULT 0,      -- v13: retenção na fonte (faturas: total das linhas; recibos: valor retido)
+    cash_cents      INTEGER,                           -- v13: recibos: valor efetivamente recebido em CVE (diferença de câmbio)
+    fx_currency     TEXT,                              -- v13: moeda alternativa (informativa; o documento é sempre em CVE)
+    fx_rate         TEXT,                              -- v13: câmbio (CVE por unidade da moeda)
+    is_advance      INTEGER NOT NULL DEFAULT 0,        -- v13: fatura(-recibo) de adiantamento
     delivery_place  TEXT,                              -- guias: local de entrega / carga
     net_cents       INTEGER NOT NULL DEFAULT 0,
     discount_cents  INTEGER NOT NULL DEFAULT 0,
@@ -246,6 +256,7 @@ CREATE TABLE IF NOT EXISTS sales_docs (
     issue_reason    TEXT,                              -- NC/ND: motivo de emissão (IssueReasonCode)
     hash            TEXT,
     prev_hash       TEXT,
+    hash_v          INTEGER NOT NULL DEFAULT 1,        -- v12: versão do hash (2 inclui as linhas do documento)
     cancel_reason   TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
     issued_at       TEXT,
@@ -271,7 +282,10 @@ CREATE TABLE IF NOT EXISTS sales_doc_lines (
     exemption    TEXT,
     account      TEXT REFERENCES accounts(code),
     net_cents    INTEGER NOT NULL DEFAULT 0,
-    vat_cents    INTEGER NOT NULL DEFAULT 0
+    vat_cents    INTEGER NOT NULL DEFAULT 0,
+    withholding_bp INTEGER NOT NULL DEFAULT 0,          -- v13: taxa de retenção na fonte (IR) da linha
+    line_type    TEXT NOT NULL DEFAULT 'N',             -- v13: N normal; D dedução de adiantamento (subtrai)
+    advance_doc_id INTEGER REFERENCES sales_docs(id)    -- v13: fatura de adiantamento deduzida nesta linha
 );
 CREATE INDEX IF NOT EXISTS ix_sales_lines_doc ON sales_doc_lines(doc_id);
 
@@ -344,6 +358,12 @@ CREATE TABLE IF NOT EXISTS purchase_docs (
     third_party    INTEGER REFERENCES third_parties(id),
     origin_id      INTEGER REFERENCES purchase_docs(id),
     payment_method TEXT,
+    cash_account   TEXT,                                 -- v12: conta de caixa/banco escolhida (FP, PG)
+    withholding_cents INTEGER NOT NULL DEFAULT 0,        -- v13: retenção na fonte (faturas: das linhas; pagamentos: valor retido)
+    cash_cents     INTEGER,                              -- v13: pagamentos: valor efetivamente pago em CVE (diferença de câmbio)
+    fx_currency    TEXT,                                 -- v13: moeda da fatura do fornecedor
+    fx_rate        TEXT,                                 -- v13: câmbio usado no registo (CVE por unidade)
+    fx_total_cents INTEGER,                              -- v13: total na moeda de origem (centésimos)
     notes          TEXT,
     net_cents      INTEGER NOT NULL DEFAULT 0,
     vat_cents      INTEGER NOT NULL DEFAULT 0,
@@ -371,7 +391,8 @@ CREATE TABLE IF NOT EXISTS purchase_doc_lines (
     vat_rate_bp  INTEGER NOT NULL DEFAULT 0,
     account      TEXT NOT NULL REFERENCES accounts(code),   -- gasto (6), compras (31) ou investimento (43/44)
     net_cents    INTEGER NOT NULL DEFAULT 0,
-    vat_cents    INTEGER NOT NULL DEFAULT 0
+    vat_cents    INTEGER NOT NULL DEFAULT 0,
+    withholding_bp INTEGER NOT NULL DEFAULT 0           -- v13: taxa de retenção na fonte feita ao fornecedor
 );
 CREATE INDEX IF NOT EXISTS ix_purchase_lines_doc ON purchase_doc_lines(doc_id);
 
@@ -394,3 +415,52 @@ FROM entry_lines l
 JOIN entries e ON e.id = l.entry_id
 JOIN journals j ON j.code = e.journal
 WHERE e.status = 'validado';
+
+-- v13: pessoal (processamento salarial simplificado)
+CREATE TABLE IF NOT EXISTS employees (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT NOT NULL,
+    nif           TEXT,
+    inps_number   TEXT,
+    role          TEXT,
+    base_cents    INTEGER NOT NULL DEFAULT 0,         -- vencimento base mensal
+    allowance_cents INTEGER NOT NULL DEFAULT 0,       -- subsídios fixos mensais (alimentação, transporte…)
+    allowance_taxable INTEGER NOT NULL DEFAULT 1,     -- os subsídios contam para a base do INPS e do IRPS (confirmar com o contabilista)
+    irps_bp       INTEGER NOT NULL DEFAULT 0,         -- taxa de retenção de IRPS indicada para o trabalhador (0 = indicar no mês)
+    start_date    TEXT,
+    end_date      TEXT,
+    iban          TEXT,
+    active        INTEGER NOT NULL DEFAULT 1,
+    notes         TEXT
+);
+CREATE TABLE IF NOT EXISTS payroll_runs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    year        INTEGER NOT NULL,
+    month       INTEGER NOT NULL,
+    date        TEXT NOT NULL,                        -- data do processamento (lançamento)
+    status      TEXT NOT NULL DEFAULT 'rascunho' CHECK (status IN ('rascunho','lancado')),
+    inps_employee_bp INTEGER NOT NULL DEFAULT 0,      -- taxas usadas (copiadas dos parâmetros no momento)
+    inps_employer_bp INTEGER NOT NULL DEFAULT 0,
+    entry_id    INTEGER REFERENCES entries(id),
+    payment_entry_id INTEGER REFERENCES entries(id),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (year, month)
+);
+CREATE TABLE IF NOT EXISTS payroll_lines (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id        INTEGER NOT NULL REFERENCES payroll_runs(id) ON DELETE CASCADE,
+    employee_id   INTEGER NOT NULL REFERENCES employees(id),
+    base_cents    INTEGER NOT NULL DEFAULT 0,
+    allowance_cents INTEGER NOT NULL DEFAULT 0,
+    other_cents   INTEGER NOT NULL DEFAULT 0,         -- outros abonos (horas extra, prémios)
+    absence_cents INTEGER NOT NULL DEFAULT 0,         -- faltas (desconto no ilíquido)
+    gross_cents   INTEGER NOT NULL DEFAULT 0,
+    inps_employee_cents INTEGER NOT NULL DEFAULT 0,
+    irps_cents    INTEGER NOT NULL DEFAULT 0,
+    irps_manual   INTEGER NOT NULL DEFAULT 0,          -- 1 = IRPS indicado à mão; 0 = pela taxa da ficha
+    other_deductions_cents INTEGER NOT NULL DEFAULT 0,
+    net_cents     INTEGER NOT NULL DEFAULT 0,
+    inps_employer_cents INTEGER NOT NULL DEFAULT 0,
+    notes         TEXT,
+    UNIQUE (run_id, employee_id)
+);
