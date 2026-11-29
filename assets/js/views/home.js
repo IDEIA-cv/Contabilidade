@@ -77,9 +77,9 @@ function restoreDialog() {
       { label: 'Cancelar' },
       { label: 'Abrir', primary: true, onClick: async (el) => {
         const f = el.querySelector('input[type=file]').files[0];
-        if (!f) throw new Error('Escolha um ficheiro.');
+        if (!f) throw Object.assign(new Error('Escolha um ficheiro.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
         const pw = el.querySelector('[name=password]').value;
-        if (!el.querySelector('#enc-pw').hidden && !pw) throw new Error('Indique a palavra-passe da cópia.');
+        if (!el.querySelector('#enc-pw').hidden && !pw) throw Object.assign(new Error('Indique a palavra-passe da cópia.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
         const r = await api.upload('companies.restore', f, pw ? { password: pw } : {});
         toast(`Empresa "${r.name}" aberta.`, 'good');
         go(`c/${r.id}/painel`);

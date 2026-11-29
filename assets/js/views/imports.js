@@ -72,9 +72,9 @@ export async function render({ view }) {
           invalidateRefs();
           await refreshInfo();
           go(cpath('relatorios/balancete'));
-        } catch (err) { toast(err.message, 'bad'); btn.disabled = false; }
+        } catch (err) { toast(err, 'bad'); btn.disabled = false; }
       };
-    } catch (err) { saftOut.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+    } catch (err) { window.IdeiaBug?.notify(err); saftOut.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
 
   // ---------------- CSV
@@ -101,7 +101,7 @@ export async function render({ view }) {
         <h3 style="margin-top:12px">Primeiras linhas</h3><div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
         <tbody>${r.sample.map((s) => `<tr>${cols.map((c) => `<td>${esc(s[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
       if (commit && r.committed) { invalidateRefs(); await refreshInfo(); }
-    } catch (err) { csvOut.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+    } catch (err) { window.IdeiaBug?.notify(err); csvOut.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
   view.querySelector('#csv-preview').onclick = () => runCsv(false);
   view.querySelector('#csv-import').onclick = () => runCsv(true);
@@ -121,6 +121,6 @@ export async function render({ view }) {
       const r = await api.get('saft.validate', { year: ey.value, type: et.value });
       check.innerHTML = r.ok ? `<div class="alert good">O SAF-T ${esc(et.value)} de ${esc(ey.value)} cumpre o XSD oficial (${Math.ceil(r.bytes / 1024)} KB).</div>`
         : `<div class="alert bad"><b>O ficheiro não cumpre o XSD:</b><ul>${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
-    } catch (e) { check.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+    } catch (e) { window.IdeiaBug?.notify(e); check.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
   };
 }

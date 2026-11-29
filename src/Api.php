@@ -13,13 +13,13 @@ use Ideia\Saft\Importer;
 final class Api
 {
     /** Ações que não precisam de empresa aberta. */
-    private const GLOBAL = ['ping', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
+    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
 
     /** Ações disponíveis sem sessão iniciada (quando há palavra-passe). */
-    private const PUBLIC = ['ping', 'auth.status', 'auth.login'];
+    private const PUBLIC = ['ping', 'auth.status', 'auth.login', 'bugs.report', 'bugs.flush'];
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
-    private const ADMIN = ['auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
+    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
         'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'fiscal.save', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost'];
 
@@ -28,7 +28,7 @@ final class Api
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
-        'ping', 'auth.status', 'auth.users', 'system.check', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
+        'ping', 'auth.status', 'auth.users', 'system.check', 'bugs.status', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
         'reports.trial', 'reports.ledger', 'reports.journal', 'reports.balance', 'reports.income', 'vat.settlement',
         'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms',
         'chain.verify', 'audit.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
@@ -49,6 +49,7 @@ final class Api
             if ($action === '') {
                 throw new UserError('Ação em falta.');
             }
+            BugCatcher::setContext($method . ' ' . preg_replace('/[^\w.]/', '', $action));
             if (!in_array($action, self::READ, true) && $method !== 'POST') {
                 throw new UserError('Esta ação exige POST.');
             }
@@ -90,6 +91,7 @@ final class Api
             self::json(['ok' => false, 'error' => $e->getMessage()], 400);
         } catch (\Throwable $e) {
             error_log('[IDEIA] ' . $e);
+            BugCatcher::notify($e, 'error', false);
             $msg = $e->getMessage();
             if (str_contains($msg, 'readonly database') || str_contains($msg, 'unable to open database')) {
                 // causa mais comum no XAMPP: a pasta de dados não pertence ao utilizador do Apache
@@ -162,6 +164,19 @@ final class Api
         switch ($action) {
             case 'ping':
                 return ['app' => 'IDEIA Contabilidade', 'version' => IDEIA_VERSION, 'php' => PHP_VERSION, 'sqlite' => (new \PDO('sqlite::memory:'))->query('SELECT sqlite_version()')->fetchColumn(), 'data_dir' => Companies::dataDir()];
+
+            // ---------------------------------------------------------------- envio de erros (IdeiaBugCatcher)
+            case 'bugs.report':
+                BugCatcher::notifyBrowser($in);
+                return true;
+            case 'bugs.flush':
+                return BugCatcher::flush();
+            case 'bugs.status':
+                return BugCatcher::status();
+            case 'bugs.save':
+                return BugCatcher::setEnabled(filter_var($in['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN));
+            case 'bugs.test':
+                return BugCatcher::test();
 
             // ---------------------------------------------------------------- acesso e diagnóstico
             case 'auth.status':

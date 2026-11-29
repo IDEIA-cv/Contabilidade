@@ -888,6 +888,9 @@ final class Efatura
                 $results[] = ['id' => $id, 'doc_no' => $d['doc_no'], 'ok' => $ok, 'status' => $ok ? 'autorizado' : 'rejeitado', 'message' => $msg];
             } catch (\Throwable $e) {
                 $offline = $e instanceof \RuntimeException && $e->getCode() === self::OFFLINE;
+                if (!$offline) {
+                    BugCatcher::notify($e);
+                }
                 // sem ligação: fica pendente e passa a contingência (offline); erro de dados: rejeitado localmente
                 self::setStatus($db, $id, $offline ? 'pendente' : 'erro', $e->getMessage(), $offline ? 2 : null);
                 $results[] = ['id' => $id, 'doc_no' => $d['doc_no'], 'ok' => false, 'status' => $offline ? 'pendente' : 'erro', 'message' => $e->getMessage()];
