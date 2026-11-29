@@ -36,7 +36,11 @@ export function toCents(text) {
   const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
   if (lc >= 0 && ld >= 0) s = lc > ld ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else if (lc >= 0) s = (s.length - lc - 1 <= 2 && s.split(',').length === 2) ? s.replace(',', '.') : s.replace(/,/g, '');
-  else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
+  else if (ld >= 0) {
+    // "1.234.567" ou "1.500" (um ponto seguido de exatamente 3 dígitos = milhares, à portuguesa)
+    const int = s.slice(0, ld);
+    if ((s.match(/\./g) || []).length > 1 || (s.length - ld - 1 === 3 && int.replace(/^0+/, '') !== '')) s = s.replace(/\./g, '');
+  }
   if (!/^\d*(\.\d+)?$/.test(s)) return NaN;
   const [i, f = ''] = s.split('.');
   const c = Number(i || 0) * 100 + Math.round(Number((f + '000').slice(0, 3)) / 10);
