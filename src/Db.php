@@ -184,6 +184,6 @@ final class Db
 
     public function audit(string $action, array $details = []): void
     {
-        $this->insert('audit_log', ['action' => $action, 'details' => json_encode($details, JSON_UNESCAPED_UNICODE), 'user' => Auth::author()]);
+        $this->insert('audit_log', ['ts' => date('Y-m-d H:i:s'), 'action' => $action, 'details' => json_encode($details, JSON_UNESCAPED_UNICODE), 'user' => Auth::author()]);
     }
 }

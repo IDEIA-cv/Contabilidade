@@ -79,9 +79,11 @@ export function modal({ title, body, actions = [], wide = false }) {
       <div class="body">${body}</div>
       <footer></footer></div>`;
   const footer = back.querySelector('footer');
-  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
+  // fecha também ao mudar de página (antes o diálogo ficava aberto por cima do ecrã seguinte)
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
+  window.addEventListener('hashchange', close);
   back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
   back.querySelector('[data-close]').onclick = close;
   for (const a of actions) {

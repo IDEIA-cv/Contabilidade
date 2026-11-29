@@ -18,7 +18,7 @@ async function renderHome({ view }) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Pessoal</h1><p class="muted">Trabalhadores e processamento mensal de salários: INPS pelas taxas dos Parâmetros fiscais; IRPS pela taxa indicada na ficha ou no mês (a aplicação não tem as tabelas de retenção).</p></div>
       <div class="toolbar"><button id="new-emp">Novo trabalhador</button><button class="primary" id="new-run">Novo processamento</button></div></div>
-    ${missing.length ? `<div class="alert bad">Defina primeiro as taxas de INPS (trabalhador e entidade) em <a href="#/${cpath('empresa')}">Empresa e cópias → Parâmetros fiscais</a>.</div>` : ''}
+    ${missing.length ? `<div class="alert warn">Defina primeiro as taxas de INPS (trabalhador e entidade) em <a href="#/${cpath('empresa')}">Empresa e cópias → Parâmetros fiscais</a>.</div>` : ''}
     <div class="card"><h2>Processamentos de ${state.year}</h2><div class="table-wrap"><table>
       <thead><tr><th>Mês</th><th>Data</th><th class="num">Trabalhadores</th><th class="num">Ilíquido</th><th class="num">Líquido</th><th>Estado</th></tr></thead>
       <tbody>${runs.map((r) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + r.id)}">${MONTHS_FULL[r.month - 1]} ${r.year}</a></td><td>${fmtDate(r.date)}</td><td class="num">${r.employees}</td>
