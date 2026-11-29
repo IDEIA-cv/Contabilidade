@@ -130,8 +130,19 @@ final class Vat
             [$year, $from, $to]
         );
 
+        // Crédito de IVA de períodos anteriores ainda por recuperar (saldo devedor da 2437 antes do período): abate ao imposto
+        // a pagar e corresponde ao campo do excesso a reportar da declaração periódica.
+        $credito = max(0, (int) $db->value(
+            "SELECT COALESCE(SUM(debit_cents - credit_cents), 0) FROM v_movements WHERE fiscal_year = ? AND account LIKE '2437%' AND (month < ? OR journal_kind = 'abertura')",
+            [$year, $from]
+        ));
+        $saldo = $resultado - $credito;
+
         return [
             'year' => $year, 'from' => $from, 'to' => $to,
+            'credito_anterior' => $credito,
+            'a_entregar' => max($saldo, 0),
+            'a_reportar' => max(-$saldo, 0),
             'liquidado' => $liquidado,
             'dedutivel' => $dedutivel,
             'regularizacoes' => $regularizacoes,
@@ -189,7 +200,14 @@ final class Vat
             $lines[] = ['account' => '2434', 'debit_cents' => max(-$s['regularizacoes'], 0), 'credit_cents' => max($s['regularizacoes'], 0)];
         }
         if ($s['resultado'] > 0) {
-            $lines[] = ['account' => '2436', 'debit_cents' => 0, 'credit_cents' => $s['resultado']];
+            // o crédito do período anterior (2437) abate primeiro ao imposto do período; só o resto fica a pagar (2436)
+            $used = min($s['credito_anterior'], $s['resultado']);
+            if ($used > 0) {
+                $lines[] = ['account' => '2437', 'debit_cents' => 0, 'credit_cents' => $used, 'description' => 'Crédito de IVA do período anterior'];
+            }
+            if ($s['resultado'] > $used) {
+                $lines[] = ['account' => '2436', 'debit_cents' => 0, 'credit_cents' => $s['resultado'] - $used];
+            }
         } elseif ($s['resultado'] < 0) {
             $lines[] = ['account' => '2437', 'debit_cents' => -$s['resultado'], 'credit_cents' => 0];
         }

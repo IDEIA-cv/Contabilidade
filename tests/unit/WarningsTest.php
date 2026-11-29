@@ -4,6 +4,7 @@ use Ideia\Ledger;
 use Ideia\Reports;
 use Ideia\Sales;
 use Ideia\Stats;
+use Ideia\Vat;
 
 return [
     'N4: balanço separa clientes por terceiro (saldo credor de um cliente vai para o passivo)' => function () {
@@ -55,5 +56,27 @@ return [
         $debt = array_sum(array_column(Sales::debtors($db)['rows'], 'open'));
         same(195500, $debt);
         same($debt, Sales::summary($db, 2025)['open']);
+    },
+
+    'D3: o crédito de IVA do período anterior (2437) aparece e abate ao imposto a pagar' => function () {
+        $c = \Ideia\Companies::create(['name' => 'IVA ' . uniqid(), 'nif' => '200000001', 'year' => 2025]);
+        $db = \Ideia\Companies::open($c['id']);
+        Ledger::saveEntry($db, ['date' => '2025-01-15', 'journal' => 'COM', 'description' => 'Compra janeiro', 'validate' => true, 'lines' => [
+            ['account' => '624', 'debit' => '100000'], ['account' => '2432', 'debit' => '15000', 'vat_code' => 'DED', 'vat_base' => '100000'], ['account' => '221', 'credit' => '115000'],
+        ]]);
+        Vat::postSettlement($db, 2025, 1, 1);
+        Ledger::saveEntry($db, ['date' => '2025-02-10', 'journal' => 'VEN', 'description' => 'Venda fevereiro', 'validate' => true, 'lines' => [
+            ['account' => '211', 'debit' => '46000'], ['account' => '721', 'credit' => '40000'], ['account' => '2433', 'credit' => '6000', 'vat_code' => 'NOR', 'vat_base' => '40000'],
+        ]]);
+        $feb = Vat::settlement($db, 2025, 2, 2);
+        same(600000, $feb['resultado']);
+        same(1500000, $feb['credito_anterior']);
+        same(0, $feb['a_entregar']);
+        same(900000, $feb['a_reportar']);
+        $e = Vat::postSettlement($db, 2025, 2, 2);
+        $lines = array_column(Ledger::getEntry($db, (int) $e['id'])['lines'], null, 'account');
+        same(600000, (int) $lines['2437']['credit_cents'], 'crédito usado sai da 2437');
+        check(!isset($lines['2436']), 'nada a pagar');
+        same(900000, Vat::settlement($db, 2025, 3, 3)['credito_anterior'], 'sobra passa para março');
     },
 ];
