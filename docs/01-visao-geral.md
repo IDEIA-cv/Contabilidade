@@ -11,6 +11,8 @@ Dar às micro, pequenas e médias empresas de Cabo Verde (e aos gabinetes de con
 
 ## Funcionalidades da versão 0.1
 
+> Esta secção descreve a primeira versão. Desde então foram acrescentados vendas, compras, e-Fatura, imobilizado, utilizadores, fiscalidade e pessoal (v0.9): ver o [README](../README.md#funcionalidades-v09) e o [roadmap](10-roadmap.md).
+
 | Área | O que existe |
 |------|--------------|
 | Empresas | Criar, listar (carteira com alertas), abrir cópia `.ideia`, várias empresas no mesmo computador |

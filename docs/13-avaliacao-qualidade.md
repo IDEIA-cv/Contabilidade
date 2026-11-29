@@ -1,6 +1,6 @@
 # 13. Avaliação de qualidade
 
-## Pendentes da revisão v0.7 corrigidos (v0.7.1, 28/11/2026)
+## Pendentes da revisão v0.7 corrigidos (v0.9.1, 29/11/2026)
 
 Dos pontos da coluna "O que falta para subir", dois dependiam só do projeto e foram feitos. Os restantes precisam de entidades externas (DNRE, OPACC, ficheiros reais de bancos e de outros programas) e continuam em aberto.
 
@@ -12,7 +12,7 @@ Dos pontos da coluna "O que falta para subir", dois dependiam só do projeto e f
 
 **Porque não se encripta o ficheiro de trabalho.** O ficheiro `.ideia` em uso continua em claro: encriptá-lo exigiria o SQLCipher, que não existe no PHP portátil, ou desencriptá-lo a cada abertura, com risco de perder dados se o computador se desligar a meio. A proteção do ficheiro de trabalho é a do próprio computador (sessão do Windows/macOS, BitLocker/FileVault). O risco real, a cópia que sai do escritório, fica coberto pela cópia encriptada.
 
-**Testes.** 72 unitários (novo `CryptoTest.php`: cifra e decifra, palavra-passe errada, ficheiro e cabeçalho alterados, restauro só com a palavra-passe certa, a cópia encriptada não conta como cópia automática do dia). O teste no browser abre a ajuda em 7 ecrãs e descarrega uma cópia encriptada e volta a abri-la como empresa nova. Auditoria axe (WCAG A/AA) com o painel de ajuda aberto em 11 ecrãs e no diálogo da cópia, nos temas claro e escuro: 0 violações. Sem deslocamento horizontal a 390 px.
+**Testes.** 93 unitários (novo `CryptoTest.php`: cifra e decifra, palavra-passe errada, ficheiro e cabeçalho alterados, restauro só com a palavra-passe certa, a cópia encriptada não conta como cópia automática do dia). O teste no browser abre a ajuda em 7 ecrãs e descarrega uma cópia encriptada e volta a abri-la como empresa nova. Auditoria axe (WCAG A/AA) com o painel de ajuda aberto em 11 ecrãs e no diálogo da cópia, nos temas claro e escuro: 0 violações. Sem deslocamento horizontal a 390 px.
 
 ## Revisão por módulo (v0.7, 27/11/2026)
 
@@ -35,8 +35,8 @@ Pedido do responsável do projeto: um relatório de qualidade por secção/módu
 | Importação e exportação | 8,5 | **8,5** | Sem falhas na sonda | SAF-T reais do Primavera, PHC e Sage |
 | Exercícios e fecho | 8,5 | **8,5** | Fecho com rascunhos, fecho repetido e abertura repetida já recusados | — |
 | Empresa, cópias e restauro | 8,5 | **8,5** | Sem falhas na sonda | — |
-| Utilizadores e segurança | 7 | **8,5** (9 na v0.7.1) | O servidor já recusava, mas o colaborador e o só leitura viam botões que davam erro. Agora o ecrã esconde as ações que o perfil não pode fazer e mostra o aviso "Só leitura". A injeção de código não passou em nenhum dos 40 ecrãs. Um pedido JSON vazio (ex.: sair) dava erro e foi corrigido. Novo teste das regras dos utilizadores | Encriptação opcional do ficheiro `.ideia` |
-| Interface geral | 7,5 | **8,5** (9 na v0.7.1) | Ao abrir uma empresa por ligação direta, dois carregamentos seguidos podiam dar erro num relatório. Agora esperam pelo mesmo carregamento. 0 violações de acessibilidade em 35 páginas e nenhuma página com deslocamento horizontal a 390 px | Ajuda contextual (?) nos ecrãs contabilísticos |
+| Utilizadores e segurança | 7 | **8,5** (9 na v0.9.1) | O servidor já recusava, mas o colaborador e o só leitura viam botões que davam erro. Agora o ecrã esconde as ações que o perfil não pode fazer e mostra o aviso "Só leitura". A injeção de código não passou em nenhum dos 40 ecrãs. Um pedido JSON vazio (ex.: sair) dava erro e foi corrigido. Novo teste das regras dos utilizadores | Encriptação opcional do ficheiro `.ideia` |
+| Interface geral | 7,5 | **8,5** (9 na v0.9.1) | Ao abrir uma empresa por ligação direta, dois carregamentos seguidos podiam dar erro num relatório. Agora esperam pelo mesmo carregamento. 0 violações de acessibilidade em 35 páginas e nenhuma página com deslocamento horizontal a 390 px | Ajuda contextual (?) nos ecrãs contabilísticos |
 | Painel e estatísticas | 8 | **8** | Sem falhas na sonda | — |
 
 **Resultado: todos os módulos com 8 ou mais (média 8,4).** Testes: 66 unitários (antes 61, com o novo `RulesTest.php`) e o teste no browser (agora também verifica o que cada perfil vê). Ficam abaixo de 9 os módulos que dependem de validação externa (DNRE, OPACC, ficheiros reais), indicados na última coluna.
@@ -80,5 +80,5 @@ Média das categorias que dependem do projeto: **8,5**. A conformidade fiscal su
 
 - Envio do documento por email diretamente da aplicação (precisa de configuração SMTP).
 - Leitura de código de barras na linha da fatura (o campo já existe no artigo).
-- ~~Ajuda contextual (ícone "?") nos ecrãs contabilísticos.~~ Feito na v0.7.1.
+- ~~Ajuda contextual (ícone "?") nos ecrãs contabilísticos.~~ Feito na v0.9.1.
 - Modo "só faturação" que esconde o menu contabilístico a quem não é contabilista (com os perfis da Fase 3).

@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
 import { invalidateRefs } from './entries.js';
-import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize } from '../util.js';
+import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize, cashSelect, bindCashSelect } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 import { selHead, selCell, selBox, bindSelection } from '../selection.js';
 
@@ -180,7 +180,11 @@ async function renderEditor({ view, query }, doc) {
       <label>N.º do documento do fornecedor<input name="supplier_doc" value="${esc(d.supplier_doc || '')}" placeholder="Ex.: FT 2025/123"><span class="small muted">está impresso na fatura</span></label>
       <label>Data do documento<input type="date" name="date" value="${esc(d.date)}"></label>
       ${type === 'FC' ? `<label>Data de vencimento<input type="date" name="due_date" value="${esc(d.due_date || '')}"><span class="small muted">vazio = ${info.due} dias</span></label>` : ''}
-      ${type === 'FP' ? `<label>Pago por<select name="payment_method">${Object.entries(META.payment_methods).map(([k, v]) => `<option value="${k}" ${d.payment_method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}
+      <label>Retenção na fonte (%)<input name="withholding_pct" class="num" inputmode="decimal" value="${Number(d.lines?.[0]?.withholding_bp) ? (d.lines[0].withholding_bp / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="small muted">retida ao fornecedor no pagamento</span></label>
+      <label>Moeda (se não for CVE)<input name="fx_currency" class="mono" maxlength="3" value="${esc(d.fx_currency || '')}" placeholder="EUR, USD…"></label>
+      <label>Câmbio (CVE por unidade)<input name="fx_rate" class="num" inputmode="decimal" value="${esc((d.fx_rate || '').replace('.', ','))}" placeholder="ex.: 110,265"></label>
+      ${type === 'FP' ? `<label>Pago por<select name="payment_method">${Object.entries(META.payment_methods).map(([k, v]) => `<option value="${k}" ${d.payment_method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        ${cashSelect(META, d.payment_method, d.cash_account)}` : ''}
     </div></div>
     <div class="card">
       <h2>O que comprou</h2>
@@ -201,6 +205,7 @@ async function renderEditor({ view, query }, doc) {
     </div>`;
 
   const head = view.querySelector('#head');
+  bindCashSelect(head, META);
   head.querySelector('[name=type]')?.addEventListener('change', (e) => go(cpath('compras/novo?type=' + e.target.value)));
   const supInput = head.querySelector('[name=supplier]');
   const hint = view.querySelector('#sup-hint');
@@ -221,7 +226,14 @@ async function renderEditor({ view, query }, doc) {
     showSup();
   }));
 
-  const vatOpts = (code) => vats.map((v) => `<option value="${esc(v.code)}" data-rate="${v.rate_bp}" ${v.code === code ? 'selected' : ''}>${Number(v.rate_bp) ? pctText(v.rate_bp) : 'Isento / sem IVA'}</option>`).join('');
+  const vatLabel = (v) => {
+    if (!Number(v.rate_bp)) return 'Isento / sem IVA' + (v.code !== 'ISE' ? ` (${v.code})` : '');
+    let t = pctText(v.rate_bp);
+    if (Number(v.reverse_charge)) t += ' autoliquidação';
+    if (Number(v.deductible_bp) < 10000) t += Number(v.deductible_bp) ? ` · ${pctText(v.deductible_bp)} dedutível` : ' · não dedutível';
+    return t + (v.code !== 'DED' ? ` (${v.code})` : '');
+  };
+  const vatOpts = (code) => vats.map((v) => `<option value="${esc(v.code)}" data-rate="${v.rate_bp}" data-rc="${Number(v.reverse_charge) ? 1 : 0}" ${v.code === code ? 'selected' : ''}>${esc(vatLabel(v))}</option>`).join('');
   const lineRow = (l = {}) => {
     const tr = document.createElement('tr');
     const acc = accByCode[l.account] || (lastAccount && accByCode[lastAccount]);
@@ -253,22 +265,28 @@ async function renderEditor({ view, query }, doc) {
   const readLines = () => [...tbody.querySelectorAll('tr')].map((tr) => {
     const q = (n) => tr.querySelector(`[name=${n}]`);
     return { tr, description: q('description').value.trim(), account: q('account').value.split(' ')[0].trim(), qty: q('qty').value, price: q('price').value,
-      discount: q('discount').value, vat_code: q('vat_code').value, item_id: tr.dataset.item || null, rate: Number(q('vat_code').selectedOptions[0]?.dataset.rate || 0) };
+      discount: q('discount').value, vat_code: q('vat_code').value, item_id: tr.dataset.item || null, rate: Number(q('vat_code').selectedOptions[0]?.dataset.rate || 0),
+      rc: q('vat_code').selectedOptions[0]?.dataset.rc === '1', withholding: head.querySelector('[name=withholding_pct]')?.value || '' };
   });
   const recalc = () => {
-    let net = 0, vat = 0;
+    let net = 0, vat = 0, rcVat = 0, wh = 0;
     for (const l of readLines()) {
       const qm = toMilli(l.qty), p = toCents(l.price), bp = toBp(l.discount);
       const cell = l.tr.querySelector('.line-total');
       if ([qm, p, bp].some(Number.isNaN)) { cell.innerHTML = '<span class="neg">valor inválido</span>'; continue; }
       const a = lineAmounts(qm, p, bp, l.rate);
-      cell.textContent = l.description || l.price ? money(a.net + a.vat) : '';
-      net += a.net; vat += a.vat;
+      const charged = l.rc ? 0 : a.vat; // autoliquidação: o IVA não é cobrado pelo fornecedor
+      cell.textContent = l.description || l.price ? money(a.net + charged) : '';
+      net += a.net; vat += charged; rcVat += l.rc ? a.vat : 0;
+      const w = toBp(l.withholding);
+      if (!Number.isNaN(w)) wh += Math.floor((a.net * w + 5000) / 10000);
     }
     view.querySelector('#totals').innerHTML = `
       <tr><td>Total sem IVA</td><td class="num">${money(net)}</td></tr>
-      <tr><td>IVA dedutível</td><td class="num">${money(vat)}</td></tr>
-      <tr class="grand"><td>Total</td><td class="num">${money(net + vat)} ECV</td></tr>`;
+      <tr><td>IVA</td><td class="num">${money(vat)}</td></tr>
+      ${rcVat ? `<tr><td>IVA autoliquidado (não pago ao fornecedor)</td><td class="num">${money(rcVat)}</td></tr>` : ''}
+      <tr class="grand"><td>Total</td><td class="num">${money(net + vat)} ECV</td></tr>
+      ${wh ? `<tr><td>Retenção na fonte (no pagamento)</td><td class="num">${money(wh)}</td></tr>` : ''}`;
   };
   (d.lines.length ? d.lines : [{}]).forEach((l) => tbody.appendChild(lineRow(l)));
   recalc();
@@ -281,8 +299,9 @@ async function renderEditor({ view, query }, doc) {
     if (h.supplier && !c) throw new Error('O fornecedor indicado não existe. Escolha da lista ou crie com "+ Novo".');
     return {
       id: doc?.id || null, type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null, supplier_doc: h.supplier_doc,
-      payment_method: h.payment_method || '', notes: view.querySelector('#notes').value, origin_id: doc?.origin_id || null,
-      lines: readLines().filter((l) => l.description || l.price).map(({ tr, rate, ...l }) => l), register,
+      payment_method: h.payment_method || '', cash_account: h.cash_account || '', notes: view.querySelector('#notes').value, origin_id: doc?.origin_id || null,
+      fx_currency: h.fx_currency || '', fx_rate: h.fx_rate || '',
+      lines: readLines().filter((l) => l.description || l.price).map(({ tr, rate, rc, ...l }) => l), register,
     };
   };
   view.querySelector('#save').onclick = async () => {
@@ -341,7 +360,10 @@ async function renderDoc(ctx, id) {
         <dl class="dl">
           <dt>Data</dt><dd>${fmtDate(d.date)}</dd>
           ${d.due_date ? `<dt>Vencimento</dt><dd class="${overdue ? 'neg' : ''}">${fmtDate(d.due_date)}</dd>` : ''}
-          ${d.payment_method ? `<dt>Pagamento</dt><dd>${esc(META.payment_methods[d.payment_method] || '')}</dd>` : ''}
+          ${d.payment_method ? `<dt>Pagamento</dt><dd>${esc(META.payment_methods[d.payment_method] || '')}${d.cash_account ? ` · conta ${esc(d.cash_account)}` : ''}</dd>` : ''}
+          ${Number(d.withholding_cents) ? `<dt>Retenção na fonte</dt><dd>${money(d.withholding_cents)}</dd>` : ''}
+          ${d.cash_cents !== null && d.cash_cents !== undefined && d.type === 'PG' ? `<dt>Valor pago</dt><dd>${money(d.cash_cents)}</dd>` : ''}
+          ${d.fx_currency ? `<dt>Moeda</dt><dd>${esc(d.fx_currency)} ${money(d.fx_total_cents)} · câmbio ${esc(d.fx_rate)}</dd>` : ''}
           ${d.origin ? `<dt>Corrige</dt><dd><a href="#/${cpath('compras/' + d.origin.id)}">${esc(d.origin.supplier_doc || d.origin.doc_no)}</a></dd>` : ''}
           ${d.entry ? `<dt>Contabilidade</dt><dd><a href="#/${cpath('lancamento/' + d.entry.id)}">Lançamento ${esc(d.entry.journal)}/${esc(d.entry.number)}</a></dd>
             <dt>Digitalização</dt><dd>${d.attachments ? `${d.attachments} anexo(s) · ` : ''}<a href="#/${cpath('lancamento/' + d.entry.id)}">${d.attachments ? 'ver' : 'anexar o PDF ou a foto da fatura'}</a></dd>` : ''}
@@ -364,8 +386,8 @@ async function renderDoc(ctx, id) {
     </ul></div>` : ''}
     ${d.status === 'registado' ? `<div class="card no-print"><h2>Outras ações</h2><div class="toolbar">
       ${canCredit ? '<button id="credit">Registar nota de crédito do fornecedor</button>' : ''}
-      <button id="cancel" class="danger">Anular registo</button></div>
-      <p class="small muted">${canCredit ? 'Se o fornecedor lhe enviou uma nota de crédito (devolução, desconto), registe-a aqui. Anule apenas se a fatura foi registada por engano.' : 'Anule apenas se o documento foi registado por engano.'}</p></div>` : ''}`;
+      ${d.cancel_block ? '' : '<button id="cancel" class="danger">Anular registo</button>'}</div>
+      <p class="small muted">${d.cancel_block ? esc(d.cancel_block) : (canCredit ? 'Se o fornecedor lhe enviou uma nota de crédito (devolução, desconto), registe-a aqui. Anule apenas se a fatura foi registada por engano.' : 'Anule apenas se o documento foi registado por engano.')}</p></div>` : ''}`;
 
   view.querySelector('#pay')?.addEventListener('click', () => payDialog(d.third_party, [d], () => renderDoc(ctx, id)));
   view.querySelector('#credit')?.addEventListener('click', async () => {
@@ -402,8 +424,11 @@ export async function payDialog(party, docs, done) {
         </tbody></table></div><p>Total a pagar: <b id="pay-total"></b></p>` : ''}
       <div class="form">
         <label>Data do pagamento<input type="date" name="date" value="${payDate}"></label>
-        ${many ? '' : `<label>Valor pago<input name="amount" class="num" inputmode="decimal" value="${money(docs[0].open_cents)}"></label>`}
+        ${many ? '' : `<label>${docs[0].fx_currency ? 'Valor da fatura a liquidar' : 'Valor pago'}<input name="amount" class="num" inputmode="decimal" value="${money(docs[0].open_cents)}"></label>`}
         <label>Pago por<select name="payment_method">${Object.entries(META.payment_methods).map(([k, v]) => `<option value="${k}" ${k === 'TB' ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        ${cashSelect(META, 'TB')}
+        ${docs.some((x) => Number(x.withholding_cents)) ? '<label>Valor retido (retenção na fonte)<input name="withholding" class="num" inputmode="decimal" placeholder="automático"><span class="small muted">vazio = parte proporcional da retenção da fatura</span></label>' : ''}
+        ${docs.every((x) => x.fx_currency) ? '<label>Valor pago em CVE<input name="cash_paid" class="num" inputmode="decimal" placeholder="igual ao valor em dívida"><span class="small muted">com outro câmbio, a diferença vai para diferenças de câmbio</span></label>' : ''}
         <label class="wide">Observações<input name="notes"></label></div>`,
     actions: [{ label: 'Cancelar' }, { label: 'Registar pagamento', primary: true, onClick: async (el) => {
       const f = formData(el.querySelector('.form'));
@@ -414,6 +439,7 @@ export async function payDialog(party, docs, done) {
       done();
     } }],
   });
+  bindCashSelect(m.el, META);
   if (many) {
     const upd = () => { m.el.querySelector('#pay-total').textContent = money([...m.el.querySelectorAll('[data-inv]:checked')].reduce((s, c) => s + Number(c.dataset.open), 0)); };
     m.el.querySelectorAll('[data-inv]').forEach((c) => { c.onchange = upd; });

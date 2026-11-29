@@ -25,20 +25,21 @@ final class SalesPrint
             : ['name' => $d['customer_name'], 'nif' => $d['customer_nif'], 'address' => $d['customer_address']];
 
         $rows = '';
-        if ($d['type'] === 'RC') {
+        if (in_array($d['type'], ['RC', 'DC'], true)) {
             foreach ($d['settlements'] as $s) {
                 $rows .= "<tr><td>{$e($s['doc_no'])}</td><td>{$dmy($s['date'])}</td><td class=num>{$m($s['total_cents'])}</td><td class=num>{$m($s['amount_cents'])}</td></tr>";
             }
-            $table = "<table class=lines><thead><tr><th>Documento</th><th>Data</th><th class=num>Valor do documento</th><th class=num>Valor recebido</th></tr></thead><tbody>$rows</tbody></table>";
+            $table = "<table class=lines><thead><tr><th>Documento</th><th>Data</th><th class=num>Valor do documento</th><th class=num>" . ($d['type'] === 'DC' ? 'Valor devolvido' : 'Valor liquidado') . "</th></tr></thead><tbody>$rows</tbody></table>";
         } else {
             $guide = in_array($d['type'], ['GE', 'GT'], true);
             foreach ($d['lines'] as $l) {
                 $qty = rtrim(rtrim(number_format($l['qty_milli'] / 1000, 3, ',', ' '), '0'), ',');
                 $disc = (int) $l['discount_bp'] ? rtrim(rtrim(number_format($l['discount_bp'] / 100, 2, ',', ''), '0'), ',') . '%' : '';
                 $rate = rtrim(rtrim(number_format($l['vat_rate_bp'] / 100, 2, ',', ''), '0'), ',') . '%';
-                $rows .= '<tr><td class=mono>' . $e($l['code']) . '</td><td>' . $e($l['description']) . '</td>'
+                $isD = ($l['line_type'] ?? 'N') === 'D';
+                $rows .= '<tr><td class=mono>' . ($isD ? 'Dedução' : $e($l['code'])) . '</td><td>' . $e($l['description']) . '</td>'
                     . "<td class=num>{$qty}</td><td>{$e(Efatura::unitShort($l['unit']))}</td>"
-                    . ($guide ? '' : "<td class=num>{$m($l['price_cents'])}</td><td class=num>{$disc}</td><td class=num>{$rate}</td><td class=num>{$m($l['net_cents'])}</td>")
+                    . ($guide ? '' : "<td class=num>{$m($l['price_cents'])}</td><td class=num>{$disc}</td><td class=num>{$rate}</td><td class=num>" . ($isD ? '-' : '') . "{$m($l['net_cents'])}</td>")
                     . '</tr>';
             }
             $head = '<th>Código</th><th>Descrição</th><th class=num>Qtd.</th><th>Un.</th>' . ($guide ? '' : '<th class=num>Preço unit.</th><th class=num>Desc.</th><th class=num>IVA</th><th class=num>Valor</th>');
@@ -51,14 +52,20 @@ final class SalesPrint
             $vat .= "<tr><td>{$rate}</td><td class=num>{$m($v['base'])}</td><td class=num>{$m($v['vat'])}</td><td>{$e(self::exemption($v['exemption']))}</td></tr>";
         }
         $showTotals = !in_array($d['type'], ['GE', 'GT'], true);
-        $totals = $showTotals ? ($d['type'] === 'RC'
-            ? "<table class=totals><tr class=grand><td>Total recebido</td><td class=num>{$m($d['total_cents'])} ECV</td></tr></table>"
+        $alt = !empty($d['fx_currency']) && (float) $d['fx_rate'] > 0
+            ? "<tr><td>Total em {$e($d['fx_currency'])} (câmbio {$e($d['fx_rate'])})</td><td class=num>{$m((int) round((int) $d['total_cents'] / (float) $d['fx_rate']))}</td></tr>" : '';
+        $wh = (int) ($d['withholding_cents'] ?? 0);
+        $totals = $showTotals ? (in_array($d['type'], ['RC', 'DC'], true)
+            ? '<table class=totals>' . ($d['type'] === 'RC' && $wh ? "<tr><td>Valor liquidado</td><td class=num>{$m($d['total_cents'])}</td></tr><tr><td>Retenção na fonte</td><td class=num>{$m($wh)}</td></tr>" : '')
+              . "<tr class=grand><td>" . ($d['type'] === 'DC' ? 'Total devolvido' : 'Total recebido') . "</td><td class=num>{$m($d['type'] === 'RC' ? ($d['cash_cents'] ?? ((int) $d['total_cents'] - $wh)) : $d['total_cents'])} ECV</td></tr></table>"
             : '<table class=totals>'
                 . '<tr><td>N.º de itens</td><td class=num>' . count($d['lines']) . '</td></tr>'
                 . ($d['discount_cents'] ? "<tr><td>Descontos</td><td class=num>{$m($d['discount_cents'])}</td></tr>" : '')
                 . "<tr><td>Total sem IVA</td><td class=num>{$m($d['net_cents'])}</td></tr>"
                 . "<tr><td>IVA</td><td class=num>{$m($d['vat_cents'])}</td></tr>"
-                . "<tr class=grand><td>Total</td><td class=num>{$m($d['total_cents'])} ECV</td></tr></table>") : '';
+                . "<tr class=grand><td>Total</td><td class=num>{$m($d['total_cents'])} ECV</td></tr>"
+                . ($wh ? "<tr><td>Retenção na fonte (a efetuar pelo cliente)</td><td class=num>{$m($wh)}</td></tr><tr><td>Valor a receber</td><td class=num>{$m((int) $d['total_cents'] - $wh)}</td></tr>" : '')
+                . $alt . '</table>') : '';
         $vatTable = $showTotals && $vat !== '' && $d['type'] !== 'RC'
             ? "<table class=vat><thead><tr><th>Taxa IVA</th><th class=num>Base</th><th class=num>IVA</th><th>Motivo de isenção</th></tr></thead><tbody>$vat</tbody></table>" : '';
 

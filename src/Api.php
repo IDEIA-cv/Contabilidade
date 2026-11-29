@@ -20,7 +20,7 @@ final class Api
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
-        'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
+        'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'fiscal.save', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
@@ -37,6 +37,7 @@ final class Api
         'purchases.meta', 'purchases.list', 'purchases.export_zip', 'purchases.get', 'purchases.creditors', 'purchases.schedule', 'purchases.supplier', 'purchases.summary', 'purchases.last_account',
         'assets.meta', 'assets.list', 'assets.get', 'assets.preview', 'inventory.status', 'inventory.preview',
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
+        'vat.codes', 'fiscal.params', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
     ];
 
     public static function handle(): void
@@ -215,6 +216,8 @@ final class Api
                     'email' => $db->meta('company_email'),
                     'bank' => $db->meta('company_bank'),
                     'sales_footer' => $db->meta('sales_footer'),
+                    'cash_defaults' => Sales::cashDefaults($db),
+                    'cash_accounts' => Sales::treasuryAccounts($db),
                     'logo' => $db->meta('company_logo'),
                     'sales_drafts' => (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'rascunho'"),
                 ];
@@ -231,6 +234,16 @@ final class Api
                     if (isset($in[$k])) {
                         $db->setMeta($meta, trim((string) $in[$k]));
                     }
+                }
+                foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
+                    if (!isset($in[$k])) {
+                        continue;
+                    }
+                    $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
+                    if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
+                        throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
+                    }
+                    $db->setMeta($meta, $acc !== '' ? $acc : null);
                 }
                 $db->setMeta('company_nif', $nif);
                 $db->audit('empresa.alterada', []);
@@ -257,7 +270,8 @@ final class Api
             case 'sales.meta':
                 return ['types' => Sales::TYPES, 'convert' => Sales::CONVERT, 'payment_methods' => Sales::PAYMENT_METHODS,
                     'exemptions' => Sales::exemptions(), 'units' => Efatura::codes()['units_common'], 'issue_reasons' => Efatura::ISSUE_REASONS,
-                    'tv_id_limit' => Sales::TV_ID_LIMIT, 'efatura' => Efatura::enabled($db)];
+                    'tv_id_limit' => Sales::TV_ID_LIMIT, 'efatura' => Efatura::enabled($db),
+                    'cash_accounts' => Sales::treasuryAccounts($db), 'cash_defaults' => Sales::cashDefaults($db)];
             case 'items.list':
                 return Sales::items($db, $in);
             case 'items.families':
@@ -325,6 +339,10 @@ final class Api
                 return Sales::unlink($db, self::int($in, 'id', 0), self::int($in, 'other', 0));
             case 'sales.pay':
                 return Sales::pay($db, self::int($in, 'id', 0), $in);
+            case 'sales.refund':
+                return Sales::refund($db, self::int($in, 'id', 0), $in);
+            case 'sales.advances':
+                return Sales::openAdvances($db, self::int($in, 'party', 0), ($in['exclude'] ?? '') !== '' ? self::int($in, 'exclude', 0) : null);
             case 'sales.series':
                 return Sales::series($db);
             case 'sales.summary':
@@ -408,7 +426,8 @@ final class Api
             // ---------------------------------------------------------------- compras
             case 'purchases.meta':
                 return ['types' => Purchases::TYPES, 'payment_methods' => Sales::PAYMENT_METHODS,
-                    'vat_codes' => $db->all("SELECT code, name, rate_bp, kind FROM vat_codes WHERE kind IN ('dedutivel','isento') ORDER BY rate_bp DESC, code"),
+                    'cash_accounts' => Sales::treasuryAccounts($db), 'cash_defaults' => Sales::cashDefaults($db),
+                    'vat_codes' => $db->all("SELECT code, name, rate_bp, kind, deductible_bp, reverse_charge FROM vat_codes WHERE kind IN ('dedutivel','isento') AND active = 1 ORDER BY rate_bp DESC, code"),
                     'accounts' => $db->all("SELECT a.code, a.name FROM accounts a WHERE (a.code LIKE '3%' OR a.code LIKE '4%' OR a.code LIKE '6%') AND NOT EXISTS (SELECT 1 FROM accounts c WHERE c.parent = a.code) ORDER BY a.code")];
             case 'purchases.list':
                 return Purchases::list($db, $in);
@@ -483,7 +502,7 @@ final class Api
                 Ledger::deleteDraft($db, self::int($in, 'id', 0));
                 return true;
             case 'entries.reverse':
-                return Ledger::reverseEntry($db, self::int($in, 'id', 0), ($in['date'] ?? '') ?: null);
+                return Ledger::reverseManual($db, self::int($in, 'id', 0), ($in['date'] ?? '') ?: null);
 
             // ---------------------------------------------------------------- reconciliação bancária
             case 'bank.accounts':
@@ -534,6 +553,41 @@ final class Api
                 $prevYear = $year() - 1;
                 $cur['previous'] = $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$prevYear]) ? Reports::incomeStatement($db, $prevYear, $from, $to) : null;
                 return $cur;
+            case 'irpc.preview':
+                return Closing::irpcPreview($db, $year(), $in);
+            case 'irpc.post':
+                return Closing::irpcPost($db, $year(), $in);
+            case 'payroll.employees':
+                return Payroll::employees($db);
+            case 'payroll.employee_save':
+                return Payroll::saveEmployee($db, $in);
+            case 'payroll.runs':
+                return Payroll::runs($db, ($in['year'] ?? '') !== '' ? self::int($in, 'year', 0) : null);
+            case 'payroll.get':
+                return Payroll::get($db, self::int($in, 'id', 0));
+            case 'payroll.create':
+                return Payroll::create($db, self::int($in, 'year', 0), self::int($in, 'month', 0), ($in['date'] ?? '') ?: null);
+            case 'payroll.line_save':
+                return Payroll::updateLine($db, self::int($in, 'id', 0), $in);
+            case 'payroll.post':
+                return Payroll::post($db, self::int($in, 'id', 0));
+            case 'payroll.pay':
+                return Payroll::pay($db, self::int($in, 'id', 0), $in);
+            case 'payroll.unpost':
+                return Payroll::unpost($db, self::int($in, 'id', 0));
+            case 'payroll.delete':
+                Payroll::delete($db, self::int($in, 'id', 0));
+                return true;
+            case 'payroll.payslip':
+                return new Download(Payroll::payslipHtml($db, self::int($in, 'line', 0)), 'recibo-vencimento.html', 'text/html; charset=utf-8', true);
+            case 'vat.codes':
+                return Vat::codes($db);
+            case 'vat.code_save':
+                return Vat::saveCode($db, $in);
+            case 'fiscal.params':
+                return FiscalParams::all($db);
+            case 'fiscal.save':
+                return FiscalParams::save($db, $in);
             case 'vat.settlement':
                 return Vat::settlement($db, $year(), $from, $to);
             case 'vat.post':

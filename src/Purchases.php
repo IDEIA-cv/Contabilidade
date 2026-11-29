@@ -126,7 +126,37 @@ final class Purchases
         $d['open_cents'] = $d['type'] === 'FC' && $d['status'] === 'registado' ? self::openAmount($db, $id) : null;
         $d['entry'] = $d['entry_id'] ? $db->one('SELECT id, journal, number FROM entries WHERE id = ?', [$d['entry_id']]) : null;
         $d['attachments'] = $d['entry_id'] ? (int) $db->value('SELECT COUNT(*) FROM entry_attachments WHERE entry_id = ?', [$d['entry_id']]) : 0;
+        $d['cancel_block'] = self::cancelBlock($db, $d);
         return $d;
+    }
+
+    /** Motivo pelo qual um documento registado já não pode ser anulado (null = pode): pagamentos/NC ativos, período fechado ou bloqueado, IVA apurado. */
+    public static function cancelBlock(Db $db, array $d): ?string
+    {
+        if ($d['status'] !== 'registado') {
+            return null;
+        }
+        $active = array_filter([...$d['payments'], ...$d['credits']], static fn($x) => $x['status'] === 'registado');
+        if ($active) {
+            return 'Esta fatura tem pagamentos ou notas de crédito registados (' . implode(', ', array_column($active, 'doc_no')) . '). Anule-os primeiro.';
+        }
+        $fix = $d['type'] === 'FC' ? ' Registe a nota de crédito do fornecedor.' : ' Corrija com um lançamento no período atual.';
+        if ($d['entry_id']) {
+            $e = $db->one('SELECT fiscal_year, date FROM entries WHERE id = ?', [(int) $d['entry_id']]);
+            $fy = $e ? $db->one('SELECT status, locked_until FROM fiscal_years WHERE year = ?', [(int) $e['fiscal_year']]) : null;
+            if ($fy && ($fy['status'] !== 'aberto' || ($fy['locked_until'] && $e['date'] <= $fy['locked_until']))) {
+                return 'O período do documento (' . date('d/m/Y', strtotime($e['date'])) . ') está ' . ($fy['status'] !== 'aberto' ? 'fechado' : 'bloqueado') . ': o registo já não pode ser anulado.' . $fix;
+            }
+            if ((int) $d['vat_cents'] !== 0 && $e) {
+                $month = (int) substr($e['date'], 5, 2);
+                foreach (Vat::postedPeriods($db, (int) $e['fiscal_year']) as [$f, $t]) {
+                    if ($month >= $f && $month <= $t) {
+                        return sprintf('O IVA de %02d/%s já foi apurado: anular o registo alteraria um período já declarado.', $month, substr($e['date'], 0, 4)) . $fix;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** Cria ou altera um rascunho; com register = true regista logo (número interno e lançamento). */
@@ -191,11 +221,17 @@ final class Purchases
                 throw new UserError("O documento {$supplierDoc} deste fornecedor já foi registado.");
             }
             $method = (string) ($d['payment_method'] ?? '');
+            $cashAccount = null;
             if (in_array($type, ['FP', 'PG'], true)) {
                 $method = $method ?: 'NU';
                 if (!isset(Sales::PAYMENT_METHODS[$method])) {
                     throw new UserError('Meio de pagamento inválido.');
                 }
+                $chosen = preg_replace('/\D/', '', (string) ($d['cash_account'] ?? '')) ?: null;
+                if ($id && !array_key_exists('cash_account', $d)) {
+                    $chosen = $db->value('SELECT cash_account FROM purchase_docs WHERE id = ?', [$id]) ?: null;
+                }
+                $cashAccount = $chosen !== null ? Sales::cashAccount($db, $method, $chosen) : null;
             }
 
             $lines = [];
@@ -226,7 +262,31 @@ final class Purchases
                 if (!$settlements) {
                     throw new UserError('Indique as faturas que este pagamento liquida.');
                 }
-                $totals = ['net' => 0, 'vat' => 0, 'total' => array_sum(array_column($settlements, 'amount_cents'))];
+                $total = array_sum(array_column($settlements, 'amount_cents'));
+                // retenção na fonte feita ao fornecedor: por omissão a parte proporcional da retenção das faturas pagas
+                $wDefault = 0;
+                foreach ($settlements as $st) {
+                    $inv = $db->one('SELECT withholding_cents, total_cents FROM purchase_docs WHERE id = ?', [$st['invoice_id']]);
+                    if ((int) $inv['withholding_cents'] && (int) $inv['total_cents']) {
+                        $wDefault += intdiv((int) $inv['withholding_cents'] * $st['amount_cents'] + intdiv((int) $inv['total_cents'], 2), (int) $inv['total_cents']);
+                    }
+                }
+                $withholding = ($d['withholding'] ?? '') !== '' ? Money::toCents((string) $d['withholding']) : (isset($d['withholding_cents']) ? (int) $d['withholding_cents'] : $wDefault);
+                if ($withholding < 0 || $withholding > $total) {
+                    throw new UserError('O valor retido não pode ser negativo nem maior do que o valor liquidado.');
+                }
+                // valor efetivamente pago (em CVE); a diferença para o liquidado − retido é diferença de câmbio
+                $cash = ($d['cash_paid'] ?? '') !== '' ? Money::toCents((string) $d['cash_paid']) : (isset($d['cash_cents']) ? (int) $d['cash_cents'] : $total - $withholding);
+                if ($cash <= 0) {
+                    throw new UserError('Indique o valor pago.');
+                }
+                if ($cash !== $total - $withholding) {
+                    $fxDocs = (int) $db->value('SELECT COUNT(*) FROM purchase_docs WHERE id IN (' . implode(',', array_map('intval', array_column($settlements, 'invoice_id'))) . ') AND fx_currency IS NOT NULL');
+                    if ($fxDocs !== count($settlements)) {
+                        throw new UserError('O valor pago só pode ser diferente do valor em dívida (menos a retenção) em faturas em moeda estrangeira (diferença de câmbio).');
+                    }
+                }
+                $totals = ['net' => 0, 'vat' => 0, 'total' => $total, 'withholding' => $withholding, 'cash' => $cash];
             } else {
                 [$lines, $totals] = self::normalizeLines($db, (array) ($d['lines'] ?? []), $party);
                 if (!$lines) {
@@ -242,9 +302,10 @@ final class Purchases
             }
             $row = [
                 'type' => $type, 'date' => $date, 'due_date' => $due ?: null, 'third_party' => $party, 'origin_id' => $origin,
-                'supplier_doc' => $supplierDoc ?: null, 'payment_method' => $method ?: null, 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
+                'supplier_doc' => $supplierDoc ?: null, 'payment_method' => $method ?: null, 'cash_account' => $cashAccount, 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
                 'net_cents' => $totals['net'], 'vat_cents' => $totals['vat'], 'total_cents' => $totals['total'],
-            ];
+                'withholding_cents' => $totals['withholding'] ?? 0, 'cash_cents' => $totals['cash'] ?? null,
+            ] + self::fxFields($d, $type, (int) $totals['total']);
             if ($id) {
                 $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($row)));
                 $db->run("UPDATE purchase_docs SET $sets WHERE id = ?", [...array_values($row), $id]);
@@ -264,6 +325,24 @@ final class Purchases
             }
             return self::get($db, $id);
         });
+    }
+
+    /** Moeda estrangeira de uma fatura de fornecedor: código ISO, câmbio (CVE por unidade) e total na moeda de origem. */
+    private static function fxFields(array $d, string $type, int $totalCents): array
+    {
+        $cur = strtoupper(trim((string) ($d['fx_currency'] ?? '')));
+        if ($cur === '' || $cur === 'CVE' || $type === 'PG') {
+            return ['fx_currency' => null, 'fx_rate' => null, 'fx_total_cents' => null];
+        }
+        if (!preg_match('/^[A-Z]{3}$/', $cur)) {
+            throw new UserError('Moeda inválida: use o código ISO de 3 letras (ex.: EUR, USD).');
+        }
+        $rate = str_replace([' ', ','], ['', '.'], (string) ($d['fx_rate'] ?? ''));
+        if (!is_numeric($rate) || (float) $rate <= 0) {
+            throw new UserError("Indique o câmbio do {$cur} (CVE por 1 {$cur}, ex.: 110,265).");
+        }
+        $foreign = ($d['fx_total'] ?? '') !== '' ? Money::toCents((string) $d['fx_total']) : (int) round($totalCents / (float) $rate);
+        return ['fx_currency' => $cur, 'fx_rate' => rtrim(rtrim(number_format((float) $rate, 6, '.', ''), '0'), '.'), 'fx_total_cents' => $foreign];
     }
 
     private static function normalizeLines(Db $db, array $in, ?int $party): array
@@ -299,6 +378,14 @@ final class Purchases
             if (!$vat || !in_array($vat['kind'], ['dedutivel', 'isento'], true)) {
                 throw new UserError('Escolha uma taxa de IVA de compras (dedutível ou isento).');
             }
+            if (!(int) $vat['active']) {
+                throw new UserError("O código de IVA {$vatCode} está desativado.");
+            }
+            $wText = str_replace([',', '%', ' '], ['.', '', ''], (string) ($l['withholding'] ?? ''));
+            $wbp = isset($l['withholding_bp']) && $l['withholding_bp'] !== '' ? (int) $l['withholding_bp'] : (int) round(((float) ($wText ?: 0)) * 100);
+            if ($wbp < 0 || $wbp > 10000) {
+                throw new UserError("A taxa de retenção da linha \"{$desc}\" tem de estar entre 0 e 100%.");
+            }
             $account = preg_replace('/\D/', '', (string) ($l['account'] ?? '')) ?: ($fallback ?: (($item['kind'] ?? 'S') === 'P' ? '311' : '6268'));
             if (!$db->value('SELECT 1 FROM accounts WHERE code = ?', [$account])) {
                 throw new UserError("A conta {$account} não existe no plano de contas.");
@@ -311,11 +398,17 @@ final class Purchases
             }
             [$net, , $vatAmount] = Sales::lineAmounts($qty, $price, $disc, (int) $vat['rate_bp']);
             $out[] = ['item_id' => $item['id'] ?? null, 'description' => $desc, 'qty_milli' => $qty, 'price_cents' => $price, 'discount_bp' => $disc,
-                'vat_code' => $vatCode, 'vat_rate_bp' => (int) $vat['rate_bp'], 'account' => $account, 'net_cents' => $net, 'vat_cents' => $vatAmount];
+                'vat_code' => $vatCode, 'vat_rate_bp' => (int) $vat['rate_bp'], 'account' => $account, 'net_cents' => $net, 'vat_cents' => $vatAmount,
+                'withholding_bp' => $wbp];
             $t['net'] += $net;
-            $t['vat'] += $vatAmount;
+            // autoliquidação: o fornecedor não cobra o IVA (é o adquirente que o liquida e deduz), por isso não entra no total
+            if (!(int) $vat['reverse_charge']) {
+                $t['vat'] += $vatAmount;
+            }
+            $t['withholding'] = ($t['withholding'] ?? 0) + intdiv($net * $wbp + 5000, 10000);
         }
         $t['total'] = $t['net'] + $t['vat'];
+        $t['withholding'] ??= 0;
         return [$out, $t];
     }
 
@@ -349,13 +442,29 @@ final class Purchases
         $who = $d['supplier'] ?: 'sem fornecedor';
         $lines = [];
         if ($d['type'] === 'PG') {
+            $withheld = (int) $d['withholding_cents'];
+            $cash = $d['cash_cents'] !== null ? (int) $d['cash_cents'] : (int) $d['total_cents'] - $withheld;
             $lines[] = ['account' => $supAcc, 'debit_cents' => $d['total_cents'], 'credit_cents' => 0, 'third_party' => $party];
-            $lines[] = ['account' => Sales::cashAccount($db, $d['payment_method']), 'debit_cents' => 0, 'credit_cents' => $d['total_cents']];
+            $lines[] = ['account' => Sales::cashAccount($db, $d['payment_method'], $d['cash_account'] ?: null), 'debit_cents' => 0, 'credit_cents' => $cash];
+            if ($withheld) {
+                $lines[] = ['account' => FiscalParams::account($db, 'acc_withholding_made'), 'debit_cents' => 0, 'credit_cents' => $withheld, 'third_party' => $party, 'description' => 'Retenção na fonte'];
+            }
+            $diff = $cash + $withheld - (int) $d['total_cents']; // > 0: pagou-se mais CVE do que o registado (perda de câmbio)
+            if ($diff > 0) {
+                $lines[] = ['account' => FiscalParams::account($db, 'acc_fx_loss'), 'debit_cents' => $diff, 'credit_cents' => 0, 'description' => 'Diferença de câmbio desfavorável'];
+            } elseif ($diff < 0) {
+                $lines[] = ['account' => FiscalParams::account($db, 'acc_fx_gain'), 'debit_cents' => 0, 'credit_cents' => -$diff, 'description' => 'Diferença de câmbio favorável'];
+            }
             $journal = $d['payment_method'] === 'NU' ? 'CXA' : 'BCO';
             $desc = 'Pagamento ' . $d['doc_no'] . ' — ' . $who;
         } else {
             $credit = $d['type'] === 'NF';
             $side = static fn(int $v, bool $isDebit) => ($isDebit xor $credit) ? ['debit_cents' => $v, 'credit_cents' => 0] : ['debit_cents' => 0, 'credit_cents' => $v];
+            $codes = [];
+            foreach ($db->all('SELECT * FROM vat_codes') as $vc) {
+                $codes[$vc['code']] = $vc;
+            }
+            // gasto/compra por conta (e código nas linhas isentas, para o mapa do IVA)
             $by = [];
             foreach ($d['lines'] as $l) {
                 $k = $l['account'] . '|' . ((int) $l['vat_rate_bp'] === 0 ? $l['vat_code'] : '');
@@ -367,20 +476,48 @@ final class Purchases
                     $lines[] = ['account' => $acc, 'third_party' => $party, 'vat_code' => $vc ?: null, 'vat_base_cents' => $vc ? ($credit ? -$v : $v) : null] + $side($v, true);
                 }
             }
+            // IVA por código: parte dedutível (2432…), parte não dedutível (vai para o gasto da linha) e autoliquidação (2433)
             $vat = [];
             foreach ($d['lines'] as $l) {
-                if ((int) $l['vat_cents'] !== 0) {
-                    $vat[$l['vat_code']] ??= ['base' => 0, 'vat' => 0];
-                    $vat[$l['vat_code']]['base'] += (int) $l['net_cents'];
-                    $vat[$l['vat_code']]['vat'] += (int) $l['vat_cents'];
+                if ((int) $l['vat_cents'] === 0) {
+                    continue;
+                }
+                $c = $codes[$l['vat_code']];
+                $ded = intdiv((int) $l['vat_cents'] * (int) $c['deductible_bp'] + 5000, 10000);
+                $vat[$l['vat_code']] ??= ['base' => 0, 'vat' => 0, 'ded' => 0, 'nd' => []];
+                $vat[$l['vat_code']]['base'] += (int) $l['net_cents'];
+                $vat[$l['vat_code']]['vat'] += (int) $l['vat_cents'];
+                $vat[$l['vat_code']]['ded'] += $ded;
+                if ((int) $l['vat_cents'] - $ded) {
+                    $vat[$l['vat_code']]['nd'][$l['account']] = ($vat[$l['vat_code']]['nd'][$l['account']] ?? 0) + (int) $l['vat_cents'] - $ded;
                 }
             }
             foreach ($vat as $code => $v) {
-                $acc = $db->value('SELECT account FROM vat_codes WHERE code = ?', [$code]) ?: '2432';
-                $lines[] = ['account' => $acc, 'third_party' => $party, 'vat_code' => $code, 'vat_base_cents' => $credit ? -$v['base'] : $v['base']] + $side($v['vat'], true);
+                $c = $codes[$code];
+                $rc = (int) $c['reverse_charge'];
+                $base = $credit ? -$v['base'] : $v['base'];
+                if ($v['ded']) {
+                    // na autoliquidação a base fica na linha do IVA liquidado (para não contar duas vezes no mapa)
+                    $lines[] = ['account' => $c['account'] ?: '2432', 'third_party' => $party, 'vat_code' => $code, 'vat_base_cents' => $rc ? null : $base] + $side($v['ded'], true);
+                }
+                foreach ($v['nd'] as $acc => $nd) {
+                    // IVA não dedutível: soma ao gasto; sem parte dedutível, a base e o código ficam nesta linha (o mapa mostra-o)
+                    $lines[] = ['account' => (string) $acc, 'third_party' => $party, 'description' => 'IVA não dedutível',
+                        'vat_code' => !$v['ded'] && !$rc ? $code : null, 'vat_base_cents' => !$v['ded'] && !$rc ? $base : null] + $side($nd, true);
+                }
+                if ($rc) {
+                    $lines[] = ['account' => '2433', 'third_party' => $party, 'vat_code' => $code, 'vat_base_cents' => $base, 'description' => 'IVA autoliquidado'] + $side($v['vat'], false);
+                }
             }
-            $creditAcc = $d['type'] === 'FP' ? Sales::cashAccount($db, $d['payment_method']) : $supAcc;
-            $lines[] = ['account' => $creditAcc, 'third_party' => $party] + $side((int) $d['total_cents'], false);
+            $withheld = (int) $d['withholding_cents'];
+            if ($d['type'] === 'FP') {
+                $lines[] = ['account' => Sales::cashAccount($db, $d['payment_method'], $d['cash_account'] ?: null), 'third_party' => $party] + $side((int) $d['total_cents'] - $withheld, false);
+                if ($withheld) {
+                    $lines[] = ['account' => FiscalParams::account($db, 'acc_withholding_made'), 'third_party' => $party, 'description' => 'Retenção na fonte'] + $side($withheld, false);
+                }
+            } else {
+                $lines[] = ['account' => $supAcc, 'third_party' => $party] + $side((int) $d['total_cents'], false);
+            }
             $journal = 'COM';
             $desc = self::TYPES[$d['type']]['name'] . ' ' . $d['supplier_doc'] . ' — ' . $who;
         }
@@ -398,9 +535,8 @@ final class Purchases
             if ($d['status'] !== 'registado') {
                 throw new UserError($d['status'] === 'rascunho' ? 'Um rascunho apaga-se, não se anula.' : 'O documento já está anulado.');
             }
-            $active = array_filter([...$d['payments'], ...$d['credits']], static fn($x) => $x['status'] === 'registado');
-            if ($active) {
-                throw new UserError('Esta fatura tem pagamentos ou notas de crédito registados (' . implode(', ', array_column($active, 'doc_no')) . '). Anule-os primeiro.');
+            if ($block = self::cancelBlock($db, $d)) {
+                throw new UserError($block);
             }
             if ($d['entry_id']) {
                 Ledger::reverseEntry($db, (int) $d['entry_id']);
@@ -457,7 +593,8 @@ final class Purchases
             }
         }
         return self::save($db, ['type' => 'PG', 'date' => (string) (($d['date'] ?? '') ?: date('Y-m-d')), 'third_party' => $first['third_party'],
-            'payment_method' => (string) ($d['payment_method'] ?? 'TB'), 'notes' => $d['notes'] ?? null, 'settlements' => $settlements, 'register' => true]);
+            'payment_method' => (string) ($d['payment_method'] ?? 'TB'), 'cash_account' => (string) ($d['cash_account'] ?? ''), 'notes' => $d['notes'] ?? null,
+            'withholding' => (string) ($d['withholding'] ?? ''), 'cash_paid' => (string) ($d['cash_paid'] ?? ''), 'settlements' => $settlements, 'register' => true]);
     }
 
     /** Faturas em dívida, com dias de atraso e escalão de antiguidade. */
@@ -466,7 +603,7 @@ final class Purchases
         $asOf = $asOf ?: date('Y-m-d');
         $open = self::openSql();
         $rows = $db->all(
-            "SELECT * FROM (SELECT d.id, d.doc_no, d.supplier_doc, d.date, d.due_date, d.total_cents, d.third_party, t.name AS supplier, t.nif, ($open) AS open_cents
+            "SELECT * FROM (SELECT d.id, d.doc_no, d.supplier_doc, d.date, d.due_date, d.total_cents, d.withholding_cents, d.fx_currency, d.third_party, t.name AS supplier, t.nif, ($open) AS open_cents
              FROM purchase_docs d LEFT JOIN third_parties t ON t.id = d.third_party
              WHERE d.status = 'registado' AND d.type = 'FC'" . ($party ? ' AND d.third_party = ?' : '') . ") x WHERE open_cents > 0 ORDER BY COALESCE(due_date, date), id",
             $party ? [$party] : []

@@ -114,6 +114,46 @@ export function confirmDialog(title, message, label = 'Confirmar') {
   });
 }
 
+/**
+ * Campo "Conta de caixa/banco" (contas de tesouraria de movimento). meta: { cash_accounts, cash_defaults: {cash, bank} }.
+ * Por omissão: caixa para numerário, banco para os outros meios. Se a conta por omissão não for de movimento, obriga a escolher.
+ */
+export function cashSelect(meta, method, current = '') {
+  const list = meta.cash_accounts || [];
+  const def = (method === 'NU' || !method) ? meta.cash_defaults?.cash : meta.cash_defaults?.bank;
+  const val = current || def || '';
+  const has = list.some((a) => a.code === val);
+  return `<label>Conta de caixa/banco<select name="cash_account" data-cash>
+    ${has ? '' : `<option value="" selected>Escolha a conta${val ? ` (${esc(val)} não é de movimento)` : ''}</option>`}
+    ${list.map((a) => `<option value="${esc(a.code)}" ${a.code === val ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}</select></label>`;
+}
+
+/** Ao mudar o meio de pagamento, propõe a conta por omissão (caixa ou banco) enquanto o utilizador não escolher outra. */
+export function bindCashSelect(root, meta) {
+  const pm = root.querySelector('[name=payment_method]');
+  const sel = root.querySelector('[data-cash]');
+  if (!pm || !sel) return;
+  let touched = false;
+  sel.addEventListener('change', () => { touched = true; });
+  pm.addEventListener('change', () => {
+    if (touched) return;
+    const def = pm.value === 'NU' ? meta.cash_defaults?.cash : meta.cash_defaults?.bank;
+    if ([...sel.options].some((o) => o.value === def && def)) {
+      sel.value = def;
+      return;
+    }
+    // a conta por omissão deste meio não é de movimento: obriga a escolher (não deixa ficar a conta do outro meio)
+    let blank = sel.querySelector('option[value=""]');
+    if (!blank) {
+      blank = document.createElement('option');
+      blank.value = '';
+      sel.prepend(blank);
+    }
+    blank.textContent = `Escolha a conta${def ? ` (${def} não é de movimento)` : ''}`;
+    sel.value = '';
+  });
+}
+
 /** Lê os campos de um formulário (name -> valor). */
 export function formData(el) {
   const out = {};
