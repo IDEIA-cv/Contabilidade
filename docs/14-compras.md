@@ -19,10 +19,15 @@ Código: `src/Purchases.php` (regras), `assets/js/views/purchases.js` (ecrãs). 
 - **Contas das linhas:** contas de movimento das classes 3 (compras e inventários), 4 (investimentos) ou 6 (gastos).
   - Para cada fornecedor é sugerida a última conta usada.
   - Sem histórico, a sugestão é 311 para produtos e 6268 para o resto.
-- **IVA:** só códigos dedutíveis ou isentos (DED, ISE). As linhas de IVA levam `vat_code` e `vat_base_cents`, por isso as compras entram no **Apuramento do IVA**.
+- **IVA:** só códigos dedutíveis ou isentos ativos. As linhas de IVA levam `vat_code` e `vat_base_cents`, por isso as compras entram no **Apuramento do IVA**.
+  - Códigos com % dedutível abaixo de 100: a parte não dedutível soma-se à conta de gasto da linha.
+  - Códigos com autoliquidação: o IVA não entra no total do fornecedor; lança-se 2432 (débito) e 2433 (crédito, com base).
+- **Retenção na fonte e moeda estrangeira** (v0.9): retenção por linha (o pagamento credita a 242); moeda e câmbio informativos e diferença de câmbio no pagamento (698/788). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md).
 - **Correções e anulação:** um registo não se altera.
   - Corrige-se com nota de crédito (**Registar nota de crédito do fornecedor** cria um rascunho com as linhas da fatura) ou anula-se com motivo, o que estorna o lançamento.
   - Uma fatura com pagamentos ou notas de crédito ativos só se anula depois de anular esses documentos.
+  - A anulação é recusada (`Purchases::cancelBlock`) quando o IVA do mês já foi apurado ou o período está bloqueado/fechado: regista-se a nota de crédito do fornecedor.
+  - Despesas pagas e pagamentos têm o campo *Conta de caixa/banco* (ver vendas).
 - A digitalização da fatura anexa-se ao lançamento gerado (ligação na página do documento).
 
 Numa linha, pode escolher na descrição um artigo que também vende (lista de produtos). A linha fica ligada ao artigo e as estatísticas de vendas passam a mostrar o custo médio e a margem desse artigo.
@@ -32,6 +37,8 @@ Numa linha, pode escolher na descrição um artigo que também vende (lista de p
 - **Registar pagamento** numa fatura: valor parcial ou total.
 - Na ficha do fornecedor (**Pagar faturas**), em **Dívidas a fornecedores** (**Pagar**) e no **Mapa de pagamentos**: um pagamento pode liquidar várias faturas do mesmo fornecedor (`purchase_settlements`).
 - O valor pago a cada fatura não pode exceder o valor em dívida.
+- Retenção: proposta proporcional ao valor liquidado (pode ser alterada); a caixa/banco sai pelo valor menos a retenção.
+- Faturas em moeda estrangeira: *Valor pago em CVE* aceita um valor diferente do liquidado; a diferença vai para diferenças de câmbio.
 - O pagamento e a nota de crédito do fornecedor não podem ter data anterior à da fatura.
 
 ## Em dívida, dívidas e mapa

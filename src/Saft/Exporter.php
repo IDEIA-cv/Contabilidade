@@ -446,6 +446,13 @@ final class Exporter
         self::el($w, 'NetTotal', Money::decimal((int) $d['total_cents']));
         self::el($w, 'GrossTotal', Money::decimal((int) $d['total_cents']));
         $w->endElement();
+        if ((int) ($d['withholding_cents'] ?? 0) > 0) {
+            // retenção na fonte do recebimento/pagamento (tipo não indicado: depende da natureza do beneficiário)
+            $w->startElement('WithholdingTax');
+            self::el($w, 'WithholdingTaxDescription', 'Retenção na fonte');
+            self::el($w, 'WithholdingTaxAmount', Money::decimal((int) $d['withholding_cents']));
+            $w->endElement();
+        }
         $w->endElement();
     }
 

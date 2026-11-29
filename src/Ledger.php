@@ -257,7 +257,58 @@ final class Ledger
              WHERE l.entry_id = ? ORDER BY l.line_no',
             [$id]
         );
+        $e['origin_doc'] = self::originDoc($db, $e);
         return $e;
+    }
+
+    /**
+     * Documento ou operação que gerou o lançamento (venda, compra, imobilizado, inventário, fecho/abertura).
+     * Estes lançamentos corrigem-se a partir da origem, não com um estorno manual.
+     * @return array{kind:string,label:string,path:?string,message:string}|null
+     */
+    public static function originDoc(Db $db, array $e): ?array
+    {
+        $id = (int) $e['id'];
+        if ($r = $db->one('SELECT id, doc_no, type FROM sales_docs WHERE entry_id = ?', [$id])) {
+            return ['kind' => 'venda', 'label' => (string) $r['doc_no'], 'path' => 'vendas/' . $r['id'],
+                'message' => "Este lançamento foi gerado pelo documento de venda {$r['doc_no']}. Corrija-o a partir do documento: emita uma nota de crédito (ou anule o documento, se ainda for possível)."];
+        }
+        if ($r = $db->one('SELECT id, doc_no, supplier_doc FROM purchase_docs WHERE entry_id = ?', [$id])) {
+            $label = (string) ($r['supplier_doc'] ?: $r['doc_no']);
+            return ['kind' => 'compra', 'label' => $label, 'path' => 'compras/' . $r['id'],
+                'message' => "Este lançamento foi gerado pelo documento de compra {$label}. Corrija-o a partir do documento (nota de crédito do fornecedor ou anulação do registo)."];
+        }
+        if ($db->value('SELECT 1 FROM fixed_asset_depreciations WHERE entry_id = ?', [$id]) || $db->value('SELECT 1 FROM fixed_assets WHERE disposal_entry_id = ?', [$id])) {
+            return ['kind' => 'imobilizado', 'label' => 'Imobilizado', 'path' => 'imobilizado',
+                'message' => 'Este lançamento foi gerado pelo imobilizado (depreciações ou abate). Anule-o no ecrã Imobilizado.'];
+        }
+        if ($r = $db->one('SELECT id, year, month FROM payroll_runs WHERE entry_id = ? OR payment_entry_id = ?', [$id, $id])) {
+            return ['kind' => 'salarios', 'label' => sprintf('Salários %02d/%d', $r['month'], $r['year']), 'path' => 'pessoal/processamento/' . $r['id'],
+                'message' => 'Este lançamento foi gerado pelo processamento de salários. Corrija-o em Pessoal (anular o lançamento do processamento).'];
+        }
+        $source = (string) ($e['source'] ?? '');
+        if ($source === 'cmvmc') {
+            return ['kind' => 'inventario', 'label' => 'Apuramento do CMVMC', 'path' => 'exercicios',
+                'message' => 'Este lançamento é um apuramento do custo das mercadorias vendidas. Anule-o em Exercícios e fecho → Inventário.'];
+        }
+        if (in_array($source, ['fecho', 'abertura'], true)) {
+            return ['kind' => $source, 'label' => $source === 'fecho' ? 'Fecho do exercício' : 'Abertura do exercício', 'path' => 'exercicios',
+                'message' => 'Os lançamentos de fecho e de abertura do exercício não se estornam.'];
+        }
+        return null;
+    }
+
+    /**
+     * Estorno pedido pelo utilizador (ecrã de lançamentos / API). Recusa lançamentos gerados por documentos ou operações,
+     * que se corrigem na origem; os estornos internos (anulação de documentos, imobilizado, inventário) usam reverseEntry.
+     */
+    public static function reverseManual(Db $db, int $id, ?string $date = null): array
+    {
+        $e = self::getEntry($db, $id);
+        if ($e['origin_doc']) {
+            throw new UserError($e['origin_doc']['message']);
+        }
+        return self::reverseEntry($db, $id, $date);
     }
 
     /**
@@ -397,20 +448,35 @@ final class Ledger
             $prev = (string) ($db->value('SELECT hash FROM entries WHERE validated_seq IS NOT NULL ORDER BY validated_seq DESC LIMIT 1') ?? '');
             $now = date('Y-m-d H:i:s');
             $e['number'] = $number;
-            $hash = self::hashEntry($e, $prev);
+            $hash = self::hashEntry($e, $prev, self::HASH_VERSION);
             $seq = 1 + (int) $db->value('SELECT MAX(validated_seq) FROM entries');
-            $db->run("UPDATE entries SET status='validado', number=?, validated_at=?, prev_hash=?, hash=?, total_cents=?, validated_seq=? WHERE id=?",
-                [$number, $now, $prev, $hash, $d, $seq, $id]);
+            $db->run("UPDATE entries SET status='validado', number=?, validated_at=?, prev_hash=?, hash=?, total_cents=?, validated_seq=?, hash_v=? WHERE id=?",
+                [$number, $now, $prev, $hash, $d, $seq, self::HASH_VERSION, $id]);
             $db->audit('lancamento.validado', ['id' => $id, 'journal' => $e['journal'], 'number' => $number]);
-            return array_merge($e, ['status' => 'validado', 'number' => $number, 'validated_at' => $now, 'prev_hash' => $prev, 'hash' => $hash, 'total_cents' => $d, 'validated_seq' => $seq]);
+            return array_merge($e, ['status' => 'validado', 'number' => $number, 'validated_at' => $now, 'prev_hash' => $prev, 'hash' => $hash, 'total_cents' => $d, 'validated_seq' => $seq, 'hash_v' => self::HASH_VERSION]);
         });
     }
 
-    public static function hashEntry(array $e, string $prev): string
+    /** Versão do cálculo do hash usada nos lançamentos validados a partir de agora. */
+    public const HASH_VERSION = 2;
+
+    /**
+     * Hash de um lançamento. Versão 1 (lançamentos antigos): conta, débito, crédito e terceiro de cada linha.
+     * Versão 2: também o código e a base de IVA e a descrição de cada linha (os campos que alimentam o mapa do IVA).
+     */
+    public static function hashEntry(array $e, string $prev, int $version = 1): string
     {
         $parts = [$prev, $e['id'], $e['fiscal_year'], $e['journal'], $e['number'], $e['date'], $e['description'], (string) ($e['document'] ?? '')];
+        if ($version >= 2) {
+            $parts[] = 'v2';
+        }
         foreach ($e['lines'] as $l) {
-            $parts[] = $l['account'] . ':' . (int) $l['debit_cents'] . ':' . (int) $l['credit_cents'] . ':' . (string) ($l['third_party'] ?? '');
+            $p = $l['account'] . ':' . (int) $l['debit_cents'] . ':' . (int) $l['credit_cents'] . ':' . (string) ($l['third_party'] ?? '');
+            if ($version >= 2) {
+                $p .= ':' . (string) ($l['vat_code'] ?? '') . ':' . ($l['vat_base_cents'] === null || $l['vat_base_cents'] === '' ? '' : (string) (int) $l['vat_base_cents'])
+                    . ':' . (string) ($l['description'] ?? '');
+            }
+            $parts[] = $p;
         }
         return hash('sha256', implode('|', $parts));
     }
@@ -421,8 +487,8 @@ final class Ledger
      */
     public static function verifyChain(Db $db): array
     {
-        $st = $db->pdo->query("SELECT e.id, e.fiscal_year, e.journal, e.number, e.date, e.description, e.document, e.hash, e.prev_hash, e.validated_seq,
-                                      l.account, l.debit_cents, l.credit_cents, l.third_party
+        $st = $db->pdo->query("SELECT e.id, e.fiscal_year, e.journal, e.number, e.date, e.description, e.document, e.hash, e.prev_hash, e.validated_seq, e.hash_v,
+                                      l.account, l.debit_cents, l.credit_cents, l.third_party, l.vat_code, l.vat_base_cents, l.description AS line_description
                                FROM entries e JOIN entry_lines l ON l.entry_id = e.id
                                WHERE e.status = 'validado' ORDER BY e.validated_seq, l.line_no");
         $prev = '';
@@ -430,7 +496,7 @@ final class Ledger
         $cur = null;
         $result = null;
         $check = static function (array $e) use (&$prev, &$count): bool {
-            if ((string) $e['prev_hash'] !== $prev || self::hashEntry($e, $prev) !== $e['hash']) {
+            if ((string) $e['prev_hash'] !== $prev || self::hashEntry($e, $prev, (int) ($e['hash_v'] ?? 1)) !== $e['hash']) {
                 return false;
             }
             $prev = (string) $e['hash'];
@@ -445,7 +511,8 @@ final class Ledger
                 }
                 $cur = $r + ['lines' => []];
             }
-            $cur['lines'][] = ['account' => $r['account'], 'debit_cents' => $r['debit_cents'], 'credit_cents' => $r['credit_cents'], 'third_party' => $r['third_party']];
+            $cur['lines'][] = ['account' => $r['account'], 'debit_cents' => $r['debit_cents'], 'credit_cents' => $r['credit_cents'], 'third_party' => $r['third_party'],
+                'vat_code' => $r['vat_code'], 'vat_base_cents' => $r['vat_base_cents'], 'description' => $r['line_description']];
         }
         $st->closeCursor();
         if ($result === null && $cur !== null && !$check($cur)) {

@@ -3,6 +3,8 @@ import { api } from '../api.js';
 import { state, setCrumbs, refreshInfo, rerender, cpath } from '../main.js';
 import { esc, toast, confirmDialog, formData, fmtDate, modal, money, toCents } from '../util.js';
 import { accessCard } from './users.js';
+import { resetMeta as resetSalesMeta } from './sales.js';
+import { resetMeta as resetPurchasesMeta } from './purchases.js';
 
 export async function render(ctx) {
   return ctx.section === 'exercicios' ? years(ctx) : company(ctx);
@@ -20,8 +22,10 @@ async function years({ view }) {
         <td>${y.locked_until ? fmtDate(y.locked_until) : '—'}</td><td class="num">${y.entries}</td>
         <td class="num">${y.status === 'aberto' ? `<button data-admin data-lock="${y.year}">Bloquear período</button> <button data-admin data-close="${y.year}" class="primary">Fechar exercício</button>` : `<button data-admin data-open="${y.year}">Abrir ${Number(y.year) + 1}</button>`}</td></tr>`).join('')}
     </tbody></table></div></div>
-    <div class="card" id="inv"><div class="loading">A carregar…</div></div>`;
+    <div class="card" id="inv"><div class="loading">A carregar…</div></div>
+    <div class="card" id="irpc"><div class="loading">A carregar…</div></div>`;
   inventoryCard(view.querySelector('#inv'), info.years.find((y) => Number(y.year) === Number(state.year)));
+  irpcCard(view.querySelector('#irpc'), info.years.find((y) => Number(y.year) === Number(state.year)));
   const act = (sel, fn) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { try { await fn(b); } catch (err) { toast(err.message, 'bad'); } }; });
   view.querySelector('#new').onclick = () => modal({
     title: 'Novo exercício', body: '<div class="form"><label>Ano<input name="year" type="number" value="' + (Math.max(...info.years.map((y) => Number(y.year))) + 1) + '"></label></div>',
@@ -51,7 +55,7 @@ async function years({ view }) {
 async function company({ view }) {
   setCrumbs('Empresa e cópias');
   const info = await refreshInfo();
-  const [chain, audit, series, salesChain] = await Promise.all([api.get('chain.verify'), api.get('audit.list'), api.get('sales.series'), api.get('sales.verify')]);
+  const [chain, audit, series, salesChain, fp] = await Promise.all([api.get('chain.verify'), api.get('audit.list'), api.get('sales.series'), api.get('sales.verify'), api.get('fiscal.params')]);
   view.innerHTML = `
     <div class="page-head"><div><h1>Empresa e cópias</h1><p class="muted">Ficheiro: <span class="mono">${esc(info.path)}</span></p></div></div>
     <div class="grid cols-2">
@@ -64,12 +68,22 @@ async function company({ view }) {
         <label>Telefone<input name="phone" value="${esc(info.phone || '')}"></label>
         <label>Email<input name="email" type="email" value="${esc(info.email || '')}"></label>
         <label class="wide">IBAN / NIB (aparece nas faturas)<input name="bank" value="${esc(info.bank || '')}"></label>
-        <label class="wide">Rodapé dos documentos de venda<input name="sales_footer" value="${esc(info.sales_footer || '')}" placeholder="Ex.: Capital social 1 000 000 ECV · Matrícula n.º …"></label></div>
+        <label class="wide">Rodapé dos documentos de venda<input name="sales_footer" value="${esc(info.sales_footer || '')}" placeholder="Ex.: Capital social 1 000 000 ECV · Matrícula n.º …"></label>
+        ${[['cash_account_default', 'Conta de caixa por omissão (numerário)', info.cash_defaults?.cash], ['bank_account_default', 'Conta bancária por omissão (transferências, cartões, cheques)', info.cash_defaults?.bank]].map(([n, l, v]) => {
+          const ok = (info.cash_accounts || []).some((a) => a.code === v);
+          return `<label>${l}<select name="${n}">${ok ? '' : `<option value="" selected>Escolha (${esc(v || '')} não é de movimento)</option>`}${(info.cash_accounts || []).map((a) => `<option value="${esc(a.code)}" ${a.code === v ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}</select><span class="small muted">Proposta nos recebimentos e pagamentos; pode escolher outra em cada documento.</span></label>`;
+        }).join('')}</div>
         <div class="toolbar" style="margin-top:12px"><button class="primary" id="save" data-admin>Guardar</button></div>
         <h3 style="margin-top:16px">Logótipo nas faturas</h3>
         <div class="toolbar">${info.logo ? `<img src="${esc(info.logo)}" alt="Logótipo atual" style="max-height:48px;max-width:160px;border:1px solid var(--border);border-radius:6px;padding:4px;background:#fff">` : '<span class="muted small">Sem logótipo.</span>'}
           <label class="btn">Escolher imagem<input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden></label>
           ${info.logo ? '<button id="logo-rm" data-admin>Retirar</button>' : ''}<span class="muted small">PNG ou JPG, até 300 KB</span></div></div>
+      <div class="card"><h2>Parâmetros fiscais</h2>
+        <p class="small muted">Taxas legais e contas usadas nos lançamentos automáticos (retenções, câmbio, salários, IRPC). As taxas ficam em branco até as confirmar: a aplicação não sugere valores.</p>
+        <div class="form" id="fp">${Object.entries(fp).map(([k, p]) => p.type === 'rate'
+          ? `<label>${esc(p.label)} (%)<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? String(p.value / 100).replace('.', ',') : ''}" placeholder="por definir"></label>`
+          : `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`).join('')}</div>
+        <div class="toolbar" style="margin-top:12px"><button class="primary" id="fp-save" data-admin>Guardar parâmetros</button></div></div>
       <div class="card"><h2>Cópias de segurança e mudança de computador</h2>
         <p class="muted">A cópia é um ficheiro <span class="mono">.ideia</span> completo e verificado. Para usar noutro computador (PC ou Mac), instale a aplicação, vá a Empresas → "Abrir cópia" e escolha o ficheiro.</p>
         <div class="toolbar"><a class="btn primary" href="${api.href('backup.download')}">Descarregar cópia (.ideia)</a><button id="backup">Guardar cópia na pasta de cópias</button></div>
@@ -89,7 +103,10 @@ async function company({ view }) {
       <thead><tr><th>Data</th><th>Utilizador</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>
       ${audit.map((a) => `<tr><td class="small">${esc(a.ts)}</td><td class="small">${esc(a.user || '—')}</td><td>${esc(a.action)}</td><td class="small mono">${esc(a.details || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
   view.querySelector('#save').onclick = async () => {
-    try { await api.post('company.update', formData(view.querySelector('#f'))); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err.message, 'bad'); }
+  };
+  view.querySelector('#fp-save').onclick = async () => {
+    try { await api.post('fiscal.save', formData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); } catch (err) { toast(err.message, 'bad'); }
   };
   accessCard(view.querySelector('#access'), () => company({ view }));
   view.querySelector('#logo').onchange = async (e) => {
@@ -153,3 +170,32 @@ async function inventoryCard(box, fy, date = '') {
   });
 }
 
+
+/** Estimativa do IRPC do exercício (antes do fecho): RAI ± acréscimos/deduções × taxa dos Parâmetros fiscais. */
+async function irpcCard(box, fy, q = {}) {
+  const y = state.year;
+  let p;
+  try { p = await api.get('irpc.preview', { year: y, ...q }); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
+  const open = fy && fy.status === 'aberto';
+  box.innerHTML = `<h2>Estimativa de IRPC · ${y}</h2>
+    <p class="small muted">Resultado antes de impostos, mais acréscimos e menos deduções fiscais que indicar, multiplicado pela taxa definida em Parâmetros fiscais. Não calcula derrama, tributações autónomas, benefícios nem reporte de prejuízos: confirme com o contabilista.</p>
+    ${p.posted ? `<div class="alert good">Estimativa lançada: <a href="#/${cpath('lancamento/' + p.posted.id)}">${esc(p.posted.journal)}/${p.posted.number}</a>. Para a refazer, estorne esse lançamento.</div>` : ''}
+    ${p.rate_bp === null ? `<div class="alert bad">Defina a taxa de IRPC em <a href="#/${cpath('empresa')}">Empresa e cópias → Parâmetros fiscais</a>.</div>` : ''}
+    <div class="form" id="irpc-f">
+      <label>Acréscimos (gastos não aceites)<input name="additions" class="num" inputmode="decimal" value="${p.additions ? money(p.additions) : ''}"></label>
+      <label>Deduções<input name="deductions" class="num" inputmode="decimal" value="${p.deductions ? money(p.deductions) : ''}"></label></div>
+    <table class="sales-totals" style="margin-top:8px"><tbody>
+      <tr><td>Resultado antes de impostos</td><td class="num">${money(p.rai)}</td></tr>
+      <tr><td>Matéria coletável estimada</td><td class="num">${money(p.base)}</td></tr>
+      <tr><td>Taxa</td><td class="num">${p.rate_bp === null ? '—' : (p.rate_bp / 100).toLocaleString('pt-PT') + '%'}</td></tr>
+      <tr class="grand"><td>IRPC estimado</td><td class="num">${p.tax === null ? '—' : money(p.tax)}</td></tr>
+      <tr><td>Retenções e pagamentos por conta (conta ${esc(p.account)})</td><td class="num">${money(p.prepaid)}</td></tr>
+      ${p.to_pay === null ? '' : `<tr><td>${p.to_pay >= 0 ? 'A pagar (estimativa)' : 'A recuperar (estimativa)'}</td><td class="num">${money(Math.abs(p.to_pay))}</td></tr>`}</tbody></table>
+    <div class="toolbar" style="margin-top:8px"><button id="irpc-calc">Recalcular</button>${open && !p.posted && p.rate_bp !== null ? '<button class="primary" id="irpc-post" data-admin>Lançar estimativa a 31/12</button>' : ''}</div>`;
+  const vals = () => formData(box.querySelector('#irpc-f'));
+  box.querySelector('#irpc-calc').onclick = () => irpcCard(box, fy, vals());
+  box.querySelector('#irpc-post')?.addEventListener('click', async () => {
+    if (!(await confirmDialog('Lançar estimativa de IRPC', `É lançado a 31/12/${y}: débito 812 e crédito ${p.account} pelo imposto estimado.`, 'Lançar'))) return;
+    try { await api.post('irpc.post', { year: y, ...vals() }); toast('Estimativa de IRPC lançada.', 'good'); irpcCard(box, fy); } catch (err) { toast(err.message, 'bad'); }
+  });
+}

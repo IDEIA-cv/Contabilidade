@@ -586,7 +586,7 @@ final class Efatura
         foreach ($lineData as [$l, $unit, $exCode]) {
             $gross = self::gross($l);
             $x->startElement('Line');
-            $x->writeAttribute('LineTypeCode', 'N');
+            $x->writeAttribute('LineTypeCode', ($l['line_type'] ?? 'N') === 'D' ? 'D' : 'N'); // D = dedução (adiantamento)
             $x->writeElement('Id', (string) $l['line_no']);
             $x->startElement('Quantity');
             $x->writeAttribute('UnitCode', $unit);
@@ -611,6 +611,13 @@ final class Efatura
                     $x->writeElement('TaxExemptionReasonCode', (string) $exCode);
                 }
                 $x->endElement();
+                if ((int) ($l['withholding_bp'] ?? 0) > 0) {
+                    // retenção na fonte feita pelo cliente (imposto do tipo IR, manual técnico 6.3.17)
+                    $x->startElement('Tax');
+                    $x->writeAttribute('TaxTypeCode', 'IR');
+                    $x->writeElement('TaxPercentage', rtrim(rtrim(sprintf('%.2f', (int) $l['withholding_bp'] / 100), '0'), '.'));
+                    $x->endElement();
+                }
             }
             $x->startElement('Item');
             $x->writeElement('Description', self::text($l['description'], 300));
@@ -628,20 +635,38 @@ final class Efatura
         return intdiv((int) $l['qty_milli'] * (int) $l['price_cents'] + 500, 1000);
     }
 
+    /**
+     * Totais segundo o manual técnico (6.3.18): linhas de dedução (D) subtraem no preço total, no total líquido e no imposto,
+     * e o seu preço total soma ao total de desconto; a retenção (IR) não entra no imposto nem reduz o total a pagar.
+     */
     private static function writeTotals(\XMLWriter $x, array $d): void
     {
         $gross = 0;
+        $deductions = 0;
         foreach ($d['lines'] as $l) {
-            $gross += self::gross($l);
+            if (($l['line_type'] ?? 'N') === 'D') {
+                $gross -= self::gross($l);
+                $deductions += self::gross($l);
+            } else {
+                $gross += self::gross($l);
+            }
         }
         $x->startElement('Totals');
-        $x->writeElement('PriceExtensionTotalAmount', self::dec($gross));
+        $x->writeElement('PriceExtensionTotalAmount', self::dec(max(0, $gross)));
         $x->writeElement('ChargeTotalAmount', '0');
-        $x->writeElement('DiscountTotalAmount', self::dec((int) $d['discount_cents']));
+        $x->writeElement('DiscountTotalAmount', self::dec((int) $d['discount_cents'] + $deductions));
         $x->writeElement('NetTotalAmount', self::dec((int) $d['net_cents']));
         $x->writeElement('TaxTotalAmount', self::dec((int) $d['vat_cents']));
-        $x->writeElement('WithholdingTaxTotalAmount', '0');
+        $x->writeElement('WithholdingTaxTotalAmount', self::dec((int) ($d['withholding_cents'] ?? 0)));
         $x->writeElement('PayableAmount', self::dec((int) $d['total_cents']));
+        if (!empty($d['fx_currency']) && (float) $d['fx_rate'] > 0) {
+            // total a pagar noutra moeda (informativo; o documento é em CVE): montante CVE ÷ câmbio BCV
+            $x->startElement('PayableAlternativeAmount');
+            $x->writeAttribute('CurrencyCode', (string) $d['fx_currency']);
+            $x->writeAttribute('ExchangeRate', rtrim(rtrim(sprintf('%.5f', (float) $d['fx_rate']), '0'), '.'));
+            $x->text(self::dec((int) round((int) $d['total_cents'] / (float) $d['fx_rate'])));
+            $x->endElement();
+        }
         $x->endElement();
     }
 
