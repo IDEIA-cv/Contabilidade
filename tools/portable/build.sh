@@ -20,7 +20,7 @@ rm -rf "$WORK/app/tests" "$WORK/app/.github" "$WORK/app/tools/bench.php" "$WORK/
 # Envio de erros (IdeiaBugCatcher): a chave pública do projeto já está no código (BugCatcher::DEFAULT_KEY).
 # Aqui só se marca o ambiente (develop = staging) e, se existir o segredo IDEIABUGCATCHER_API_KEY, usa-se essa chave.
 if [ -n "${IDEIABUGCATCHER_API_KEY:-}" ] || [ -n "${IDEIABUGCATCHER_RELEASE_STAGE:-}" ]; then
-  KEY="$(printf '%s' "$IDEIABUGCATCHER_API_KEY" | tr -cd '0-9A-Za-z_-')"
+  KEY="$(printf '%s' "${IDEIABUGCATCHER_API_KEY:-}" | tr -cd '0-9A-Za-z_-')"
   ENDPOINT="$(printf '%s' "${IDEIABUGCATCHER_ENDPOINT:-https://bug.ideia.cv}" | tr -cd '0-9A-Za-z:/._-')"
   STAGE="$(printf '%s' "${IDEIABUGCATCHER_RELEASE_STAGE:-production}" | tr -cd '0-9A-Za-z_-')"
   if [ -n "$KEY" ]; then
