@@ -209,7 +209,7 @@ final class EfaturaReceived
         }
         foreach ($d['lines'] as $l) {
             if ($l['rate_bp'] > 0 && !self::vatCode($db, $l['rate_bp'])) {
-                return $st('erro', 'Não há código de IVA dedutível à taxa de ' . ($l['rate_bp'] / 100) . '% no plano (Empresa e cópias).');
+                return $st('erro', 'Não há código de IVA dedutível à taxa de ' . ($l['rate_bp'] / 100) . '% (crie-o em Dados e configuração → Códigos de IVA).');
             }
         }
         $msg = $sup ? 'Fornecedor existente.' : 'Fornecedor novo: será criado.';

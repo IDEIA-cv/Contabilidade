@@ -103,7 +103,7 @@ final class Exporter
         }
         foreach ($db->all('SELECT code, name, parent, level FROM accounts WHERE active = 1 OR code IN (SELECT DISTINCT account FROM entry_lines) ORDER BY code') as $a) {
             if (strlen($a['code']) < 2) {
-                continue; // as classes (1 dígito) não são contas no SAF-T: o XSD exige pelo menos 2 carateres
+                continue; // as classes (1 dígito) não são contas no SAF-T: o XSD exige pelo menos 2 caracteres
             }
             $b = $balances[$a['code']] ?? ['open' => 0, 'close' => 0];
             $topLevel = $a['parent'] === null || strlen((string) $a['parent']) < 2;
@@ -462,7 +462,7 @@ final class Exporter
         return $type . '/' . (str_replace('/', '-', $series) ?: '0') . '/' . $number;
     }
 
-    /** DocArchivalNumber: sem espaços, até 20 carateres. */
+    /** DocArchivalNumber: sem espaços, até 20 caracteres. */
     private static function archival(string $doc): string
     {
         return mb_substr(preg_replace('/\s+/u', '', $doc) ?: 'SN', 0, 20);

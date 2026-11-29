@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Ideia;
 
 /**
- * Vendas: artigos e documentos comerciais (orçamentos, pro-formas, guias, faturas, faturas-recibo, notas de débito e
+ * Vendas: artigos e documentos comerciais (orçamentos, pró-formas, guias, faturas, faturas-recibo, notas de débito e
  * de crédito, recibos). Numeração automática sem saltos por tipo e série, cadeia de hash por série, e lançamento
  * contabilístico automático dos documentos com efeito nas contas.
  *
@@ -175,7 +175,7 @@ final class Sales
         }
         $family = !empty($d['family_id']) ? $db->one('SELECT * FROM item_families WHERE id = ?', [(int) $d['family_id']]) : null;
         if (!empty($d['family_id']) && !$family) {
-            throw new UserError('Família não encontrada.');
+            throw new UserError('Tipo de artigo não encontrado.');
         }
         // a família sugere tipo, IVA e conta quando o artigo não os indica
         $kind = in_array($d['kind'] ?? '', ['P', 'S'], true) ? $d['kind'] : ($family['kind'] ?? 'P');

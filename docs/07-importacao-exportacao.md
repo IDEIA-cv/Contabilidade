@@ -72,9 +72,9 @@ Segue o XSD oficial **SAF-T CV 1.01_01** (`resources/efatura/xsd/saftcv1.01_01.x
 Regras aplicadas para cumprir o XSD:
 
 - `PostalCode` tem o padrão `####-###`; como Cabo Verde não usa código postal, vai `0000-000`. `Region` leva a cidade.
-- As classes do plano (1 dígito) não são exportadas, porque `AccountID` exige pelo menos 2 carateres; as contas de 2 dígitos são `GR`. `TaxonomyReference` = `S` (SNCRF).
+- As classes do plano (1 dígito) não são exportadas, porque `AccountID` exige pelo menos 2 caracteres; as contas de 2 dígitos são `GR`. `TaxonomyReference` = `S` (SNCRF).
 - Período 1–12 pelo mês; o apuramento de dezembro vai no período 13.
-- Em cada transação, as linhas a débito vêm antes das linhas a crédito. `DocArchivalNumber` sem espaços e com até 20 carateres.
+- Em cada transação, as linhas a débito vêm antes das linhas a crédito. `DocArchivalNumber` sem espaços e com até 20 caracteres.
 - Linhas sem artigo usam o produto `DIVERSOS`. Isenções com o código oficial (`TaxExemptionCode`) e a menção (`TaxExemptionReason`).
 - **Faturas, faturas-recibo, talões, notas e guias não entram no SAF-T**: são comunicadas à e-Fatura documento a documento.
 

@@ -12,7 +12,7 @@ Núcleo contabilístico SNCRF, relatórios legais, IVA, fecho/abertura, importa�
 ## Feito — versão 0.3
 
 - Reforço técnico: índices (esquema v4), paginação, desempenho com 50 000 lançamentos, acessibilidade e ecrãs pequenos.
-- **Vendas antecipadas da Fase 2** (decisão de 27/11/2026): artigos; orçamentos, pro-formas, guias, faturas, faturas-recibo, notas de débito e de crédito, recibos; numeração automática por tipo e série; lançamento contabilístico automático; dívidas de clientes e extrato. Ver [12-vendas](12-vendas.md).
+- **Vendas antecipadas da Fase 2** (decisão de 27/11/2026): artigos; orçamentos, pró-formas, guias, faturas, faturas-recibo, notas de débito e de crédito, recibos; numeração automática por tipo e série; lançamento contabilístico automático; dívidas de clientes e extrato. Ver [12-vendas](12-vendas.md).
 - Palavra-passe de acesso opcional, cabeçalhos de segurança, diagnóstico da instalação.
 - [Avaliação de qualidade](13-avaliacao-qualidade.md).
 

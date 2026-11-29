@@ -27,7 +27,7 @@ Aplicação ──XML sem assinatura (validado com o XSD)──► Middleware (n
 ```
 
 - O **Middleware** (downloads em `update.efatura.cv/{win,mac,linux}/mw-client/mwcore-efatura.zip`) usa os certificados importados na Plataforma Eletrónica, assina com XMLDSig/XAdES-BES (RSA-SHA256) e trata da autenticação OAuth.
-- A aplicação gera o XML, valida-o com `DOMDocument::schemaValidate` contra o XSD oficial, junta-o num ZIP (Deflate) com o nome `<IUD>.xml` e envia-o em `POST {middleware}/v1/dfe` (campo multipart `file`), com os cabeçalhos `cv-ef-mw-core-transmitter-key` (chave de 64 carateres gerada no Middleware) e `cv-ef-repository-code`.
+- A aplicação gera o XML, valida-o com `DOMDocument::schemaValidate` contra o XSD oficial, junta-o num ZIP (Deflate) com o nome `<IUD>.xml` e envia-o em `POST {middleware}/v1/dfe` (campo multipart `file`), com os cabeçalhos `cv-ef-mw-core-transmitter-key` (chave de 64 caracteres gerada no Middleware) e `cv-ef-repository-code`.
 - Não guardamos certificados nem palavras-passe da DNRE. A chave do Middleware fica na base da empresa (`meta.efatura_mw_key`) e nunca é devolvida pela API.
 - A ligação direta à API (`services.efatura.cv`, OAuth com PKCE) e a assinatura própria não estão implementadas: o Middleware é a via recomendada pela DNRE para software de faturação local.
 
@@ -43,11 +43,11 @@ Aplicação ──XML sem assinatura (validado com o XSD)──► Middleware (n
 | ND Nota de débito | NDE | 6 | `DebitNote` | motivo e fatura de origem obrigatórios (nasce de uma fatura) |
 | GE Guia de entrega / GT Guia de transporte | DTE | 7 | `Transport` | **numeração comum** (ver abaixo) |
 
-Orçamentos e pro-formas não são DFE. As notas de devolução (DVE) e de lançamento (NLE) não existem ainda na aplicação.
+Orçamentos e pró-formas não são DFE. As notas de devolução (DVE) e de lançamento (NLE) não existem ainda na aplicação.
 
 ## IUD e código QR
 
-IUD de 45 carateres: `CV` + repositório (1) + AAMMDD (6) + NIF (9) + LED (5) + tipo (2) + número (9) + código aleatório (10) + dígito de controlo Luhn calculado sobre os 42 algarismos depois de `CV`. Verificado com o exemplo do manual (`CV1200520123456789000112345678901112345678904`).
+IUD de 45 caracteres: `CV` + repositório (1) + AAMMDD (6) + NIF (9) + LED (5) + tipo (2) + número (9) + código aleatório (10) + dígito de controlo Luhn calculado sobre os 42 algarismos depois de `CV`. Verificado com o exemplo do manual (`CV1200520123456789000112345678901112345678904`).
 
 - É atribuído na emissão (`Efatura::assignIud`) quando a e-Fatura está ativa, e guardado em `sales_docs.iud` (índice único).
 - Repositórios: 1 Produção, 2 Homologação, 3 Teste. O IUD inclui o repositório: documentos emitidos em Teste não servem em Produção.
@@ -69,7 +69,7 @@ A chave de unicidade da DNRE é (NIF, ano, LED, tipo, número), sem a série. Po
 ## Modos de emissão e contingência
 
 - **Online (1)**: o documento é enviado até 24 horas depois da data/hora de emissão.
-- **Offline (2)**: enviado mais tarde (até 7 dias), com o bloco `Contingency` (LED, data, hora e motivo: 4 sem Internet, 1 serviço indisponível, 5 carimbo temporal, 0 outro).
+- **Offline (2)**: enviado mais tarde (até 7 dias), com o bloco `Contingency` (LED, data, hora e motivo: 4 sem internet, 1 serviço indisponível, 5 carimbo temporal, 0 outro).
 - Se o Middleware não responder, o documento continua **por comunicar** e passa a modo offline.
 - Enquanto não estiver autorizado, a impressão mostra "EMITIDO EM CONTINGÊNCIA OFFLINE / Pendente de Autorização" e o aviso "Este documento não confere direito a dedução de imposto, enquanto o documento associado não for transmitido e autorizado pela Administração Fiscal" (manual, 6.13). Com IUD, imprime sempre o QR, o IUD e "Consulta DFE em efatura.cv".
 
