@@ -14,6 +14,7 @@ header('Referrer-Policy: no-referrer');
   <title>IDEIA Contabilidade</title>
   <link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/app.css?v=<?= $v ?>">
+  <script src="assets/js/bugcatcher.js?v=<?= $v ?>"></script>
   <script src="assets/js/theme.js?v=<?= $v ?>"></script>
 </head>
 <body>

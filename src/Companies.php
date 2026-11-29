@@ -54,6 +54,7 @@ final class Companies
                     'modified' => date('Y-m-d H:i', (int) filemtime($file)),
                 ];
             } catch (\Throwable $e) {
+                BugCatcher::notify($e);
                 $out[] = ['id' => $id, 'name' => $id, 'error' => 'Ficheiro ilegível: ' . $e->getMessage()];
             }
         }
@@ -143,6 +144,7 @@ final class Companies
             return $file;
         } catch (\Throwable $e) {
             error_log('[IDEIA] cópia automática falhou: ' . $e->getMessage());
+            BugCatcher::notify($e);
             return null;
         }
     }

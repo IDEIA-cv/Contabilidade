@@ -48,7 +48,7 @@ export async function render({ view, query, params }) {
       toast(`Apuramento lançado: ${e.journal} / ${e.number}`, 'good');
       await refreshInfo();
       go(cpath('lancamento/' + e.id));
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   });
 }
 

@@ -90,7 +90,7 @@ async function renderList({ view, query }) {
   });
   view.querySelector('#unpost')?.addEventListener('click', async () => {
     if (!await confirmDialog(`Anular as depreciações de ${y}?`, 'O lançamento é estornado (fica o registo do estorno) e pode voltar a lançar depois de corrigir os bens.', 'Anular')) return;
-    try { await api.post('assets.unpost', {}, { year: y }); toast('Depreciações anuladas.'); renderList({ view, query }); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('assets.unpost', {}, { year: y }); toast('Depreciações anuladas.'); renderList({ view, query }); } catch (err) { toast(err, 'bad'); }
   });
 }
 
@@ -193,6 +193,6 @@ async function renderForm(ctx, a) {
       const r = await api.post('assets.save', { ...formData(f), id: a?.id || '' });
       toast(a ? 'Bem alterado.' : `Bem ${r.code} registado.`, 'good');
       if (a) renderAsset(ctx, a.id); else go(cpath('imobilizado/' + r.id));
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   };
 }

@@ -176,6 +176,7 @@ async function route_() {
   } catch (err) {
     if (err.auth) { view.innerHTML = ''; return; }
     console.error(err);
+    window.IdeiaBug?.notify(err);
     view.innerHTML = `<div class="alert bad">${esc(err.message)}</div><p><a href="#/">Voltar às empresas</a></p>`;
   }
 }
@@ -236,6 +237,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')
 
 window.addEventListener('hashchange', route_);
 document.getElementById('menu-btn').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+// (o registo para o IdeiaBugCatcher é feito por assets/js/bugcatcher.js)
 window.addEventListener('unhandledrejection', (e) => { if (!e.reason?.auth) toast(e.reason?.message || String(e.reason), 'bad'); });
 /** Mostra quem está ligado (rodapé do menu) e o perfil (atributo data-role no <body>). Devolve o estado. */
 export async function applyAuth(rerouteIfLocked = true) {

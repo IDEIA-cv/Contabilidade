@@ -439,7 +439,7 @@ async function renderEditor({ view, query }, doc) {
   const payload = (issue) => {
     const h = formData(head);
     const c = custByLabel[h.customer];
-    if (h.customer && !c) throw new Error('O cliente indicado não existe. Escolha da lista ou crie com "+ Novo".');
+    if (h.customer && !c) throw Object.assign(new Error('O cliente indicado não existe. Escolha da lista ou crie com "+ Novo".'), { user: true }); // aviso ao utilizador, não é erro da aplicação
     return {
       id: doc?.id || null, type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null,
       customer_name: h.customer_name || '', customer_nif: h.customer_nif || '', reference: h.reference, payment_method: h.payment_method || '', cash_account: h.cash_account || '', issue_reason: h.issue_reason || '',
@@ -453,11 +453,11 @@ async function renderEditor({ view, query }, doc) {
     return api.post('sales.save', payload(issue));
   };
   view.querySelector('#save').onclick = async () => {
-    try { const r = await save(false); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('vendas/' + r.id)); } catch (e) { toast(e.message, 'bad'); }
+    try { const r = await save(false); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('vendas/' + r.id)); } catch (e) { toast(e, 'bad'); }
   };
   view.querySelector('#issue').onclick = async () => {
     let p;
-    try { p = payload(false); } catch (e) { return toast(e.message, 'bad'); }
+    try { p = payload(false); } catch (e) { return toast(e, 'bad'); }
     const fiscal = info.efatura && info.accounting;
     const ok = await confirmDialog(`Emitir ${info.name.toLowerCase()}?`,
       `O documento recebe o próximo número da série ${esc(p.date.slice(0, 4))} e <b>deixa de poder ser alterado</b>.${fiscal ? ' É registado automaticamente na contabilidade. Para corrigir depois, terá de emitir uma nota de crédito ou anulá-lo.' : ''}`, 'Emitir');
@@ -466,9 +466,9 @@ async function renderEditor({ view, query }, doc) {
       const r = await save(true);
       toast(`${info.name} ${r.doc_no} ${['OR', 'TV', 'RC'].includes(r.type) ? 'emitido' : 'emitida'}.`, 'good');
       go(cpath('vendas/' + r.id));
-    } catch (e) { toast(e.message, 'bad'); }
+    } catch (e) { toast(e, 'bad'); }
   };
-  view.querySelector('#preview')?.addEventListener('click', async () => { try { await save(false); openPrint(doc.id); } catch (e) { toast(e.message, 'bad'); } });
+  view.querySelector('#preview')?.addEventListener('click', async () => { try { await save(false); openPrint(doc.id); } catch (e) { toast(e, 'bad'); } });
   view.querySelector('#delete')?.addEventListener('click', async () => {
     if (!await confirmDialog('Apagar rascunho?', 'O rascunho é apagado. Não fica registo na numeração.', 'Apagar')) return;
     await api.post('sales.delete', { id: doc.id });
@@ -501,7 +501,7 @@ function pickDoc({ title, intro, base, exclude = [], empty = 'Nenhum documento e
     rows.querySelectorAll('[data-pick]').forEach((b) => {
       b.onclick = async () => {
         b.disabled = true;
-        try { await onPick(Number(b.dataset.pick), m); m.close(); } catch (e) { toast(e.message, 'bad'); b.disabled = false; }
+        try { await onPick(Number(b.dataset.pick), m); m.close(); } catch (e) { toast(e, 'bad'); b.disabled = false; }
       };
     });
   };
@@ -805,7 +805,7 @@ async function renderItems({ view, query }) {
         { label: 'Guardar', primary: true, onClick: async (el) => {
           const data = formData(el);
           const price = toCents(data.price);
-          if (Number.isNaN(price)) throw new Error('Preço inválido.');
+          if (Number.isNaN(price)) throw Object.assign(new Error('Preço inválido.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
           await api.post('items.save', { ...data, price_cents: price, id: r.id || null });
           toast('Artigo guardado.', 'good');
           rows = await api.get('items.list', { active: 'all' }); draw();
@@ -1046,7 +1046,7 @@ async function familiesDialog(vats, onChange) {
       await api.post('items.family_save', formData(form));
       toast('Tipo de artigo guardado.', 'good');
       fams = await api.get('items.families'); draw(); fill();
-    } catch (e) { toast(e.message, 'bad'); }
+    } catch (e) { toast(e, 'bad'); }
   };
   el.querySelector('#fam-clear').onclick = () => fill();
   draw(); fill();

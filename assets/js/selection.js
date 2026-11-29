@@ -43,7 +43,7 @@ export function bindSelection(view, { key, action, filters, total }) {
     try {
       const name = await api.download(action, params, 'documentos.zip');
       toast(`ZIP descarregado: ${name}`, 'good');
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
     btn.disabled = false;
     btn.textContent = old;
   };

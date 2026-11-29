@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ideia\Import;
 
 use Ideia\Db;
+use Ideia\BugCatcher;
 use Ideia\Ledger;
 use Ideia\Money;
 use Ideia\UserError;
@@ -179,6 +180,7 @@ final class Csv
                             }
                             $n++;
                         } catch (\Throwable $e) {
+                            BugCatcher::notify($e, 'info');
                             $errors[] = ['line' => $r['_line'], 'message' => $e->getMessage()];
                         }
                     }
@@ -199,6 +201,7 @@ final class Csv
                             }
                             $n++;
                         } catch (\Throwable $e) {
+                            BugCatcher::notify($e, 'info');
                             $errors[] = ['line' => $r['_line'], 'message' => $e->getMessage()];
                         }
                     }
@@ -228,6 +231,7 @@ final class Csv
                                 $c += max(-$net, 0);
                             }
                         } catch (\Throwable $e) {
+                            BugCatcher::notify($e, 'info');
                             $errors[] = ['line' => $r['_line'], 'message' => $e->getMessage()];
                         }
                     }
@@ -273,6 +277,7 @@ final class Csv
                                 'vat_base_cents' => ($r['base_iva'] ?? '') !== '' ? Money::toCents($r['base_iva']) : null,
                             ];
                         } catch (\Throwable $e) {
+                            BugCatcher::notify($e, 'info');
                             $errors[] = ['line' => $r['_line'], 'message' => $e->getMessage()];
                         }
                     }
@@ -305,6 +310,7 @@ final class Csv
                             }
                             $n++;
                         } catch (\Throwable $e) {
+                            BugCatcher::notify($e, 'info');
                             $errors[] = ['line' => $g['first_line'], 'message' => $e->getMessage()];
                         }
                     }

@@ -61,7 +61,13 @@ export function fmtDate(iso) {
   return `${d}/${m}/${y}`;
 }
 
+/** Mensagem breve. Aceita também um erro (Error): mostra a mensagem e, se for um erro da aplicação no browser
+ *  (não uma recusa do servidor), regista-o para o IdeiaBugCatcher. */
 export function toast(message, kind = '') {
+  if (message && typeof message === 'object' && 'message' in message) {
+    if (kind === 'bad') window.IdeiaBug?.notify(message);
+    message = message.message;
+  }
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   el.textContent = message;
@@ -98,7 +104,7 @@ export function modal({ title, body, actions = [], wide = false }) {
         const r = await a.onClick(back);
         if (r !== false) close();
       } catch (err) {
-        toast(err.message, 'bad');
+        toast(err, 'bad');
       } finally { b.disabled = false; }
     };
     footer.appendChild(b);

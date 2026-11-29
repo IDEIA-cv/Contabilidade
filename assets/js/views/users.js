@@ -29,7 +29,7 @@ export async function accessCard(box, onChange) {
         toast('Acessos ativos. Guarde a palavra-passe num local seguro.', 'good');
         await applyAuth();
         onChange();
-      } catch (err) { toast(err.message, 'bad'); }
+      } catch (err) { toast(err, 'bad'); }
     };
     return;
   }
@@ -51,7 +51,7 @@ export async function accessCard(box, onChange) {
       <label>Nova palavra-passe<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label><label>Repetir<input type="password" name="password2" autocomplete="new-password"></label></div>`,
     actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
       const f = formData(el);
-      if (f.password !== f.password2) throw new Error('As duas palavras-passe não são iguais.');
+      if (f.password !== f.password2) throw Object.assign(new Error('As duas palavras-passe não são iguais.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
       await api.post('auth.password', f);
       toast('Palavra-passe alterada.', 'good');
     } }],
@@ -104,7 +104,7 @@ export async function accessCard(box, onChange) {
   box.querySelectorAll('[data-del]').forEach((b) => {
     b.onclick = async () => {
       if (!await confirmDialog('Apagar utilizador?', `O utilizador ${esc(b.dataset.del)} deixa de poder entrar. O que já fez continua no registo de auditoria.`, 'Apagar')) return;
-      try { await api.post('auth.user_delete', { username: b.dataset.del }); toast('Utilizador apagado.'); onChange(); } catch (err) { toast(err.message, 'bad'); }
+      try { await api.post('auth.user_delete', { username: b.dataset.del }); toast('Utilizador apagado.'); onChange(); } catch (err) { toast(err, 'bad'); }
     };
   });
   box.querySelector('#acc-off').onclick = () => modal({

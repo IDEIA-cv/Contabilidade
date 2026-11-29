@@ -6,6 +6,7 @@ declare(strict_types=1);
  * Cada ficheiro tests/unit/*Test.php devolve um array ['nome do teste' => callable].
  */
 
+define('IDEIA_TESTS', true);
 require __DIR__ . '/../src/bootstrap.php';
 
 use Ideia\Config;
@@ -64,8 +65,10 @@ foreach (glob(__DIR__ . '/unit/*Test.php') as $file) {
     }
 }
 
-array_map('unlink', glob("$tmp/backups/*") ?: []);
-@rmdir("$tmp/backups");
+foreach (['backups', 'erros'] as $sub) {
+    array_map('unlink', glob("$tmp/$sub/{,.}[!.]*", GLOB_BRACE) ?: []);
+    @rmdir("$tmp/$sub");
+}
 array_map('unlink', glob("$tmp/*") ?: []);
 @rmdir($tmp);
 

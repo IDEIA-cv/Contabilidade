@@ -35,7 +35,7 @@ php tests/run.php
 | `WarningsTest.php` | Avisos do relatório de testes (v0.9.2): balanço por terceiro e caixa negativa, painel igual à lista de dívidas, crédito de IVA do período anterior, restauro (ficheiro cortado, cadeia quebrada, nome repetido), palavras-passe fracas e registo de acessos |
 | `ImportStatsTest.php` | SAF-T (pré-visualização, conflitos, importação com abertura), CSV (erros e tudo-ou-nada), exportação SAF-T, painel, rácios, orçamento, fórmulas |
 
-Estado atual: **100 testes, todos a passar** (v0.9.2).
+Estado atual: **106 testes, todos a passar** (v0.9.2).
 
 ## Teste no browser (Playwright)
 
