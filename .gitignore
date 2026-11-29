@@ -5,3 +5,4 @@
 /node_modules/
 /tests/e2e/output/
 .DS_Store
+/bugcatcher.json

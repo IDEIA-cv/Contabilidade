@@ -26,7 +26,7 @@ async function years({ view }) {
     <div class="card" id="irpc"><div class="loading">A carregar…</div></div>`;
   inventoryCard(view.querySelector('#inv'), info.years.find((y) => Number(y.year) === Number(state.year)));
   irpcCard(view.querySelector('#irpc'), info.years.find((y) => Number(y.year) === Number(state.year)));
-  const act = (sel, fn) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { try { await fn(b); } catch (err) { toast(err.message, 'bad'); } }; });
+  const act = (sel, fn) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { try { await fn(b); } catch (err) { toast(err, 'bad'); } }; });
   view.querySelector('#new').onclick = () => modal({
     title: 'Novo exercício', body: '<div class="form"><label>Ano<input name="year" type="number" value="' + (Math.max(...info.years.map((y) => Number(y.year))) + 1) + '"></label></div>',
     actions: [{ label: 'Cancelar' }, { label: 'Criar', primary: true, onClick: async (el) => { await api.post('years.create', formData(el)); toast('Exercício criado.', 'good'); await rerender(); } }],
@@ -94,6 +94,7 @@ async function company({ view }) {
       </div>
     </div>
     <div class="card" id="access"></div>
+    <div class="card" id="bugs"></div>
     <div class="card"><h2>Numeração dos documentos de venda</h2>
       <p class="muted small">Cada tipo de documento tem a sua numeração, que recomeça em cada ano (série). Os números são atribuídos na emissão, por ordem, sem saltos.</p>
       ${series.length ? `<div class="table-wrap"><table><thead><tr><th>Documento</th><th>Série</th><th class="num">Último número</th><th>Última data</th></tr></thead><tbody>
@@ -104,21 +105,22 @@ async function company({ view }) {
       <thead><tr><th>Data</th><th>Utilizador</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>
       ${audit.map((a) => `<tr><td class="small">${esc(a.ts)}</td><td class="small">${esc(a.user || '—')}</td><td>${esc(a.action)}</td><td class="small mono">${esc(a.details || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
   view.querySelector('#save').onclick = async () => {
-    try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err, 'bad'); }
   };
   view.querySelector('#fp-save').onclick = async () => {
-    try { await api.post('fiscal.save', formData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('fiscal.save', formData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); } catch (err) { toast(err, 'bad'); }
   };
   accessCard(view.querySelector('#access'), () => company({ view }));
+  bugsCard(view.querySelector('#bugs'));
   view.querySelector('#logo').onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    try { await api.upload('company.logo', f); toast('Logótipo guardado.', 'good'); company({ view }); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.upload('company.logo', f); toast('Logótipo guardado.', 'good'); company({ view }); } catch (err) { toast(err, 'bad'); }
   };
   view.querySelector('#logo-rm')?.addEventListener('click', async () => { await api.post('company.logo', { remove: true }); toast('Logótipo retirado.'); company({ view }); });
   view.querySelector('#backup-enc').onclick = encryptedBackupDialog;
   view.querySelector('#backup').onclick = async () => {
-    try { const r = await api.post('backup.create'); toast('Cópia guardada em ' + r.file, 'good'); } catch (err) { toast(err.message, 'bad'); }
+    try { const r = await api.post('backup.create'); toast('Cópia guardada em ' + r.file, 'good'); } catch (err) { toast(err, 'bad'); }
   };
 }
 
@@ -127,7 +129,7 @@ async function inventoryCard(box, fy, date = '') {
   if (!fy) { box.remove(); return; }
   const y = Number(fy.year);
   let st;
-  try { st = await api.get('inventory.status', { year: y, date }); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
+  try { st = await api.get('inventory.status', { year: y, date }); } catch (err) { window.IdeiaBug?.notify(err); box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
   const kinds = Object.values(st.kinds).filter((k) => k.purchases || k.stock || k.cost_ytd);
   const open = fy.status === 'aberto';
   const last = st.postings[st.postings.length - 1];
@@ -164,11 +166,11 @@ async function inventoryCard(box, fy, date = '') {
       toast('Apuramento lançado.', 'good');
       await refreshInfo();
       inventoryCard(box, fy);
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   });
   box.querySelector('[data-inv-undo]')?.addEventListener('click', async (e) => {
     if (!(await confirmDialog('Anular o apuramento?', 'O lançamento é estornado e as compras voltam a ficar por passar ao inventário.', 'Anular'))) return;
-    try { await api.post('inventory.unpost', { year: y, entry: e.target.dataset.invUndo }); toast('Apuramento anulado.'); inventoryCard(box, fy); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('inventory.unpost', { year: y, entry: e.target.dataset.invUndo }); toast('Apuramento anulado.'); inventoryCard(box, fy); } catch (err) { toast(err, 'bad'); }
   });
 }
 
@@ -184,8 +186,8 @@ function encryptedBackupDialog() {
       { label: 'Cancelar' },
       { label: 'Descarregar', primary: true, onClick: async (el) => {
         const pw = el.querySelector('[name=password]').value;
-        if (pw.length < 8) throw new Error('A palavra-passe deve ter pelo menos 8 caracteres.');
-        if (pw !== el.querySelector('[name=password2]').value) throw new Error('As duas palavras-passe não são iguais.');
+        if (pw.length < 8) throw Object.assign(new Error('A palavra-passe deve ter pelo menos 8 caracteres.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
+        if (pw !== el.querySelector('[name=password2]').value) throw Object.assign(new Error('As duas palavras-passe não são iguais.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
         const name = await api.downloadPost('backup.encrypted', { password: pw }, 'copia-encriptada.ideia');
         toast('Cópia encriptada descarregada: ' + name, 'good');
       } },
@@ -197,7 +199,7 @@ function encryptedBackupDialog() {
 async function irpcCard(box, fy, q = {}) {
   const y = state.year;
   let p;
-  try { p = await api.get('irpc.preview', { year: y, ...q }); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
+  try { p = await api.get('irpc.preview', { year: y, ...q }); } catch (err) { window.IdeiaBug?.notify(err); box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
   const open = fy && fy.status === 'aberto';
   box.innerHTML = `<h2>Estimativa de IRPC · ${y}</h2>
     <p class="small muted">Resultado antes de impostos, mais acréscimos e menos deduções fiscais que indicar, multiplicado pela taxa definida em Parâmetros fiscais. Não calcula derrama, tributações autónomas, benefícios nem reporte de prejuízos: confirme com o contabilista.</p>
@@ -218,6 +220,36 @@ async function irpcCard(box, fy, q = {}) {
   box.querySelector('#irpc-calc').onclick = () => irpcCard(box, fy, vals());
   box.querySelector('#irpc-post')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Lançar estimativa de IRPC', `É lançado a 31/12/${y}: débito 812 e crédito ${p.account} pelo imposto estimado.`, 'Lançar'))) return;
-    try { await api.post('irpc.post', { year: y, ...vals() }); toast('Estimativa de IRPC lançada.', 'good'); irpcCard(box, fy); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('irpc.post', { year: y, ...vals() }); toast('Estimativa de IRPC lançada.', 'good'); irpcCard(box, fy); } catch (err) { toast(err, 'bad'); }
   });
+}
+
+// ---------------------------------------------------------------- envio de erros (IdeiaBugCatcher)
+const BUG_ORIGIN = { php: 'servidor', browser: 'ecrã' };
+async function bugsCard(box) {
+  let st;
+  try { st = await api.get('bugs.status'); } catch (err) { box.innerHTML = `<h2>Envio de erros</h2><div class="alert bad">${esc(err.message)}</div>`; return; }
+  const admin = (state.auth?.role || 'admin') === 'admin';
+  box.innerHTML = `<h2>Envio de erros <span class="badge ${st.enabled ? 'good' : ''}">${st.enabled ? 'Ligado' : 'Desligado'}</span></h2>
+    <p class="muted small">Quando algo corre mal na aplicação, o erro técnico fica guardado neste computador e é enviado à equipa do IDEIA quando houver internet, para ser corrigido.
+      Não são enviados dados da contabilidade: nem nomes, NIF, montantes ou documentos. Só a descrição técnica do erro (números e textos ocultados), o ecrã onde aconteceu e a versão.
+      Sem internet a aplicação funciona normalmente.</p>
+    ${st.forced_off ? '<div class="alert info small">Desligado em config.php (bugcatcher_enabled).</div>' : ''}
+    ${st.enabled && !st.configured ? '<div class="alert info small">Esta cópia da aplicação não tem chave de envio: os erros ficam só guardados neste computador.</div>' : ''}
+    <p class="small">${st.pending ? `<b>${st.pending}</b> erro(s) por enviar.` : 'Nenhum erro por enviar.'}${st.last_sent ? ` Último envio: ${esc(st.last_sent)}.` : ''}${st.last_error ? ` <span class="muted">${esc(st.last_error)}</span>` : ''}</p>
+    ${st.recent.length ? `<details><summary class="small">Ver o que vai ser enviado</summary><div class="table-wrap"><table><thead><tr><th>Quando</th><th>Origem</th><th>Erro</th><th>Onde</th></tr></thead><tbody>
+      ${st.recent.map((e) => `<tr><td class="small">${esc(fmtDate((e.occurred_at || '').slice(0, 10)))}</td><td class="small">${esc(BUG_ORIGIN[e.origin] || e.origin)}</td><td class="small"><b>${esc(e.class)}</b> ${esc(e.message)}</td><td class="small mono">${esc(e.context || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${admin && !st.forced_off ? `<div class="toolbar" style="margin-top:10px">
+      <button id="bugs-toggle" class="${st.enabled ? '' : 'primary'}">${st.enabled ? 'Desligar o envio de erros' : 'Ligar o envio de erros'}</button>
+      ${st.enabled && st.configured ? `<button id="bugs-send">Enviar agora</button><button id="bugs-test">Enviar um erro de teste</button>` : ''}</div>` : ''}`;
+  const t = box.querySelector('#bugs-toggle');
+  if (t) t.onclick = async () => {
+    if (st.enabled && !(await confirmDialog('Desligar o envio de erros', 'Os erros por enviar são apagados e deixam de ser guardados neste computador.', 'Desligar'))) return;
+    try { await api.post('bugs.save', { enabled: !st.enabled }); toast(st.enabled ? 'Envio de erros desligado.' : 'Envio de erros ligado.', 'good'); bugsCard(box); } catch (err) { toast(err, 'bad'); }
+  };
+  const send = async (action) => {
+    try { const r = await api.post(action); toast(r.message, r.sent ? 'good' : ''); bugsCard(box); } catch (err) { toast(err, 'bad'); }
+  };
+  box.querySelector('#bugs-send')?.addEventListener('click', () => send('bugs.flush'));
+  box.querySelector('#bugs-test')?.addEventListener('click', () => send('bugs.test'));
 }

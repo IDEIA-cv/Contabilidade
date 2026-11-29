@@ -4,9 +4,10 @@ const BASE = 'api.php';
 
 async function parse(res) {
   let body;
-  try { body = await res.json(); } catch { throw new Error(`Resposta inválida do servidor (HTTP ${res.status}). Verifique se o PHP está a correr.`); }
+  try { body = await res.json(); } catch { const e = new Error(`Resposta inválida do servidor (HTTP ${res.status}). Verifique se o PHP está a correr.`); e.server = true; throw e; }
   if (!body.ok) {
     const err = new Error(body.error || 'Erro desconhecido');
+    err.server = true; // já tratado (ou registado) no servidor: o browser não o volta a reportar
     if (body.auth) { err.auth = true; window.dispatchEvent(new CustomEvent('ideia:auth')); }
     throw err;
   }
@@ -66,7 +67,7 @@ export const api = {
 async function save(request, fallbackName) {
   const res = await request;
   if ((res.headers.get('Content-Type') || '').includes('application/json')) return parse(res);
-  if (!res.ok) throw new Error(`Erro do servidor (HTTP ${res.status}).`);
+  if (!res.ok) throw Object.assign(new Error(`Erro do servidor (HTTP ${res.status}).`), { server: true });
   const cd = res.headers.get('Content-Disposition') || '';
   const m = cd.match(/filename\*=UTF-8''([^;]+)/) || cd.match(/filename="([^"]+)"/);
   const name = m ? decodeURIComponent(m[1]) : fallbackName;

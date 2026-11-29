@@ -514,6 +514,7 @@ final class Stats
                 $out[] = $c + ['year' => $year, 'to' => $to, 'vn' => $is['lines'][0]['value'], 'rl' => $is['resultado_liquido'],
                     'drafts' => $drafts, 'last_entry' => $last, 'last_backup' => $lastBackup, 'alerts' => $alerts];
             } catch (\Throwable $e) {
+                BugCatcher::notify($e);
                 $out[] = $c + ['alerts' => [$e->getMessage()]];
             }
         }

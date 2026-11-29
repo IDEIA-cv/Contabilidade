@@ -101,7 +101,7 @@ async function renderRun({ view }, id) {
     view.querySelectorAll('tr[data-line] input').forEach((i) => {
       i.addEventListener('change', async () => {
         // envia só o campo alterado: os outros (incluindo o IRPS calculado) ficam como estão no servidor
-        try { await api.post('payroll.line_save', { id: i.closest('tr').dataset.line, [i.name]: i.value }); renderRun({ view }, id); } catch (e) { toast(e.message, 'bad'); }
+        try { await api.post('payroll.line_save', { id: i.closest('tr').dataset.line, [i.name]: i.value }); renderRun({ view }, id); } catch (e) { toast(e, 'bad'); }
       });
     });
   }
@@ -112,11 +112,11 @@ async function renderRun({ view }, id) {
   });
   view.querySelector('#post')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Lançar salários', `É criado e validado o lançamento de ${label} no diário de salários.`, 'Lançar'))) return;
-    try { await api.post('payroll.post', { id }); toast('Salários lançados.', 'good'); renderRun({ view }, id); } catch (e) { toast(e.message, 'bad'); }
+    try { await api.post('payroll.post', { id }); toast('Salários lançados.', 'good'); renderRun({ view }, id); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#unpost')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Anular lançamento', 'O lançamento é estornado e o processamento volta a rascunho.', 'Anular'))) return;
-    try { await api.post('payroll.unpost', { id }); renderRun({ view }, id); } catch (e) { toast(e.message, 'bad'); }
+    try { await api.post('payroll.unpost', { id }); renderRun({ view }, id); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#pay')?.addEventListener('click', async () => {
     const meta = await api.get('purchases.meta');

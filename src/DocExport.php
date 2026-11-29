@@ -30,7 +30,8 @@ final class DocExport
             if (!empty($d['iud']) && $d['status'] !== 'rascunho') {
                 try {
                     $files["$dir/$name.xml"] = Efatura::buildXml($db, $id);
-                } catch (\Throwable) {
+                } catch (\Throwable $e) {
+                    BugCatcher::notify($e, 'info');
                     // dados em falta: o documento segue sem o XML (o estado aparece na lista)
                 }
             }

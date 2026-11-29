@@ -17,6 +17,20 @@ mkdir -p "$WORK/app"
 (cd "$ROOT" && git archive --format=tar HEAD) | tar -xf - -C "$WORK/app"
 rm -rf "$WORK/app/tests" "$WORK/app/.github" "$WORK/app/tools/bench.php" "$WORK/app/data"/*.ideia 2>/dev/null || true
 
+# Envio de erros (IdeiaBugCatcher): a chave pública do projeto já está no código (BugCatcher::DEFAULT_KEY).
+# Aqui só se marca o ambiente (develop = staging) e, se existir o segredo IDEIABUGCATCHER_API_KEY, usa-se essa chave.
+if [ -n "${IDEIABUGCATCHER_API_KEY:-}" ] || [ -n "${IDEIABUGCATCHER_RELEASE_STAGE:-}" ]; then
+  KEY="$(printf '%s' "${IDEIABUGCATCHER_API_KEY:-}" | tr -cd '0-9A-Za-z_-')"
+  ENDPOINT="$(printf '%s' "${IDEIABUGCATCHER_ENDPOINT:-https://bug.ideia.cv}" | tr -cd '0-9A-Za-z:/._-')"
+  STAGE="$(printf '%s' "${IDEIABUGCATCHER_RELEASE_STAGE:-production}" | tr -cd '0-9A-Za-z_-')"
+  if [ -n "$KEY" ]; then
+    printf '{"key":"%s","endpoint":"%s","stage":"%s"}\n' "$KEY" "$ENDPOINT" "$STAGE" > "$WORK/app/bugcatcher.json"
+  else
+    printf '{"endpoint":"%s","stage":"%s"}\n' "$ENDPOINT" "$STAGE" > "$WORK/app/bugcatcher.json"
+  fi
+  echo "Envio de erros: ambiente $STAGE${KEY:+ (chave do segredo)}"
+fi
+
 make_pkg() { # make_pkg <sufixo> <plataformas...>
   local suffix="$1"; shift
   local dir="$WORK/pkg-$suffix/$NAME"

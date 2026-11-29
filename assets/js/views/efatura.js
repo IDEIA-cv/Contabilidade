@@ -88,7 +88,7 @@ async function renderQueue(box, ov, ctx) {
       await render(ctx);
       const o = ctx.view.querySelector('#out');
       if (o) o.innerHTML = resultsHtml(r);
-    } catch (e) { toast(e.message, 'bad'); }
+    } catch (e) { toast(e, 'bad'); }
   };
   box.querySelector('#send-sel').onclick = () => { const ids = selected(); if (!ids.length) return toast('Selecione os documentos a enviar.', 'bad'); send({ ids }); };
   box.querySelector('#send-all').onclick = async () => {
@@ -149,7 +149,7 @@ function renderSettings(box, ov, ctx) {
       await api.post('efatura.save', formData(form));
       toast('Configuração da e-Fatura guardada.', 'good');
       render(ctx);
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   };
   box.querySelector('#test').onclick = async () => {
     const out = box.querySelector('#test-out');
@@ -158,7 +158,7 @@ function renderSettings(box, ov, ctx) {
       await api.post('efatura.save', formData(form));
       const r = await api.post('efatura.test', {});
       out.innerHTML = `<div class="alert ${r.ok ? 'good' : 'bad'}">${esc(r.message)}</div>`;
-    } catch (err) { out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+    } catch (err) { window.IdeiaBug?.notify(err); out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
 }
 
@@ -239,9 +239,9 @@ function renderReceived(box) {
           const r = await api.upload('efatura.received_import', f, { register: box.querySelector('#rec-register').checked ? '1' : '0' });
           toast(`${r.created} documento(s) importado(s).`, 'good');
           out.innerHTML = `<div class="alert good">${r.created} documento(s) importado(s). Os rascunhos estão em <a href="#/${cpath('compras?status=rascunho')}">Faturas de fornecedores</a>: confirme a conta de gastos e registe.</div>${receivedTable(r.rows, true)}`;
-        } catch (err) { toast(err.message, 'bad'); e.target.disabled = false; }
+        } catch (err) { toast(err, 'bad'); e.target.disabled = false; }
       };
-    } catch (err) { out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+    } catch (err) { window.IdeiaBug?.notify(err); out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
 }
 
