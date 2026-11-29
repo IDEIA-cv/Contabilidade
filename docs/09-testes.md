@@ -44,7 +44,7 @@ php tools/seed-demo.php /pasta/de/teste      # empresa de demonstração
 node tests/e2e/smoke.mjs                     # BASE e COMPANY configuráveis por variáveis de ambiente
 ```
 
-O teste percorre **todos os ecrãs** (28, incluindo o menu e-Fatura com verificação do XML pelo XSD e descarga do manual), cria uma empresa nova, faz e valida um lançamento, anexa-lhe um PDF importa um extrato bancário, cria o lançamento da comissão a partir do extrato e confirma diferença zero na reconciliação, e exporta o balancete para Excel (verifica que o ficheiro é um XLSX). Falha se houver erros na consola do browser, exceções de JavaScript, respostas 5xx da API ou alertas de erro no ecrã. Guarda capturas em `tests/e2e/output/` (ignorado pelo Git).
+O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pessoal da v0.9, o menu e-Fatura com verificação do XML pelo XSD e descarga do manual), cria uma empresa nova, faz e valida um lançamento, anexa-lhe um PDF importa um extrato bancário, cria o lançamento da comissão a partir do extrato e confirma diferença zero na reconciliação, e exporta o balancete para Excel (verifica que o ficheiro é um XLSX). Falha se houver erros na consola do browser, exceções de JavaScript, respostas 5xx da API ou alertas de erro no ecrã. Guarda capturas em `tests/e2e/output/` (ignorado pelo Git).
 
 Requer Node.js e o pacote `playwright` com Chromium disponível.
 

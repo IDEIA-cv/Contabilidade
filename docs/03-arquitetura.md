@@ -26,13 +26,16 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `src/` | Domínio em PHP, namespace `Ideia\` (autoload PSR-4 em `src/bootstrap.php`) |
 | `src/Saft/` | `Exporter` e `Importer` do SAF-T |
 | `src/Import/` | `Csv` (modelos, leitura, validação) e `ImportFailed` |
-| `database/schema.sql` | Esquema SQLite |
+| `database/schema.sql` | Esquema SQLite (ficheiros novos; nos antigos é reaplicado pelas migrações, por isso só usa `IF NOT EXISTS`) |
 | `database/sncrf.php` | Plano de contas base |
+| `database/efatura-codes.php` | Listas oficiais da e-Fatura (isenções, unidades, países…) convertidas para PHP |
+| `resources/efatura/` | Documentação oficial da DNRE, XSD da e-Fatura e do SAF-T CV (usados na validação e nos testes) |
 | `assets/js/` | `main.js` (estado, rotas, cromado), `api.js`, `util.js`, `charts.js`, `xlsx.js` (exportação Excel sem bibliotecas), `selection.js` (seleção de documentos e exportação ZIP), `theme.js` (tema escolhido no rodapé do menu, carregado no `<head>`) |
-| `assets/js/views/` | Um módulo por ecrã: `home`, `dashboard`, `entries`, `accounts`, `parties`, `bank`, `reports`, `vat`, `stats`, `imports`, `settings` |
+| `assets/js/views/` | Um módulo por ecrã: `home` (empresas), `dashboard`, `entries`, `accounts`, `parties`, `bank`, `reports`, `vat` (apuramento e códigos de IVA), `stats`, `imports`, `settings` (exercícios, fecho, IRPC, empresa, cópias, parâmetros fiscais), `sales`, `purchases`, `efatura`, `assets` (imobilizado), `users`, `payroll` (pessoal) |
 | `assets/css/app.css` | Tema: automático (segue o sistema), claro ou escuro (`data-theme` em `<html>`, guardado em `localStorage` `ideia.theme`); layout, impressão |
-| `tools/` | Utilitários de linha de comando (`seed-demo.php`) |
-| `tests/` | Testes unitários (`run.php`, `unit/`), fixtures e teste no browser (`e2e/smoke.mjs`) |
+| `tools/` | Utilitários de linha de comando: `seed-demo.php` (empresa de demonstração), `bench.php` (desempenho); `tools/portable/` (versão portátil: `router.php` do servidor embutido, lançadores, `build.sh`) |
+| `tests/` | Testes unitários (`run.php`, `helpers.php`, `unit/`), fixtures e teste no browser (`e2e/smoke.mjs`) |
+| `.github/workflows/portatil.yml` | Monta os zips da versão portátil (ver [instalação](02-instalacao.md)) |
 | `data/` | Ficheiros das empresas (ignorado pelo Git) |
 | `docs/` | Esta documentação |
 
@@ -50,6 +53,17 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `Reports` | Saldos por conta folha, balancete, razão, diário, balanço, DR |
 | `Vat` | Apuramento do IVA e lançamento de apuramento; códigos de IVA (criar, alterar, desativar) |
 | `Closing` | Fecho do exercício e abertura do seguinte; estimativa de IRPC |
+| `Sales` | Artigos e documentos de venda (tipos, numeração por série, emissão, recibos, notas, devoluções, adiantamentos, retenção), lançamento automático, dívidas e extratos, cadeia de hash dos documentos — ver [vendas](12-vendas.md) |
+| `SalesPrint` | Página A4 imprimível de um documento de venda |
+| `Purchases` | Faturas de fornecedores, despesas pagas, notas de crédito e pagamentos, lançamento automático, dívidas e mapa — ver [compras](14-compras.md) |
+| `Efatura` / `EfaturaReceived` | e-Fatura: configuração, IUD, XML segundo o XSD, validação, fila e envio pelo Middleware; leitura e importação dos DFE recebidos — ver [e-Fatura](15-efatura.md) |
+| `Qr` | Gerador de códigos QR sem dependências (QR da e-Fatura) |
+| `Assets` | Imobilizado: fichas, plano de depreciações, lançamento por exercício, abate — ver [imobilizado](16-imobilizado.md) |
+| `Inventory` | Inventário periódico e apuramento do CMVMC |
+| `BusinessStats` | Estatísticas a partir dos documentos (vendas por artigo/família, compras, prazos reais) |
+| `DocExport` | ZIP de documentos de venda ou de compra |
+| `Auth` | Utilizadores, perfis, sessão, bloqueio por tentativas — ver [utilizadores](17-utilizadores.md) |
+| `System` | Diagnóstico da instalação (extensões do PHP, permissões da pasta de dados…) |
 | `FiscalParams` | Parâmetros fiscais (taxas de INPS/IRPC, contas de retenção, câmbio, imposto e salários) guardados em `meta` |
 | `Payroll` | Pessoal: trabalhadores, processamento de salários, lançamento, pagamento e recibo de vencimento |
 | `Stats` | Painel, rácios, gastos, terceiros, antiguidade de saldos, previsão, orçamento, fórmulas próprias, carteira |
@@ -68,12 +82,40 @@ As classes de domínio são `final` com métodos estáticos que recebem a ligaç
 
 ## Front-end
 
-- **Rotas por hash**: `#/` (empresas) e `#/c/<empresa>/<secção>[/<sub>][?query]`. `main.js` resolve a rota, importa a vista e chama `render(ctx)` com `{ view, company, section, sub, q }`.
+- **Rotas por hash**: `#/` (empresas) e `#/c/<empresa>/<secção>[/<partes>…][?query]`. `main.js` procura a secção em `ROUTES` e chama `render(ctx)` do módulo com `{ view, section, params, query, state }`: `view` é o elemento onde desenhar, `params` as partes do caminho depois da secção (ex.: `pessoal/processamento/3` → `['processamento', '3']`), `query` os parâmetros depois de `?`.
 - **Estado** em `state` (`company`, `year`, `info`). O exercício escolhido fica em `localStorage` por empresa.
 - **Cromado**: seletor de empresa e de exercício, emblema de rascunhos, migalhas.
 - Gráficos clicáveis levam ao detalhe (lançamentos do mês, extrato da conta), segundo o princípio "do número ao documento".
 - **Exportação Excel**: `xlsx.js` converte qualquer tabela num `.xlsx` verdadeiro (OOXML + ZIP sem compressão, CRC32 próprio), com valores numéricos, formato `#,##0.00`, cabeçalhos a negrito e título. Funciona offline e não precisa de extensões do PHP.
 - Estilos de impressão escondem a navegação: qualquer relatório imprime-se ou guarda-se em PDF pelo browser.
+- Sem passo de compilação: módulos ES carregados diretamente pelo browser. Não use sintaxe que os browsers suportados não tenham (o projeto não tem transpilador).
+
+### Peças reutilizáveis
+
+| Módulo | Exporta |
+|---|---|
+| `api.js` | `api.get(acao, params)`, `api.post(acao, dados)` (junta a empresa ativa e o cabeçalho `X-Requested-With`; lança `Error` com a mensagem do servidor), `api.href(acao, params)` (ligação para descargas) |
+| `main.js` | `state`, `go(caminho)`, `cpath(caminho)` (prefixa `c/<empresa>/`), `setCrumbs(...)`, `refreshInfo()`, `rerender()` |
+| `util.js` | `esc` (escapar HTML — use sempre ao interpolar dados), `money`/`toCents` (centavos ↔ texto pt), `fmtDate`, `today`, `toast`, `modal({title, body, actions})`, `confirmDialog`, `formData`, `cashSelect`/`bindCashSelect` (conta de caixa/banco), `pager`/`bindPager`, `tableToCsv`, `MONTHS`, `MONTHS_FULL` |
+| `xlsx.js` | `tableToXlsx(tabela, ficheiro, { sheet, title })` |
+| `charts.js` | `barChart`, `hbars` (gráficos SVG clicáveis) |
+
+### Acrescentar um ecrã
+
+1. Crie `assets/js/views/<nome>.js` com `export async function render({ view, params, query, state })`; desenhe com `view.innerHTML` (dados sempre por `esc()` ou `money()`) e ligue os eventos depois.
+2. Em `main.js`: importe o módulo, acrescente a secção em `ROUTES`, e o item no menu em `NAV` (item simples `{ key, label, href }` ou grupo com `items`; ícone SVG em `ICONS`). Se a secção partilha prefixo com outra, ajuste `navActive`.
+3. Botões que só o contabilista pode usar levam o atributo `data-admin` (escondidos para os outros perfis); a verificação real é a lista `Api::ADMIN` no servidor.
+4. Texto em português europeu (pt-PT), incluindo mensagens de carregamento ("A carregar…").
+5. Mudanças visuais verificam-se à mão no browser (claro e escuro, 390 px de largura); o `tests/e2e/smoke.mjs` percorre todos os ecrãs à procura de erros.
+
+## Convenções do código
+
+- **Dinheiro em centavos** (`int`), percentagens em pontos base (1500 = 15 %); conversão só em `Money` (PHP) e `util.js` (JS). Ver [ADR 0002](adr/0002-dinheiro-em-centavos.md).
+- Classes de domínio `final`, métodos estáticos que recebem `Db` primeiro; sem estado entre pedidos.
+- Erros para o utilizador: `throw new UserError('…')` em pt-PT (HTTP 400). Outras exceções dão "Erro interno" (HTTP 500).
+- Escritas com várias tabelas dentro de `$db->transaction(fn() => …)`; operações relevantes registadas com `$db->audit('modulo.acao', [...])`.
+- Documentos e operações que geram lançamentos usam `Ledger::saveEntry(..., 'validate' => true, 'source' => '<origem>')`, guardam o `entry_id` e corrigem-se pela origem (ver [regras](05-regras-contabilisticas.md#lançamentos-gerados-por-outros-módulos)).
+- Nada de dependências externas (Composer, npm) em produção: tudo em PHP 8.2 com extensões comuns (pdo_sqlite e fileinfo verificadas pelo diagnóstico em `System`; dom para os XML, zip para os ZIP e curl para o Middleware da e-Fatura) e JS sem bibliotecas.
 
 ## Concorrência e transações
 

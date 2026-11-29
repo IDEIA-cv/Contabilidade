@@ -1,0 +1,50 @@
+# Contribuir para o IDEIA Contabilidade
+
+Guia curto para quem vai continuar o desenvolvimento. A documentação técnica completa está em [`docs/`](docs/README.md).
+
+## Primeiros passos
+
+1. PHP 8.2+ com `pdo_sqlite`, `fileinfo`, `dom`, `zip` (e `curl` para a e-Fatura). Sem Composer nem npm em produção.
+2. `IDEIA_DATA_DIR=/tmp/ideia-dev php -S 127.0.0.1:8765 tools/portable/router.php` e abra http://127.0.0.1:8765/ (ou ver [instalação](docs/02-instalacao.md)).
+3. `php tools/seed-demo.php /tmp/ideia-dev` cria uma empresa de demonstração.
+4. `php tests/run.php` corre os testes (cada execução usa uma pasta temporária; nunca toca em `data/`).
+
+Leia por esta ordem: [arquitetura](docs/03-arquitetura.md) (pastas, classes, front-end, convenções), [modelo de dados](docs/04-modelo-de-dados.md), [regras contabilísticas](docs/05-regras-contabilisticas.md) (imutabilidade, cadeia de hash, lançamentos gerados por módulos), [API](docs/06-api.md) (permissões) e os [ADR](docs/adr/).
+
+## Guias de extensão
+
+| Quero… | Onde |
+|---|---|
+| Acrescentar uma ação da API | [06-api.md → Acrescentar uma ação](docs/06-api.md#acrescentar-uma-ação) |
+| Acrescentar um ecrã ou item de menu | [03-arquitetura.md → Acrescentar um ecrã](docs/03-arquitetura.md#acrescentar-um-ecrã) |
+| Mudar o esquema da base de dados | [04-modelo-de-dados.md → Acrescentar uma migração](docs/04-modelo-de-dados.md#acrescentar-uma-migração) |
+| Criar um módulo que gera lançamentos | [05-regras-contabilisticas.md → Lançamentos gerados por outros módulos](docs/05-regras-contabilisticas.md#lançamentos-gerados-por-outros-módulos) |
+| Mudar o que a cadeia de integridade protege | [05-regras-contabilisticas.md → Integridade](docs/05-regras-contabilisticas.md#integridade) |
+| Acrescentar uma taxa ou conta fiscal configurável | `FiscalParams::DEFS` — ver [fiscalidade e pessoal](docs/18-fiscalidade-e-pessoal.md) |
+
+## Regras que não se negociam
+
+- **Dinheiro em centavos inteiros**; percentagens em pontos base.
+- **Lançamentos validados e documentos emitidos não se alteram**: corrigem-se com estorno ou documento de correção (nota de crédito). Uma fatura comunicada à DNRE nunca se anula.
+- **Migrações só aditivas**: um ficheiro `.ideia` antigo tem de abrir sem perder dados.
+- **Permissões no servidor** (`Api::ADMIN`, `Api::READ`); esconder um botão é só ajuda visual.
+- **Texto da interface em português europeu (pt-PT)**: "A carregar…", "ficheiro", "utilizador", "guardar", "registo".
+- Taxas legais (INPS, IRPS, IRPC…) **não se escrevem no código**: são parâmetros configuráveis, em branco por omissão.
+
+## Antes de submeter
+
+1. `php -l` nos ficheiros alterados e `php tests/run.php` (todos a passar). Lógica nova leva testes em `tests/unit/`.
+2. `node tests/e2e/smoke.mjs` se mexeu na interface ou na API (ver [testes](docs/09-testes.md)).
+3. Atualize a documentação do módulo, a [API](docs/06-api.md), o [modelo de dados](docs/04-modelo-de-dados.md) (se mudou o esquema) e o [roadmap](docs/10-roadmap.md).
+4. Defeitos com causa relevante: escreva um `docs/BUG_REPORT_<data>_<tema>.md` (o que falhou, porquê, correção, verificação).
+5. Mensagens de commit em inglês.
+
+## Versão
+
+`IDEIA_VERSION` em `src/bootstrap.php` (mostrada no rodapé do menu), no formato MAJOR.MINOR.PATCH:
+MAJOR quando um ficheiro ou integração deixa de ser compatível, MINOR para funcionalidades novas, PATCH só para correções.
+A versão do esquema (`Db::SCHEMA_VERSION`) é independente. O histórico das versões está no [roadmap](docs/10-roadmap.md).
+
+## Licença
+
+A licença ainda não está decidida (ver [roadmap](docs/10-roadmap.md)); até lá, confirme com os responsáveis antes de redistribuir.

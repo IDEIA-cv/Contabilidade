@@ -8,7 +8,8 @@ API JSON local, usada pela interface. Pode também ser usada por scripts na mesm
 - Ações de leitura aceitam **GET**; as restantes exigem **POST** com o cabeçalho `X-Requested-With: IDEIA`.
 - Corpo do POST: JSON (`Content-Type: application/json`) ou `multipart/form-data` (envio de ficheiros, campo `file`; os campos `map` e `options` podem vir como texto JSON).
 - Resposta: `{"ok": true, "data": …}` ou `{"ok": false, "error": "mensagem"}` com HTTP 400 (erro de utilizador) ou 500 (erro interno, registado com `error_log`).
-- Ações de descarga devolvem o ficheiro diretamente (`Content-Disposition: attachment`).
+- Ações de descarga devolvem o ficheiro diretamente (`Content-Disposition: attachment`, ou `inline` para páginas HTML de impressão, servidas com uma Content-Security-Policy restrita).
+- Com utilizadores ativos, as ações exigem sessão iniciada e o perfil adequado (ver [Permissões](#permissões)).
 - Parâmetros comuns: `c` (id da empresa), `year` (exercício), `from` e `to` (meses 1–12).
 - Só responde a pedidos locais, salvo `allow_remote = true` em `config.php`.
 
@@ -158,6 +159,10 @@ Linhas: `item_id?`, `description`, `qty` (texto, ex. `"1,5"`) ou `qty_milli`, `p
 
 Desde a v0.9, `purchases.save` aceita também `withholding`/`withholding_bp` por linha, `fx_currency`, `fx_rate`, e `purchases.pay` aceita `withholding?` e `cash_paid?` (valor efetivo em CVE, só para faturas em moeda estrangeira). Em vendas, `sales.save` aceita `is_advance`, linhas com `line_type: 'D'` e `advance_doc_id`, `withholding` por linha, `fx_currency`, `fx_rate`; `sales.pay` aceita `withholding?` e `cash_received?`.
 
+## Imobilizado e inventário
+
+As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inventário (`inventory.status`, `inventory.preview`, `inventory.post`, `inventory.unpost`) recebem `year`; `status` aceita `date?`, `preview`/`post` recebem `date` e o inventário final por tipo em `final[<tipo>]` (ou `final_<tipo>`; tipos em `Inventory::KINDS`), e `unpost` recebe `entry` (só o último apuramento se anula) — ver [regras do CMVMC](05-regras-contabilisticas.md#inventário-e-custo-das-mercadorias-vendidas-cmvmc).
+
 ## Fiscalidade e pessoal (v0.9)
 
 | Ação | Método | Parâmetros |
@@ -244,9 +249,24 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `import.template` | GET | `type` = `contas`, `terceiros`, `saldos`, `lancamentos` |
 | `csv.preview` / `csv.import` | POST | ficheiro, `type`, `year` (saldos), `validate` (1/0) |
 
+## Permissões
+
+`Api::authorize()` decide com listas de constantes no topo de `src/Api.php`:
+
+| Lista | Efeito |
+|---|---|
+| `READ` | Ações de leitura: aceitam GET e são as únicas permitidas ao perfil **só leitura** (mais `READONLY_EXTRA`). Todas as outras exigem POST |
+| `ADMIN` | Reservadas ao **contabilista** (utilizadores, empresa, plano, exercícios, apuramentos, lançamentos de fecho, códigos de IVA, parâmetros fiscais, IRPC…) |
+| `GLOBAL` | Não precisam de empresa aberta (`c`) |
+| `PUBLIC` | Disponíveis sem sessão (estado e entrada) |
+| `READONLY_EXTRA` | Escritas permitidas ao só leitura (sair, mudar a própria palavra-passe) |
+
+O **colaborador** pode tudo o que não está em `ADMIN`. Sem utilizadores configurados não há verificação de perfil (uso individual).
+
 ## Acrescentar uma ação
 
-1. Implemente a lógica numa classe de domínio (`src/`), com testes em `tests/unit/`.
-2. Acrescente o `case` em `Api::dispatch()`; se for de leitura, junte o nome a `Api::READ`; se não precisar de empresa, a `Api::GLOBAL`.
-3. Lance `UserError` para erros que o utilizador deve ver.
-4. Documente-a nesta página.
+1. Implemente a lógica numa classe de domínio (`src/`), com testes em `tests/unit/` (o teste chama a classe diretamente; `ApiAuthTest.php` cobre as regras da API).
+2. Acrescente o `case` em `Api::dispatch()`. Leia os parâmetros de `$in` (use `self::int($in, 'id', 0)` para inteiros e `$year()` para o exercício). Devolva um valor serializável em JSON, `true`, ou um `new Download($conteudo, $ficheiro, $tipo, $inline)` para ficheiros.
+3. Classifique-a: leitura → `READ`; só contabilista → `ADMIN` (operações fiscais irreversíveis, configuração); sem empresa → `GLOBAL`. Uma ação esquecida em `READ` passa a exigir POST; esquecida em `ADMIN` fica aberta ao colaborador.
+4. Lance `UserError` (pt-PT) para erros que o utilizador deve ver.
+5. Documente-a nesta página (ou na página do módulo, com ligação daqui).

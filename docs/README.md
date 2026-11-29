@@ -4,6 +4,8 @@ Software de contabilidade open-source para empresas de Cabo Verde, que funciona 
 
 Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se está a chegar ao projeto.
 
+**Vai programar?** Comece pelo [guia de contribuição](../CONTRIBUTING.md): instalação para desenvolvimento, regras do projeto e onde estão os guias para acrescentar ações, ecrãs, migrações e módulos.
+
 | # | Documento | Para quem |
 |---|-----------|-----------|
 | 1 | [Visão geral](01-visao-geral.md) | Todos: o que o sistema faz e o estado atual |

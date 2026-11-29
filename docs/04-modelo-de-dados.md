@@ -78,6 +78,16 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 
 ## Versões do esquema
 
+### Acrescentar uma migração
+
+As empresas são ficheiros que o utilizador guarda e restaura, por isso **um ficheiro de qualquer versão anterior tem de abrir sem perder dados**:
+
+1. Suba `Db::SCHEMA_VERSION` e acrescente um bloco `if ($v < N) { … $this->setMeta('schema_version', …); }` no fim de `Db::migrate()`.
+2. Só operações **aditivas**: `CREATE TABLE IF NOT EXISTS` (reaplicando `schema.sql`) e `ALTER TABLE … ADD COLUMN` com o ajudante `$add` (verifica antes se a coluna existe). Nunca apague nem renomeie colunas ou tabelas; colunas novas têm valor por omissão compatível com os registos antigos.
+3. Atualize também `database/schema.sql`, que cria os ficheiros novos (e é reaplicado nas migrações, por isso só `IF NOT EXISTS`). Índices sobre colunas acrescentadas por `ALTER` criam-se em `migrate()`, depois das migrações.
+4. Se a alteração toca em dados protegidos pela cadeia de hash, veja [Alterar o cálculo do hash](05-regras-contabilisticas.md#integridade).
+5. Teste a migração a partir da versão anterior (ver os testes `migração vX→vY` em `tests/unit/`) e numa cópia de um ficheiro real antigo; acrescente a linha na tabela abaixo.
+
 `Db::SCHEMA_VERSION` (atualmente `13`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
@@ -86,7 +96,7 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 | 2 | Tabela `entry_attachments` (documentos anexos) |
 | 3 | Reconciliação bancária: `bank_statements`, `bank_lines`, `bank_matches`, `bank_match_ledger` (ver [reconciliação](11-reconciliacao-bancaria.md#dados-esquema-v3)) |
 | 4 | Índices de desempenho: `ix_entries_seq` (`entries.validated_seq`), `ix_entries_year` (`fiscal_year, status, date`), `ix_audit_action` (`audit_log.action, ts`) |
-| 5 | Vendas: `items`, `doc_series`, `sales_docs`, `sales_doc_lines`, `sales_settlements` (ver [vendas](12-vendas.md#esquema-v5-e-v6)) |
+| 5 | Vendas: `items`, `doc_series`, `sales_docs`, `sales_doc_lines`, `sales_settlements` (ver [vendas](12-vendas.md#esquema-v5-v6-v8-e-v10)) |
 | 6 | Famílias de artigos: tabela `item_families` e coluna `items.family_id` (primeira migração com `ALTER TABLE`, feita em `Db::migrate`) |
 | 7 | Compras: `purchase_docs`, `purchase_doc_lines`, `purchase_settlements` (ver [compras](14-compras.md#esquema-v7)) |
 | 8 | e-Fatura: colunas `sales_docs.iud` (índice único), `efatura_message`, `efatura_at`, `efatura_mode`, `issue_reason`; chaves `efatura_*` em `meta` (ver [e-Fatura](15-efatura.md)) |

@@ -280,6 +280,10 @@ console.log('ok', '23-impressao');
   console.log('ok', '26-recibo-da-lista');
 }
 
+// v0.9: códigos de IVA e pessoal (só abrir: a lógica está coberta por tests/unit/GapsTest.php)
+await visit(`${c}/iva/codigos`, '29-iva-codigos', 'table tbody tr');
+await visit(`${c}/pessoal`, '30-pessoal', '#new-emp');
+
 // imobilizado: criar um bem, ver a ficha, lançar e anular as depreciações do exercício
 {
   await visit(`${c}/imobilizado`, '27-imobilizado', '#new');
