@@ -79,4 +79,24 @@ return [
         check(!isset($lines['2436']), 'nada a pagar');
         same(900000, Vat::settlement($db, 2025, 3, 3)['credito_anterior'], 'sobra passa para março');
     },
+
+    'N11: restauro com mensagem clara, cadeia quebrada assinalada e nome distinto' => function () {
+        $db = demoCompany('Restauro');
+        $file = $db->path;
+        $tmp = tempnam(sys_get_temp_dir(), 'rst');
+        $raw = (string) file_get_contents($file);
+        file_put_contents($tmp, substr($raw, 0, intdiv(strlen($raw), 2)));
+        throws(fn() => \Ideia\Companies::restore($tmp, 'cortada.ideia'), 'danificado');
+        copy($file, $tmp);
+        $r = \Ideia\Companies::restore($tmp, 'copia.ideia');
+        check($r['chain_ok'] && $r['renamed'], 'cópia boa: cadeia ok e nome distinto');
+        check(str_contains($r['name'], '(cópia de '));
+        // adulteração: altera um valor de um lançamento validado diretamente no ficheiro
+        $t = new \PDO('sqlite:' . $tmp);
+        $t->exec('UPDATE entry_lines SET debit_cents = 100 WHERE id = (SELECT MIN(id) FROM entry_lines WHERE debit_cents > 0)');
+        $t = null;
+        $r2 = \Ideia\Companies::restore($tmp, 'adulterada.ideia');
+        same(false, $r2['chain_ok']);
+        @unlink($tmp);
+    },
 ];

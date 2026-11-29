@@ -40,7 +40,7 @@ return [
         @unlink($tmp);
         check($r['id'] !== $id, 'entra como empresa nova, sem substituir');
         $copy = Companies::open($r['id']);
-        same($db->meta('company_name'), $copy->meta('company_name'));
+        check(str_starts_with((string) $copy->meta('company_name'), $db->meta('company_name') . ' (cópia de '), 'mesmo nome e NIF: a cópia fica com a data no nome');
         same($before['count'], Ledger::verifyChain($copy)['count']);
         check(Ledger::verifyChain($copy)['ok']);
         throws(fn() => Companies::encryptedBackup($id, '1234'), '8 caracteres');
