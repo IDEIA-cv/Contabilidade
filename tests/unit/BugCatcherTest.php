@@ -91,6 +91,9 @@ return [
             }
         }
         same(30, count(bugQueue()));
+        Config::override(['bugcatcher_key' => null]);
+        same(BugCatcher::DEFAULT_KEY, BugCatcher::key(), 'por omissão usa a chave pública do projeto');
+        Config::override(['bugcatcher_key' => '']);
         $r = BugCatcher::flush();
         same(30, $r['pending'], 'sem chave nada sai');
         check(str_contains($r['message'], 'chave'));

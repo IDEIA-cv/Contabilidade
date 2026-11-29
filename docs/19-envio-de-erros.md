@@ -36,21 +36,21 @@ desliga sempre.
 
 ## Chave do projeto
 
-A chave nunca está no repositório (é público). Ordem de leitura:
+A chave de ingestão do projeto está no código (`BugCatcher::DEFAULT_KEY`). É pública por decisão do Bruno (2026-11-29):
+só permite **enviar** erros para este projeto, não dá acesso a ler nada. Se for abusada (eventos falsos), cria-se outra
+no painel, revoga-se a antiga e muda-se a constante.
+
+Ordem de leitura (a primeira que existir):
 
 1. variável de ambiente `IDEIABUGCATCHER_API_KEY` (e `IDEIABUGCATCHER_ENDPOINT`, `IDEIABUGCATCHER_RELEASE_STAGE`);
-2. `config.php` → `bugcatcher_key`;
-3. `bugcatcher.json` na raiz da aplicação (`{"key": "…", "endpoint": "https://bug.ideia.cv", "stage": "production"}`), ignorado pelo git.
+2. `config.php` → `bugcatcher_key` (`''` tira a chave: os erros ficam só no computador);
+3. `bugcatcher.json` na raiz da aplicação (`{"key": "…", "endpoint": "…", "stage": "…"}`), ignorado pelo git;
+4. `BugCatcher::DEFAULT_KEY`.
 
-O pacote portátil (`.github/workflows/portatil.yml` → `tools/portable/build.sh`) cria o `bugcatcher.json` a partir do segredo
-do GitHub **`IDEIABUGCATCHER_API_KEY`** (Settings → Secrets and variables → Actions). Os pacotes do `develop` chegam como
-`staging`; os de `main` e das tags como `production`. Sem o segredo, o pacote funciona e os erros ficam só no computador.
-
-Numa instalação XAMPP de desenvolvimento, crie o `bugcatcher.json` à mão (com `"stage": "development"` para não gerar
-e-mails à equipa, se esse ambiente não estiver nos "Ambientes que enviam e-mail" do projeto).
-
-Nota: a chave de ingestão só permite **enviar** erros para este projeto; não dá acesso a ler nada. Como vai dentro do pacote
-distribuído, quem a extrair pode enviar eventos falsos; se isso acontecer, cria-se outra chave no painel e revoga-se a antiga.
+Ambiente (`release_stage`): o pacote portátil do `develop` chega como `staging` e o de `main`/tags como `production`
+(`tools/portable/build.sh` escreve o `stage` no `bugcatcher.json`). Uma cópia do repositório (com `.git`) chega como
+`development`. Noutra instalação de testes, ponha `'bugcatcher_stage' => 'development'` no `config.php` para não gerar
+e-mails à equipa.
 
 ## Testes
 

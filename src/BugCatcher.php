@@ -20,6 +20,9 @@ namespace Ideia;
 final class BugCatcher
 {
     public const DEFAULT_ENDPOINT = 'https://bug.ideia.cv';
+    /** Chave de ingestão do projeto IDEIA Contabilidade. Pública por decisão do Bruno (2026-11-29): só permite enviar
+     *  erros para este projeto, não dá acesso a ler nada. Se for abusada, cria-se outra no painel e muda-se aqui. */
+    public const DEFAULT_KEY = 'ccd3f18720e2575b6950fec43da8af7b';
     public const MAX_QUEUE = 200;      // eventos guardados no máximo (os mais antigos saem)
     public const BATCH = 50;           // limite da API por pedido
     public const MAX_PER_REQUEST = 10; // eventos novos por pedido PHP (evita inundar a fila num ciclo)
@@ -35,18 +38,21 @@ final class BugCatcher
 
     // ------------------------------------------------------------------ configuração
 
-    /** Chave do projeto: variável de ambiente, config.php ou ficheiro bugcatcher.json (gerado pela compilação do pacote). */
+    /**
+     * Chave do projeto: variável de ambiente, config.php, ficheiro bugcatcher.json ou, por omissão, a chave pública
+     * do projeto (DEFAULT_KEY). Em config.php, 'bugcatcher_key' => '' tira a chave (os erros ficam só no computador).
+     */
     public static function key(): string
     {
         $env = getenv('IDEIABUGCATCHER_API_KEY');
         if (is_string($env) && $env !== '') {
             return trim($env);
         }
-        $cfg = (string) Config::get('bugcatcher_key', '');
-        if ($cfg !== '') {
-            return trim($cfg);
+        $cfg = Config::get('bugcatcher_key');
+        if ($cfg !== null) {
+            return trim((string) $cfg);
         }
-        return trim((string) (self::packageConfig()['key'] ?? ''));
+        return trim((string) (self::packageConfig()['key'] ?? self::DEFAULT_KEY));
     }
 
     public static function endpoint(): string
@@ -62,7 +68,8 @@ final class BugCatcher
         if (is_string($env) && $env !== '') {
             return $env;
         }
-        return (string) Config::get('bugcatcher_stage', self::packageConfig()['stage'] ?? 'production');
+        // uma cópia do repositório (com .git) é desenvolvimento: não gera e-mails de "production" à equipa
+        return (string) Config::get('bugcatcher_stage', self::packageConfig()['stage'] ?? (is_dir(IDEIA_ROOT . '/.git') ? 'development' : 'production'));
     }
 
     /** Ficheiro opcional na raiz da aplicação, fora do git (ver .gitignore e o workflow do pacote portátil). */
