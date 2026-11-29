@@ -159,23 +159,64 @@ final class Companies
         for ($n = 2; is_file($target); $n++) {
             $target = $base . '-' . $n . ($auto ? '_auto' : '') . '.ideia'; // duas cópias no mesmo segundo
         }
-        $db->pdo->exec('VACUUM INTO ' . $db->pdo->quote($target));
-        $check = new Db($target);
-        if ($check->value('PRAGMA integrity_check') !== 'ok') {
-            @unlink($target);
-            throw new UserError('A cópia de segurança falhou a verificação de integridade.');
-        }
+        self::snapshot($db, $target);
         $db->audit('copia.seguranca', ['file' => basename($target), 'automatica' => $auto]);
         return $target;
     }
 
+    /** Cópia consistente (VACUUM INTO) verificada com integrity_check. */
+    private static function snapshot(Db $db, string $target): void
+    {
+        $db->pdo->exec('VACUUM INTO ' . $db->pdo->quote($target));
+        $check = new Db($target);
+        $ok = $check->value('PRAGMA integrity_check') === 'ok';
+        unset($check);
+        if (!$ok) {
+            @unlink($target);
+            throw new UserError('A cópia de segurança falhou a verificação de integridade.');
+        }
+    }
+
+    /**
+     * Cópia encriptada para descarregar (AES-256-GCM com a palavra-passe indicada).
+     * A cópia em claro é temporária e apagada logo a seguir; nada fica na pasta de cópias.
+     * Devolve [conteúdo encriptado, nome do ficheiro].
+     */
+    public static function encryptedBackup(string $id, string $password): array
+    {
+        Crypto::checkPassword($password);
+        $db = self::open($id);
+        $tmp = tempnam(sys_get_temp_dir(), 'ideia');
+        @unlink($tmp); // VACUUM INTO exige que o destino não exista
+        try {
+            self::snapshot($db, $tmp);
+            $content = Crypto::encrypt((string) file_get_contents($tmp), $password);
+        } finally {
+            @unlink($tmp);
+        }
+        $db->audit('copia.encriptada', ['bytes' => strlen($content)]);
+        return [$content, $id . '_' . date('Ymd_His') . '_encriptada.ideia'];
+    }
+
     /** Restaura (importa) um ficheiro .ideia enviado. Nunca substitui uma empresa existente. */
-    public static function restore(string $tmpFile, string $originalName): array
+    public static function restore(string $tmpFile, string $originalName, string $password = ''): array
     {
         $fh = fopen($tmpFile, 'rb');
         $header = $fh ? fread($fh, 16) : '';
         if ($fh) {
             fclose($fh);
+        }
+        if (Crypto::isEncrypted((string) $header)) {
+            if ($password === '') {
+                throw new UserError('Esta cópia está encriptada. Indique a palavra-passe da cópia.');
+            }
+            $plainFile = tempnam(sys_get_temp_dir(), 'ideia');
+            try {
+                file_put_contents($plainFile, Crypto::decrypt((string) file_get_contents($tmpFile), $password));
+                return self::restore($plainFile, $originalName);
+            } finally {
+                @unlink($plainFile);
+            }
         }
         if ($header !== "SQLite format 3\0") {
             throw new UserError('O ficheiro não é um ficheiro de empresa válido (.ideia).');

@@ -1,5 +1,19 @@
 # 13. Avaliação de qualidade
 
+## Pendentes da revisão v0.7 corrigidos (v0.9.1, 29/11/2026)
+
+Dos pontos da coluna "O que falta para subir", dois dependiam só do projeto e foram feitos. Os restantes precisam de entidades externas (DNRE, OPACC, ficheiros reais de bancos e de outros programas) e continuam em aberto.
+
+| Módulo | Antes | Agora | O que foi feito |
+|---|---|---|---|
+| Interface geral | 8,5 | **9** | **Ajuda contextual (?)** ao lado do título de 16 ecrãs contabilísticos: lançamentos, editor de lançamento, plano de contas, clientes e fornecedores, reconciliação bancária, imobilizado, os cinco relatórios, apuramento do IVA, exercícios e fecho, importação e exportação, empresa e cópias. O painel explica para que serve o ecrã, os passos habituais e os termos técnicos (débito, estorno, CMVMC, IVA dedutível…) em linguagem corrente. Lembra-se de ficar aberto por ecrã, fecha com ✕ e é acessível pelo teclado e por leitores de ecrã (`aria-expanded`). Textos conferidos com o código (contas 2436/2437 do IVA, 688/788 do abate, estorno com a mesma data). |
+| Utilizadores e segurança | 8,5 | **9** | **Cópia encriptada** em Empresa e cópias: AES-256-GCM com chave PBKDF2-SHA256 (200 000 iterações) da palavra-passe escolhida (mínimo 8 caracteres). A palavra-passe vai no corpo do pedido, nunca no endereço. A cópia em claro é temporária e apagada logo a seguir. "Abrir cópia" reconhece o ficheiro encriptado e pede a palavra-passe; palavra-passe errada ou ficheiro alterado são recusados (a cifra é autenticada). Também disponível ao perfil só leitura. O botão "Guardar cópia na pasta de cópias", que o perfil só leitura via mas o servidor recusava, passou a estar escondido para esse perfil. |
+| Apuramento do IVA | 8,5 | **8,5** | As duas tabelas do apuramento passam a ser acessíveis pelo teclado (axe: `scrollable-region-focusable`). |
+
+**Porque não se encripta o ficheiro de trabalho.** O ficheiro `.ideia` em uso continua em claro: encriptá-lo exigiria o SQLCipher, que não existe no PHP portátil, ou desencriptá-lo a cada abertura, com risco de perder dados se o computador se desligar a meio. A proteção do ficheiro de trabalho é a do próprio computador (sessão do Windows/macOS, BitLocker/FileVault). O risco real, a cópia que sai do escritório, fica coberto pela cópia encriptada.
+
+**Testes.** 93 unitários (novo `CryptoTest.php`: cifra e decifra, palavra-passe errada, ficheiro e cabeçalho alterados, restauro só com a palavra-passe certa, a cópia encriptada não conta como cópia automática do dia). O teste no browser abre a ajuda em 7 ecrãs e descarrega uma cópia encriptada e volta a abri-la como empresa nova. Auditoria axe (WCAG A/AA) com o painel de ajuda aberto em 11 ecrãs e no diálogo da cópia, nos temas claro e escuro: 0 violações. Sem deslocamento horizontal a 390 px.
+
 ## Revisão por módulo (v0.7, 27/11/2026)
 
 Pedido do responsável do projeto: um relatório de qualidade por secção/módulo, com correções e testes até cada módulo ter pelo menos 8 (escala 0–10).
@@ -21,8 +35,8 @@ Pedido do responsável do projeto: um relatório de qualidade por secção/módu
 | Importação e exportação | 8,5 | **8,5** | Sem falhas na sonda | SAF-T reais do Primavera, PHC e Sage |
 | Exercícios e fecho | 8,5 | **8,5** | Fecho com rascunhos, fecho repetido e abertura repetida já recusados | — |
 | Empresa, cópias e restauro | 8,5 | **8,5** | Sem falhas na sonda | — |
-| Utilizadores e segurança | 7 | **8,5** | O servidor já recusava, mas o colaborador e o só leitura viam botões que davam erro. Agora o ecrã esconde as ações que o perfil não pode fazer e mostra o aviso "Só leitura". A injeção de código não passou em nenhum dos 40 ecrãs. Um pedido JSON vazio (ex.: sair) dava erro e foi corrigido. Novo teste das regras dos utilizadores | Encriptação opcional do ficheiro `.ideia` |
-| Interface geral | 7,5 | **8,5** | Ao abrir uma empresa por ligação direta, dois carregamentos seguidos podiam dar erro num relatório. Agora esperam pelo mesmo carregamento. 0 violações de acessibilidade em 35 páginas e nenhuma página com deslocamento horizontal a 390 px | Ajuda contextual (?) nos ecrãs contabilísticos |
+| Utilizadores e segurança | 7 | **8,5** (9 na v0.9.1) | O servidor já recusava, mas o colaborador e o só leitura viam botões que davam erro. Agora o ecrã esconde as ações que o perfil não pode fazer e mostra o aviso "Só leitura". A injeção de código não passou em nenhum dos 40 ecrãs. Um pedido JSON vazio (ex.: sair) dava erro e foi corrigido. Novo teste das regras dos utilizadores | Encriptação opcional do ficheiro `.ideia` |
+| Interface geral | 7,5 | **8,5** (9 na v0.9.1) | Ao abrir uma empresa por ligação direta, dois carregamentos seguidos podiam dar erro num relatório. Agora esperam pelo mesmo carregamento. 0 violações de acessibilidade em 35 páginas e nenhuma página com deslocamento horizontal a 390 px | Ajuda contextual (?) nos ecrãs contabilísticos |
 | Painel e estatísticas | 8 | **8** | Sem falhas na sonda | — |
 
 **Resultado: todos os módulos com 8 ou mais (média 8,4).** Testes: 66 unitários (antes 61, com o novo `RulesTest.php`) e o teste no browser (agora também verifica o que cada perfil vê). Ficam abaixo de 9 os módulos que dependem de validação externa (DNRE, OPACC, ficheiros reais), indicados na última coluna.
@@ -66,5 +80,5 @@ Média das categorias que dependem do projeto: **8,5**. A conformidade fiscal su
 
 - Envio do documento por email diretamente da aplicação (precisa de configuração SMTP).
 - Leitura de código de barras na linha da fatura (o campo já existe no artigo).
-- Ajuda contextual (ícone "?") nos ecrãs contabilísticos.
+- ~~Ajuda contextual (ícone "?") nos ecrãs contabilísticos.~~ Feito na v0.9.1.
 - Modo "só faturação" que esconde o menu contabilístico a quem não é contabilista (com os perfis da Fase 3).
