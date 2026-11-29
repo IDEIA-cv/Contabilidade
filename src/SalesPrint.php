@@ -153,6 +153,7 @@ final class SalesPrint
 </style></head>
 <body>
 <div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>
+<script>if (/[?&]autoprint=1/.test(location.search)) addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
 <div class="page">
   $stamp
   <header>

@@ -120,6 +120,7 @@ Tabela `items`: código (automático P0001/S0001 se vazio), descrição, tipo (p
 `sales.print` devolve uma página HTML A4 com logótipo, dados da empresa, cliente, linhas, quadro de IVA por taxa com motivos de isenção, totais, observações, IBAN e rodapé.
 
 - O botão **Imprimir / guardar PDF** usa o diálogo do browser, que funciona offline e sem bibliotecas.
+- O botão **Enviar por email** (documentos emitidos) não envia nada sozinho nem pede configuração (sem SMTP): (1) abre a impressão do documento com o diálogo de impressão já aberto (`sales.print&autoprint=1`) para guardar o PDF; (2) abre o programa de email do computador por `mailto:` com o email da ficha do cliente, o assunto e uma mensagem já preenchidos (editáveis), e o utilizador só anexa o PDF. Para quem usa email no navegador há **Copiar a mensagem**. Sem email na ficha, o campo fica vazio e a janela indica onde o acrescentar.
 - Os rascunhos e os documentos anulados levam uma marca de água.
 - Os dados da empresa para os documentos editam-se em **Empresa e cópias**: telefone, email, IBAN, rodapé e logótipo (PNG/JPG até 300 KB, guardado no ficheiro da empresa).
 

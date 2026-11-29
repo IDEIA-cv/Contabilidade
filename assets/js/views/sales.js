@@ -41,8 +41,72 @@ function lineAmounts(qtyMilli, price, discBp, rateBp) {
   return { net, disc, vat: Math.floor((net * rateBp + 5000) / 10000) };
 }
 
-function openPrint(id) {
-  window.open(api.href('sales.print', { id }), '_blank', 'noopener');
+function openPrint(id, autoprint = false) {
+  window.open(api.href('sales.print', autoprint ? { id, autoprint: 1 } : { id }), '_blank', 'noopener');
+}
+
+/** Copia texto para a área de transferência (com alternativa para navegadores antigos). */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* alternativa abaixo */ }
+  const t = document.createElement('textarea');
+  t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+  document.body.appendChild(t); t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  t.remove();
+  return ok;
+}
+
+/** Endereço mailto: com destinatário, assunto e mensagem (linhas em CRLF, como pede o RFC 6068). */
+export function mailtoHref(to, subject, body) {
+  const q = [['subject', subject], ['body', String(body).replace(/\r?\n/g, '\r\n')]]
+    .filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  return `mailto:${encodeURIComponent(String(to || '').trim()).replace(/%40/g, '@').replace(/%2C/gi, ',')}${q ? '?' + q : ''}`;
+}
+
+/**
+ * Enviar um documento por email sem configurar nada: o programa guarda o PDF (impressão do navegador) e abre
+ * o programa de email do computador com destinatário, assunto e mensagem preenchidos. O utilizador só anexa o PDF.
+ */
+function emailDialog(d) {
+  const info = state.info;
+  const T = META.types[d.type];
+  const to = d.party_email || '';
+  const subject = `${T.name} ${d.doc_no} · ${info.name}`;
+  const facts = d.type === 'GE' || d.type === 'GT' ? '' : ` no valor de ${money(d.total_cents)} ECV`;
+  const due = info.due_label && d.due_date && Number(d.open_cents) > 0 ? `, com ${info.due_label.toLowerCase()} em ${fmtDate(d.due_date)}` : '';
+  const body = `Bom dia,\n\nSegue em anexo o documento ${T.name} ${d.doc_no}${facts}${due}.\n\nCom os melhores cumprimentos,\n${[info.name, info.phone].filter(Boolean).join('\n')}`;
+  const m = modal({
+    title: 'Enviar por email',
+    body: `<p class="small muted" style="margin-top:0">Não precisa de configurar nada: o programa prepara a mensagem e abre o seu programa de email (Outlook, Mail, Thunderbird…). Só tem de anexar o PDF.</p>
+      <div class="form">
+        <label class="wide">Para<input name="to" type="email" multiple value="${esc(to)}" placeholder="email@cliente.cv" autocomplete="off"></label>
+        ${to ? '' : `<p class="small muted wide" style="margin:0">Este cliente não tem email na ficha.${d.third_party ? ` <a href="#/${cpath('terceiros')}" data-close-link>Acrescentar na ficha do cliente</a>` : ''}</p>`}
+        <label class="wide">Assunto<input name="subject" value="${esc(subject)}"></label>
+        <label class="wide">Mensagem<textarea name="body" rows="8">${esc(body)}</textarea></label>
+      </div>
+      <ol class="steps" style="margin-top:12px">
+        <li id="st-pdf"><b>Guarde o PDF.</b> Na janela de impressão escolha <i>Guardar como PDF</i> e guarde-o (por exemplo, nas Transferências).
+          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-pdf">1. Guardar o PDF</button></div></li>
+        <li id="st-mail"><b>Abra o email e anexe o PDF.</b> A mensagem abre já preenchida; arraste o PDF para ela ou use o clipe de anexar.
+          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-open">2. Abrir o email</button></div></li>
+      </ol>
+      <p class="small muted">Usa o email no navegador (Gmail, Outlook.com…)? <button class="link-btn" id="em-copy">Copiar a mensagem</button> e cole-a num email novo.</p>`,
+    actions: [{ label: 'Fechar' }],
+  });
+  const val = (n) => m.el.querySelector(`[name=${n}]`).value;
+  m.el.querySelector('[data-close-link]')?.addEventListener('click', () => m.close());
+  m.el.querySelector('#em-pdf').onclick = () => { openPrint(d.id, true); m.el.querySelector('#st-pdf').classList.add('done'); m.el.querySelector('#em-open').focus(); };
+  m.el.querySelector('#em-open').onclick = () => {
+    const input = m.el.querySelector('[name=to]');
+    if (val('to').trim() && !input.checkValidity()) { toast('O email do destinatário não parece válido. Confirme-o.', 'bad'); input.focus(); return; }
+    window.location.href = mailtoHref(val('to'), val('subject'), val('body'));
+    m.el.querySelector('#st-mail').classList.add('done');
+  };
+  m.el.querySelector('#em-copy').onclick = async () => {
+    const ok = await copyText(`Para: ${val('to')}\nAssunto: ${val('subject')}\n\n${val('body')}`);
+    toast(ok ? 'Mensagem copiada. Cole-a num email novo e anexe o PDF.' : 'Não foi possível copiar. Selecione o texto da mensagem e copie-o.', ok ? 'good' : 'bad');
+  };
 }
 
 // =========================================================================== entrada
@@ -500,6 +564,7 @@ async function renderDoc(ctx, id) {
       <div class="toolbar no-print">
         <a class="btn" href="#/${cpath('vendas')}">Voltar à lista</a>
         <button class="primary ro-ok" id="print">Imprimir / PDF</button>
+        ${d.status === 'emitido' ? '<button class="ro-ok" id="email">Enviar por email</button>' : ''}
         ${canPay ? '<button class="primary" id="pay">Emitir recibo</button>' : ''}
         ${d.status === 'emitido' && open !== null && open < 0 ? '<button class="primary" id="refund">Devolver ao cliente</button>' : ''}
       </div></div>
@@ -558,6 +623,7 @@ async function renderDoc(ctx, id) {
       <p class="small muted">${d.cancel_block ? `${esc(d.cancel_block)}` : (canCredit ? 'Para corrigir valores ou registar uma devolução, emita uma nota de crédito. Anule apenas um documento emitido por engano, antes de o comunicar à DNRE e de apurar o IVA do mês.' : 'Anule apenas se o documento foi emitido por engano.')}</p></div>` : ''}`;
 
   view.querySelector('#print').onclick = () => openPrint(d.id);
+  view.querySelector('#email')?.addEventListener('click', () => emailDialog(d));
   view.querySelector('#ef-check')?.addEventListener('click', async () => {
     const r = await api.get('efatura.check', { id: d.id });
     view.querySelector('#ef-out').innerHTML = r.ok ? '<div class="alert good">O XML do documento cumpre o XSD oficial da e-Fatura.</div>'
