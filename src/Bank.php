@@ -105,7 +105,7 @@ final class Bank
             }
         }
         if ($header === null) {
-            throw new UserError('Não encontrei a linha de cabeçalho do extrato. São precisas as colunas "Data" e "Montante" (ou "Débito" e "Crédito"). Descarregue o modelo.');
+            throw new UserError('Não foi encontrada a linha de cabeçalho do extrato. São precisas as colunas "Data" e "Montante" (ou "Débito" e "Crédito"). Descarregue o modelo.');
         }
         $lines = [];
         $errors = [];

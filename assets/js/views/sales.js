@@ -1,4 +1,4 @@
-// Vendas: documentos comerciais (faturas, faturas-recibo, orçamentos, pro-formas, guias, notas de crédito, recibos) e artigos.
+// Vendas: documentos comerciais (faturas, faturas-recibo, orçamentos, pró-formas, guias, notas de crédito, recibos) e artigos.
 import { api } from '../api.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
 import { invalidateRefs } from './entries.js';

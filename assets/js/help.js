@@ -142,7 +142,7 @@ const HELP = {
     title: 'Exercícios e fecho',
     what: 'Gere os anos contabilísticos: abrir, bloquear meses, apurar o inventário, fechar o ano e abrir o seguinte com os saldos transportados.',
     steps: [
-      'Ao longo do ano, bloqueie os meses já entregues às Finanças para que ninguém lhes mexa.',
+      'Ao longo do ano, bloqueie os meses já entregues às Finanças para que ninguém mexa neles.',
       'Antes do fecho: valide os rascunhos, lance as depreciações e faça o apuramento do inventário (a conta 31 tem de ficar a zero).',
       'Feche o exercício: os gastos e rendimentos passam para resultados (811 → 818) e o ano fica bloqueado.',
       'Abra o exercício seguinte: os saldos do balanço são transportados e o resultado passa para resultados transitados (56).',

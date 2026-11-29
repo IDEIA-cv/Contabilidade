@@ -4,12 +4,12 @@ Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF
 
 ## Funcionalidades (v0.9)
 
-- **Vendas**: artigos (produtos e serviços), faturas, faturas-recibo, orçamentos, pro-formas, guias de entrega e de transporte, notas de crédito e de débito, recibos — numeração automática por tipo e série, impressão A4/PDF, lançamento contabilístico automático (a comunicação e-Fatura à DNRE será ligada quando houver credenciais)
+- **Vendas**: artigos (produtos e serviços), faturas, faturas-recibo, orçamentos, pró-formas, guias de entrega e de transporte, notas de crédito e de débito, recibos — numeração automática por tipo e série, impressão A4/PDF, lançamento contabilístico automático (a comunicação e-Fatura à DNRE será ligada quando houver credenciais)
 - **Documentos relacionados**: nota de crédito e recibo a partir da lista, associar documentos (ex.: orçamento ↔ fatura), duplicar para outro tipo com associação
 - **Exportar documentos em ZIP** (vendas e compras), escolhidos à mão ou pelos filtros; tema claro, escuro ou automático
 - **Fatura eletrónica (e-Fatura)**: IUD e código QR, XML validado com o XSD oficial da DNRE, talão de venda, contingência e envio pelo Middleware; importação dos documentos recebidos para as compras; conferência do IVA; documentação oficial incluída
 - **Compras**: faturas de fornecedores, despesas pagas, notas de crédito de fornecedores e pagamentos, com lançamento automático; dívidas a fornecedores por antiguidade e mapa de pagamentos
-- **Artigos** com famílias definidas por si (IVA e conta sugeridos)
+- **Artigos** com tipos de artigo definidos por si (IVA e conta sugeridos)
 - **Extrato de conta corrente** de clientes e fornecedores (movimentos da contabilidade), em Excel ou PDF
 - **Fiscalidade** (v0.9): códigos de IVA configuráveis (não dedutível, pro rata, autoliquidação), retenção na fonte, moeda estrangeira com diferenças de câmbio, faturas de adiantamento, devolução a clientes, estimativa de IRPC; parâmetros fiscais configuráveis
 - **Pessoal**: trabalhadores, processamento de salários simplificado (INPS e IRPS), lançamento, pagamento, recibos e mapa
@@ -23,7 +23,7 @@ Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF
 - **Imobilizado**: fichas dos bens, depreciações e amortizações lançadas por exercício, abate e venda, mapa de depreciações
 - Fecho do exercício e abertura do seguinte
 - **Importação** do histórico por SAF-T (Primavera, PHC, Sage…) e por folhas Excel/CSV; **exportação** SAF-T CV 1.01_01 (contabilidade ou completo), validada com o XSD oficial
-- **Estatísticas**: painel (com imobilizado), rácios, vendas por artigo e família com margem, compras por fornecedor e conta, prazos reais de recebimento e pagamento, gastos, antiguidade de saldos, orçamento, previsão, indicadores próprios, relatório de gestão
+- **Estatísticas**: painel (com imobilizado), rácios, vendas por artigo e por tipo de artigo com margem, compras por fornecedor e conta, prazos reais de recebimento e pagamento, gastos, antiguidade de saldos, orçamento, previsão, indicadores próprios, relatório de gestão
 - Cópias de segurança verificadas (automáticas todos os dias) e restauro
 - **Utilizadores com perfis** (contabilista, colaborador, só leitura), autor no registo de auditoria, e diagnóstico automático da instalação
 

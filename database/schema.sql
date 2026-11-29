@@ -249,7 +249,7 @@ CREATE TABLE IF NOT EXISTS sales_docs (
     total_cents     INTEGER NOT NULL DEFAULT 0,
     entry_id        INTEGER REFERENCES entries(id),    -- lançamento contabilístico gerado
     efatura_status  TEXT,                              -- e-Fatura: pendente / autorizado / rejeitado / erro / excluido
-    iud             TEXT,                              -- e-Fatura (v8): identificador único do DFE (45 carateres)
+    iud             TEXT,                              -- e-Fatura (v8): identificador único do DFE (45 caracteres)
     efatura_message TEXT,                              -- última resposta / erro da e-Fatura
     efatura_at      TEXT,                              -- data/hora da última tentativa
     efatura_mode    INTEGER,                           -- 1 online, 2 offline (contingência)
