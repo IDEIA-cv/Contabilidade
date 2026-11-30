@@ -79,10 +79,15 @@ async function company({ view }) {
           <label class="btn">Escolher imagem<input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden></label>
           ${info.logo ? '<button id="logo-rm" data-admin>Retirar</button>' : ''}<span class="muted small">PNG ou JPG, até 300 KB</span></div></div>
       <div class="card"><h2>Parâmetros fiscais</h2>
-        <p class="small muted">Taxas legais e contas usadas nos lançamentos automáticos (retenções, câmbio, salários, IRPC). As taxas ficam em branco até as confirmar: a aplicação não sugere valores.</p>
-        <div class="form" id="fp">${Object.entries(fp).map(([k, p]) => p.type === 'rate'
-          ? `<label>${esc(p.label)} (%)<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? String(p.value / 100).replace('.', ',') : ''}" placeholder="por definir"></label>`
-          : `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`).join('')}</div>
+        <p class="small muted">Taxas legais e contas usadas nos lançamentos automáticos (retenções, câmbio, salários, IRPC). As taxas ficam em branco até as confirmar: a aplicação só as grava quando carrega em "Guardar parâmetros".</p>
+        <div class="toolbar"><button id="fp-fill" data-admin title="Preenche os campos em branco com os valores publicados; reveja e guarde">Preencher com os valores publicados</button></div>
+        <p class="small muted" id="fp-source" hidden></p>
+        <div class="form" id="fp">${Object.entries(fp).map(([k, p]) => {
+          if (p.type === 'rate') return `<label>${esc(p.label)} (%)<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? String(p.value / 100).replace('.', ',') : ''}" placeholder="por definir"></label>`;
+          if (p.type === 'money') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? money(p.value) : ''}" placeholder="por definir"></label>`;
+          if (p.type === 'table') return irpsTableEditor(k, p);
+          return `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`;
+        }).join('')}</div>
         <div class="toolbar" style="margin-top:12px"><button class="primary" id="fp-save" data-admin>Guardar parâmetros</button></div></div>
       <div class="card"><h2>Cópias de segurança e mudança de computador</h2>
         <p class="muted">A cópia é um ficheiro <span class="mono">.ideia</span> completo e verificado. Para usar noutro computador (PC ou Mac), instale a aplicação, vá a Empresas → "Abrir cópia" e escolha o ficheiro.</p>
@@ -108,7 +113,29 @@ async function company({ view }) {
     try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err, 'bad'); }
   };
   view.querySelector('#fp-save').onclick = async () => {
-    try { await api.post('fiscal.save', formData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); } catch (err) { toast(err, 'bad'); }
+    try { await api.post('fiscal.save', fiscalFormData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); company({ view }); } catch (err) { toast(err, 'bad'); }
+  };
+  view.querySelector('#fp-fill').onclick = async () => {
+    const pub = await api.get('fiscal.published');
+    const form = view.querySelector('#fp');
+    const fill = (name, v) => { const i = form.querySelector(`[name="${name}"]`); if (i && !i.value.trim()) { i.value = v; i.classList.add('filled'); } };
+    fill('inps_employee_bp', String(pub.inps_employee_bp / 100).replace('.', ','));
+    fill('inps_employer_bp', String(pub.inps_employer_bp / 100).replace('.', ','));
+    fill('min_wage_cents', money(pub.min_wage_cents));
+    const rows = form.querySelectorAll('[data-irps-row]');
+    if (![...rows].some((tr) => [...tr.querySelectorAll('input')].some((i) => i.value.trim()))) {
+      pub.irps_table.brackets.forEach((b, n) => {
+        const tr = rows[n];
+        tr.querySelector('[data-f=upto]').value = b.upto_cents === null ? '' : money(b.upto_cents);
+        tr.querySelector('[data-f=rate]').value = String(b.rate_bp / 100).replace('.', ',');
+        tr.querySelector('[data-f=deduct]').value = money(b.deduct_cents);
+      });
+      form.querySelector('[data-f=min]').value = money(pub.irps_table.min_cents);
+    }
+    const src = view.querySelector('#fp-source');
+    src.hidden = false;
+    src.textContent = `Valores preenchidos (ainda não gravados): ${pub.source}`;
+    toast('Reveja os valores e carregue em "Guardar parâmetros".');
   };
   accessCard(view.querySelector('#access'), () => company({ view }));
   bugsCard(view.querySelector('#bugs'));
@@ -252,4 +279,30 @@ async function bugsCard(box) {
   };
   box.querySelector('#bugs-send')?.addEventListener('click', () => send('bugs.flush'));
   box.querySelector('#bugs-test')?.addEventListener('click', () => send('bugs.test'));
+}
+
+/** Editor da tabela de retenção de IRPS: escalões (até, taxa, parcela a abater) e mínimo de retenção. */
+function irpsTableEditor(k, p) {
+  const b = p.value?.brackets || [];
+  const row = (x = {}, n) => `<tr data-irps-row><td><input data-f="upto" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: até" placeholder="${n === 2 ? 'sem limite' : ''}" value="${x.upto_cents ? money(x.upto_cents) : ''}"></td>
+    <td><input data-f="rate" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: taxa %" value="${x.rate_bp !== undefined ? String(x.rate_bp / 100).replace('.', ',') : ''}"></td>
+    <td><input data-f="deduct" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: parcela a abater" value="${x.deduct_cents !== undefined ? money(x.deduct_cents) : ''}"></td></tr>`;
+  const n = Math.max(3, b.length);
+  return `<div class="wide" data-table="${k}"><span>${esc(p.label)}</span>
+    <table style="width:100%;table-layout:fixed"><thead><tr><th class="num">Rendimento mensal até</th><th class="num">Taxa (%)</th><th class="num">Parcela a abater</th></tr></thead>
+    <tbody>${Array.from({ length: n }, (_, i) => row(b[i], i)).join('')}</tbody></table>
+    <label>Mínimo de retenção<input data-f="min" class="num" inputmode="decimal" value="${p.value ? money(p.value.min_cents) : ''}" placeholder="por definir"></label>
+    <span class="small muted">Retenção = taxa × rendimento − parcela a abater. O último escalão fica sem limite. Tudo em branco = sem tabela.</span></div>`;
+}
+
+/** Dados do formulário dos parâmetros, com a tabela de IRPS em JSON. */
+function fiscalFormData(form) {
+  const out = formData(form);
+  form.querySelectorAll('[data-table]').forEach((t) => {
+    const brackets = [...t.querySelectorAll('[data-irps-row]')].map((tr) => ({ upto: tr.querySelector('[data-f=upto]').value, rate: tr.querySelector('[data-f=rate]').value, deduct: tr.querySelector('[data-f=deduct]').value }));
+    const min = t.querySelector('[data-f=min]').value;
+    const empty = !min.trim() && brackets.every((x) => !x.upto.trim() && !x.rate.trim() && !x.deduct.trim());
+    out[t.dataset.table] = empty ? '' : JSON.stringify({ brackets, min });
+  });
+  return out;
 }

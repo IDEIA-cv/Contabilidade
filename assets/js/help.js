@@ -162,6 +162,22 @@ const HELP = {
     ],
     terms: [['SAF-T CV', 'Ficheiro normalizado (XML) com a contabilidade ou a faturação, exigido pela DNRE.']],
   },
+  pessoal: {
+    title: 'Pessoal',
+    what: 'Fichas dos trabalhadores, processamento mensal dos salários (INPS, IRPS, recibos), lançamento na contabilidade e entrega ao Estado do INPS e do IRPS até ao dia 15 do mês seguinte.',
+    steps: [
+      'Uma vez: em Empresa e cópias → Parâmetros fiscais, carregue em "Preencher com os valores publicados", confirme com o contabilista e guarde (taxas de INPS, tabela de retenção de IRPS e salário mínimo).',
+      'Registe cada trabalhador com o vencimento base e os abonos fixos (alimentação, transporte…). Os avisos mostram o que falta (NIF, n.º de INPS) ou vencimentos abaixo do salário mínimo.',
+      'Todos os meses: "Novo processamento", acrescente horas extra, subsídios ou faltas, confira e "Lançar na contabilidade".',
+      'Registe o pagamento dos salários e, até ao dia 15 do mês seguinte, o pagamento do INPS e do IRPS no cartão "Obrigações do dia 15".',
+    ],
+    terms: [
+      ['Tabela de retenção', 'Fórmula do IRPS para trabalho dependente: taxa × rendimento mensal − parcela a abater, por escalão.'],
+      ['Retenção autónoma', 'Os subsídios de férias e de Natal e os prémios pagam IRPS à parte, sem se somarem ao salário do mês (o que daria um escalão mais alto).'],
+      ['Base de incidência', 'Parte do ilíquido sobre a qual se calcula o INPS ou o IRPS; depende dos abonos que contam para cada um.'],
+      ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
+    ],
+  },
   empresa: {
     title: 'Empresa e cópias',
     what: 'Dados da empresa que aparecem nos documentos, cópias de segurança, utilizadores e verificação da integridade.',

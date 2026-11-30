@@ -1,5 +1,6 @@
 // Vendas: documentos comerciais (faturas, faturas-recibo, orçamentos, pró-formas, guias, notas de crédito, recibos) e artigos.
 import { api } from '../api.js';
+import { sendByEmail } from '../email.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
 import { invalidateRefs } from './entries.js';
 import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize, cashSelect, bindCashSelect } from '../util.js';
@@ -45,25 +46,6 @@ function openPrint(id, autoprint = false) {
   window.open(api.href('sales.print', autoprint ? { id, autoprint: 1 } : { id }), '_blank', 'noopener');
 }
 
-/** Copia texto para a área de transferência (com alternativa para navegadores antigos). */
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* alternativa abaixo */ }
-  const t = document.createElement('textarea');
-  t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
-  document.body.appendChild(t); t.select();
-  let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
-  t.remove();
-  return ok;
-}
-
-/** Endereço mailto: com destinatário, assunto e mensagem (linhas em CRLF, como pede o RFC 6068). */
-export function mailtoHref(to, subject, body) {
-  const q = [['subject', subject], ['body', String(body).replace(/\r?\n/g, '\r\n')]]
-    .filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  return `mailto:${encodeURIComponent(String(to || '').trim()).replace(/%40/g, '@').replace(/%2C/gi, ',')}${q ? '?' + q : ''}`;
-}
-
 /**
  * Enviar um documento por email sem configurar nada: o programa guarda o PDF (impressão do navegador) e abre
  * o programa de email do computador com destinatário, assunto e mensagem preenchidos. O utilizador só anexa o PDF.
@@ -72,41 +54,16 @@ function emailDialog(d) {
   const info = state.info;
   const T = META.types[d.type];
   const to = d.party_email || '';
-  const subject = `${T.name} ${d.doc_no} · ${info.name}`;
   const facts = d.type === 'GE' || d.type === 'GT' ? '' : ` no valor de ${money(d.total_cents)} ECV`;
   const due = info.due_label && d.due_date && Number(d.open_cents) > 0 ? `, com ${info.due_label.toLowerCase()} em ${fmtDate(d.due_date)}` : '';
-  const body = `Bom dia,\n\nSegue em anexo o documento ${T.name} ${d.doc_no}${facts}${due}.\n\nCom os melhores cumprimentos,\n${[info.name, info.phone].filter(Boolean).join('\n')}`;
-  const m = modal({
-    title: 'Enviar por email',
-    body: `<p class="small muted" style="margin-top:0">Não precisa de configurar nada: o programa prepara a mensagem e abre o seu programa de email (Outlook, Mail, Thunderbird…). Só tem de anexar o PDF.</p>
-      <div class="form">
-        <label class="wide">Para<input name="to" type="email" multiple value="${esc(to)}" placeholder="email@cliente.cv" autocomplete="off"></label>
-        ${to ? '' : `<p class="small muted wide" style="margin:0">Este cliente não tem email na ficha.${d.third_party ? ` <a href="#/${cpath('terceiros')}" data-close-link>Acrescentar na ficha do cliente</a>` : ''}</p>`}
-        <label class="wide">Assunto<input name="subject" value="${esc(subject)}"></label>
-        <label class="wide">Mensagem<textarea name="body" rows="8">${esc(body)}</textarea></label>
-      </div>
-      <ol class="steps" style="margin-top:12px">
-        <li id="st-pdf"><b>Guarde o PDF.</b> Na janela de impressão escolha <i>Guardar como PDF</i> e guarde-o (por exemplo, nas Transferências).
-          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-pdf">1. Guardar o PDF</button></div></li>
-        <li id="st-mail"><b>Abra o email e anexe o PDF.</b> A mensagem abre já preenchida; arraste o PDF para ela ou use o clipe de anexar.
-          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-open">2. Abrir o email</button></div></li>
-      </ol>
-      <p class="small muted">Usa o email no navegador (Gmail, Outlook.com…)? <button class="link-btn" id="em-copy">Copiar a mensagem</button> e cole-a num email novo.</p>`,
-    actions: [{ label: 'Fechar' }],
+  sendByEmail({
+    to,
+    subject: `${T.name} ${d.doc_no} · ${info.name}`,
+    body: `Bom dia,\n\nSegue em anexo o documento ${T.name} ${d.doc_no}${facts}${due}.\n\nCom os melhores cumprimentos,\n${[info.name, info.phone].filter(Boolean).join('\n')}`,
+    placeholder: 'email@cliente.cv',
+    missing: to ? '' : `Este cliente não tem email na ficha.${d.third_party ? ` <a href="#/${cpath('terceiros')}" data-close-link>Acrescentar na ficha do cliente</a>` : ''}`,
+    openPdf: () => openPrint(d.id, true),
   });
-  const val = (n) => m.el.querySelector(`[name=${n}]`).value;
-  m.el.querySelector('[data-close-link]')?.addEventListener('click', () => m.close());
-  m.el.querySelector('#em-pdf').onclick = () => { openPrint(d.id, true); m.el.querySelector('#st-pdf').classList.add('done'); m.el.querySelector('#em-open').focus(); };
-  m.el.querySelector('#em-open').onclick = () => {
-    const input = m.el.querySelector('[name=to]');
-    if (val('to').trim() && !input.checkValidity()) { toast('O email do destinatário não parece válido. Confirme-o.', 'bad'); input.focus(); return; }
-    window.location.href = mailtoHref(val('to'), val('subject'), val('body'));
-    m.el.querySelector('#st-mail').classList.add('done');
-  };
-  m.el.querySelector('#em-copy').onclick = async () => {
-    const ok = await copyText(`Para: ${val('to')}\nAssunto: ${val('subject')}\n\n${val('body')}`);
-    toast(ok ? 'Mensagem copiada. Cole-a num email novo e anexe o PDF.' : 'Não foi possível copiar. Selecione o texto da mensagem e copie-o.', ok ? 'good' : 'bad');
-  };
 }
 
 // =========================================================================== entrada

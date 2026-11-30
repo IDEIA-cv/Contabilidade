@@ -4,28 +4,201 @@ declare(strict_types=1);
 namespace Ideia;
 
 /**
- * Pessoal — processamento salarial simplificado.
+ * Pessoal — processamento salarial.
  *
- * - Fichas dos trabalhadores (vencimento base, subsídios fixos, taxa de IRPS indicada, NIF e n.º de INPS).
- * - Processamento mensal: uma linha por trabalhador ativo; ilíquido = base + subsídios + outros abonos − faltas;
- *   INPS do trabalhador e da entidade pelas taxas dos Parâmetros fiscais (obrigatórias, sem valores sugeridos);
- *   IRPS pela taxa da ficha ou indicado à mão no mês (a aplicação não tem as tabelas de retenção).
+ * - Fichas dos trabalhadores: vencimento base, abonos fixos (por tipo), modo de retenção de IRPS (tabela ou taxa fixa), NIF e n.º de INPS.
+ * - Tipos de abono com a incidência de INPS e de IRPS e a retenção autónoma (subsídios de férias e de Natal, prémios).
+ * - Processamento mensal: uma linha por trabalhador ativo; ilíquido = base + abonos − faltas;
+ *   INPS do trabalhador e da entidade pelas taxas dos Parâmetros fiscais (obrigatórias, sem valores sugeridos) sobre a base de INPS;
+ *   IRPS pela tabela de retenção (fórmula taxa × R − parcela a abater, copiada para o processamento), pela taxa fixa da ficha
+ *   ou indicado à mão no mês. Os abonos com retenção autónoma são retidos à parte, pela mesma tabela.
  * - Lançamento (diário SAL): débito 632 (ilíquido) e 635 (INPS entidade); crédito 245 (INPS), 242 (IRPS),
  *   238 (outros descontos) e 231 (líquido a pagar). Pagamento: débito 231, crédito caixa/banco.
- * - Recibo de vencimento e mapa mensal de INPS/IRPS.
+ * - Obrigações do dia 15 (INPS e IRPS do mês, a entregar até ao dia 15 do mês seguinte): débito 245 ou 242, crédito caixa/banco.
+ * - Avisos: vencimento abaixo do salário mínimo, NIF ou n.º de INPS em falta.
+ * - Recibo de vencimento, mapa INPS/IRPS e folha de remunerações (FOS) de apoio.
  */
 final class Payroll
 {
+    /** Tipos de abono criados em cada empresa: [código, nome, INPS, IRPS, retenção autónoma]. Incidência a confirmar com o contabilista. */
+    public const DEFAULT_ITEMS = [
+        ['ALIM', 'Subsídio de alimentação', 1, 1, 0],
+        ['TRAN', 'Subsídio de transporte', 1, 1, 0],
+        ['HEXT', 'Horas extra', 1, 1, 0],
+        ['PREM', 'Prémio de produtividade', 1, 1, 1],
+        ['FER', 'Subsídio de férias', 1, 1, 1],
+        ['NAT', 'Subsídio de Natal', 1, 1, 1],
+        ['OUTR', 'Outros abonos', 1, 1, 0],
+    ];
+
+    // ------------------------------------------------------------------ tipos de abono
+
+    /** Cria os tipos de abono por omissão que faltem (não altera os existentes). */
+    public static function seedItems(Db $db): void
+    {
+        foreach (self::DEFAULT_ITEMS as $i => [$code, $name, $inps, $irps, $sep]) {
+            $db->run('INSERT OR IGNORE INTO payroll_items (code, name, inps, irps, irps_separate, sort) VALUES (?, ?, ?, ?, ?, ?)', [$code, $name, $inps, $irps, $sep, $i + 1]);
+        }
+    }
+
+    /**
+     * Migração v13 → v14: subsídios das fichas e abonos dos processamentos passam a abonos por tipo; o modo de IRPS
+     * fica "taxa" para quem tinha taxa na ficha e "tabela" para os restantes; bases de incidência preenchidas.
+     * Os processamentos lançados mantêm os valores (só ganham as bases, para consulta).
+     */
+    public static function migrateV14(Db $db): void
+    {
+        $db->run("UPDATE employees SET irps_mode = CASE WHEN irps_bp > 0 THEN 'taxa' ELSE 'tabela' END");
+        $itemFor = static function (int $taxable) use ($db): int {
+            [$code, $name, $flag] = $taxable ? ['SUBF', 'Subsídios fixos', 1] : ['SUBN', 'Subsídios fixos (fora da base)', 0];
+            $db->run('INSERT OR IGNORE INTO payroll_items (code, name, inps, irps, irps_separate, sort) VALUES (?, ?, ?, ?, 0, 50)', [$code, $name, $flag, $flag]);
+            return (int) $db->value('SELECT id FROM payroll_items WHERE code = ?', [$code]);
+        };
+        foreach ($db->all('SELECT id, allowance_cents, allowance_taxable FROM employees WHERE allowance_cents > 0') as $e) {
+            $db->run('INSERT OR IGNORE INTO employee_items (employee_id, item_id, amount_cents) VALUES (?, ?, ?)', [$e['id'], $itemFor((int) $e['allowance_taxable']), $e['allowance_cents']]);
+        }
+        $other = (int) $db->value("SELECT id FROM payroll_items WHERE code = 'OUTR'");
+        $lines = $db->all('SELECT l.*, r.status, e.allowance_taxable FROM payroll_lines l JOIN payroll_runs r ON r.id = l.run_id JOIN employees e ON e.id = l.employee_id');
+        foreach ($lines as $l) {
+            $taxable = (int) $l['allowance_taxable'];
+            $outside = $taxable ? 0 : (int) $l['allowance_cents'];
+            $base = (int) $l['gross_cents'] - $outside;
+            $db->run('UPDATE payroll_lines SET inps_base_cents = ?, irps_base_cents = ? WHERE id = ?', [$base, $base, $l['id']]);
+            if ($l['status'] !== 'rascunho' || $db->value('SELECT 1 FROM payroll_line_items WHERE line_id = ?', [$l['id']])) {
+                continue;
+            }
+            if ((int) $l['allowance_cents'] > 0) {
+                $it = $db->one('SELECT * FROM payroll_items WHERE id = ?', [$itemFor($taxable)]);
+                $db->insert('payroll_line_items', ['line_id' => $l['id'], 'item_id' => $it['id'], 'name' => $it['name'], 'amount_cents' => $l['allowance_cents'], 'inps' => $it['inps'], 'irps' => $it['irps'], 'irps_separate' => 0]);
+            }
+            if ((int) $l['other_cents'] > 0) {
+                $db->insert('payroll_line_items', ['line_id' => $l['id'], 'item_id' => $other, 'name' => 'Outros abonos', 'amount_cents' => $l['other_cents'], 'inps' => 1, 'irps' => 1, 'irps_separate' => 0]);
+            }
+            $db->run('UPDATE payroll_lines SET allowance_cents = ?, other_cents = 0 WHERE id = ?', [(int) $l['allowance_cents'] + (int) $l['other_cents'], $l['id']]);
+        }
+    }
+
+    public static function items(Db $db, bool $all = true): array
+    {
+        return $db->all('SELECT * FROM payroll_items' . ($all ? '' : ' WHERE active = 1') . ' ORDER BY active DESC, sort, name');
+    }
+
+    /** Cria ou altera um tipo de abono (nome, incidência, retenção autónoma, ativo). Não se apagam: desativam-se. */
+    public static function saveItem(Db $db, array $d): array
+    {
+        $id = !empty($d['id']) ? (int) $d['id'] : null;
+        $name = trim((string) ($d['name'] ?? ''));
+        if ($name === '') {
+            throw new UserError('Indique o nome do abono.');
+        }
+        $flag = static fn(string $k, int $def) => isset($d[$k]) ? (in_array($d[$k], [false, 0, '0', 'false', ''], true) ? 0 : 1) : $def;
+        $row = ['name' => mb_substr($name, 0, 80), 'inps' => $flag('inps', 1), 'irps' => $flag('irps', 1), 'irps_separate' => $flag('irps_separate', 0), 'active' => $flag('active', 1)];
+        if ($row['irps_separate'] && !$row['irps']) {
+            $row['irps_separate'] = 0; // a retenção autónoma só faz sentido se o abono contar para o IRPS
+        }
+        if ($id) {
+            if (!$db->value('SELECT 1 FROM payroll_items WHERE id = ?', [$id])) {
+                throw new UserError('Abono não encontrado.');
+            }
+            $db->run('UPDATE payroll_items SET name = ?, inps = ?, irps = ?, irps_separate = ?, active = ? WHERE id = ?', [...array_values($row), $id]);
+        } else {
+            $id = $db->insert('payroll_items', $row + ['code' => 'U' . bin2hex(random_bytes(3)), 'sort' => 100]);
+        }
+        $db->audit('pessoal.abono', ['id' => $id] + $row);
+        return $db->one('SELECT * FROM payroll_items WHERE id = ?', [$id]);
+    }
+
     // ------------------------------------------------------------------ trabalhadores
+
+    /**
+     * IBAN (ex.: CV64 0003 …, com verificação dos dígitos de controlo, ISO 13616) ou NIB nacional de 21 algarismos (sem verificação:
+     * o algoritmo do NIB cabo-verdiano não foi confirmado). Devolve o valor sem espaços, ou null se vazio.
+     */
+    public static function normalizeIban(string $raw): ?string
+    {
+        $v = strtoupper(preg_replace('/[\s.-]/', '', $raw) ?? '');
+        if ($v === '') {
+            return null;
+        }
+        if (preg_match('/^\d{21}$/', $v)) {
+            return $v;
+        }
+        if (!preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/', $v)) {
+            throw new UserError('O IBAN/NIB não parece válido: indique o IBAN (ex.: CV64 0003 0000 1234 5678 9012 3) ou o NIB de 21 algarismos.');
+        }
+        if ($v[0] . $v[1] === 'CV' && strlen($v) !== 25) {
+            throw new UserError('O IBAN cabo-verdiano tem 25 caracteres (CV + 2 dígitos de controlo + NIB de 21 algarismos).');
+        }
+        $num = '';
+        foreach (str_split(substr($v, 4) . substr($v, 0, 4)) as $ch) {
+            $num .= ctype_alpha($ch) ? (string) (ord($ch) - 55) : $ch;
+        }
+        $mod = 0;
+        foreach (str_split($num, 7) as $part) {
+            $mod = (int) (($mod . $part)) % 97;
+        }
+        if ($mod !== 1) {
+            throw new UserError('O IBAN tem um erro (os dígitos de controlo não conferem). Confirme-o com o trabalhador.');
+        }
+        return $v;
+    }
+
+    /** IBAN/NIB formatado em grupos de 4 para leitura. */
+    public static function formatIban(?string $v): string
+    {
+        return $v ? trim(chunk_split($v, 4, ' ')) : '';
+    }
 
     public static function employees(Db $db, bool $all = true): array
     {
-        return $db->all('SELECT * FROM employees' . ($all ? '' : ' WHERE active = 1') . ' ORDER BY active DESC, name');
+        $rows = $db->all('SELECT * FROM employees' . ($all ? '' : ' WHERE active = 1') . ' ORDER BY active DESC, name');
+        $min = FiscalParams::get($db, 'min_wage_cents');
+        $items = self::employeeItems($db);
+        foreach ($rows as &$e) {
+            $e['items'] = $items[(int) $e['id']] ?? [];
+            $e['warnings'] = (int) $e['active'] ? self::warnings($e, $min === null ? null : (int) $min) : [];
+        }
+        return $rows;
+    }
+
+    /** Abonos fixos de todos os trabalhadores, agrupados por trabalhador. */
+    private static function employeeItems(Db $db, ?int $employeeId = null): array
+    {
+        $out = [];
+        $rows = $db->all('SELECT ei.employee_id, ei.item_id, ei.amount_cents, i.name, i.inps, i.irps, i.irps_separate, i.active FROM employee_items ei JOIN payroll_items i ON i.id = ei.item_id'
+            . ($employeeId ? ' WHERE ei.employee_id = ?' : '') . ' ORDER BY i.sort, i.name', $employeeId ? [$employeeId] : []);
+        foreach ($rows as $r) {
+            $out[(int) $r['employee_id']][] = $r;
+        }
+        return $out;
+    }
+
+    /**
+     * Avisos de uma ficha (não bloqueiam): vencimento base abaixo do salário mínimo, NIF ou n.º de INPS em falta.
+     * @return list<string>
+     */
+    public static function warnings(array $e, ?int $minWage): array
+    {
+        $w = [];
+        if ($minWage !== null && (int) $e['base_cents'] < $minWage) {
+            $w[] = 'Vencimento base abaixo do salário mínimo (' . Money::format($minWage) . '). Confirme se é tempo parcial.';
+        }
+        if (empty($e['nif'])) {
+            $w[] = 'Falta o NIF.';
+        }
+        if (empty($e['inps_number'])) {
+            $w[] = 'Falta o n.º de INPS.';
+        }
+        return $w;
     }
 
     public static function saveEmployee(Db $db, array $d): array
     {
         $id = !empty($d['id']) ? (int) $d['id'] : null;
+        $old = $id ? $db->one('SELECT * FROM employees WHERE id = ?', [$id]) : null;
+        if ($id && !$old) {
+            throw new UserError('Trabalhador não encontrado.');
+        }
         $name = trim((string) ($d['name'] ?? ''));
         if ($name === '') {
             throw new UserError('Indique o nome do trabalhador.');
@@ -36,13 +209,21 @@ final class Payroll
         }
         $cents = static fn(string $k) => isset($d[$k . '_cents']) ? (int) $d[$k . '_cents'] : (($d[$k] ?? '') !== '' ? Money::toCents((string) $d[$k]) : 0);
         $base = $cents('base');
-        $allowance = $cents('allowance');
-        if ($base < 0 || $allowance < 0) {
+        if ($base < 0) {
             throw new UserError('Os valores não podem ser negativos.');
         }
+        $irpsGiven = ($d['irps'] ?? '') !== '' || isset($d['irps_bp']);
         $irps = ($d['irps'] ?? '') !== '' ? (int) round(((float) str_replace(',', '.', (string) $d['irps'])) * 100) : (int) ($d['irps_bp'] ?? 0);
         if ($irps < 0 || $irps > 10000) {
             throw new UserError('A taxa de IRPS tem de estar entre 0 e 100%.');
+        }
+        // modo de IRPS: indicado; ou, para quem não o envia (versões anteriores), taxa se houver taxa, senão tabela
+        $mode = (string) ($d['irps_mode'] ?? '');
+        if ($mode === '') {
+            $mode = $irpsGiven && $irps > 0 ? 'taxa' : ($old['irps_mode'] ?? 'tabela');
+        }
+        if (!in_array($mode, ['tabela', 'taxa'], true)) {
+            throw new UserError('Modo de retenção de IRPS inválido.');
         }
         foreach (['start_date', 'end_date'] as $k) {
             $v = (string) ($d[$k] ?? '');
@@ -50,22 +231,81 @@ final class Payroll
                 throw new UserError('Data inválida.');
             }
         }
+        if (($d['start_date'] ?? '') && ($d['end_date'] ?? '') && $d['end_date'] < $d['start_date']) {
+            throw new UserError('A data de saída é anterior à de admissão.');
+        }
+        // abonos fixos: lista [{item_id, amount}] (JSON ou array); ou, como na v0.9, "allowance" + "allowance_taxable"
+        $items = null;
+        if (array_key_exists('items', $d)) {
+            $raw = is_array($d['items']) ? $d['items'] : json_decode((string) $d['items'], true);
+            if (!is_array($raw)) {
+                throw new UserError('Lista de abonos inválida.');
+            }
+            $items = [];
+            foreach ($raw as $it) {
+                $amount = isset($it['amount_cents']) ? (int) $it['amount_cents'] : Money::toCents((string) ($it['amount'] ?? ''));
+                $itemId = (int) ($it['item_id'] ?? 0);
+                if ($amount === 0 && !$itemId) {
+                    continue;
+                }
+                if (!$db->value('SELECT 1 FROM payroll_items WHERE id = ?', [$itemId])) {
+                    throw new UserError('Escolha o tipo de cada abono.');
+                }
+                if ($amount < 0) {
+                    throw new UserError('Os valores não podem ser negativos.');
+                }
+                if (isset($items[$itemId])) {
+                    throw new UserError('O mesmo tipo de abono aparece duas vezes na ficha.');
+                }
+                if ($amount > 0) {
+                    $items[$itemId] = $amount;
+                }
+            }
+        } elseif (array_key_exists('allowance', $d) || array_key_exists('allowance_cents', $d)) {
+            $amount = $cents('allowance');
+            if ($amount < 0) {
+                throw new UserError('Os valores não podem ser negativos.');
+            }
+            $taxable = isset($d['allowance_taxable']) ? (in_array($d['allowance_taxable'], [false, 0, '0', 'false'], true) ? 0 : 1) : 1;
+            [$code, $label] = $taxable ? ['SUBF', 'Subsídios fixos'] : ['SUBN', 'Subsídios fixos (fora da base)'];
+            $db->run('INSERT OR IGNORE INTO payroll_items (code, name, inps, irps, irps_separate, sort) VALUES (?, ?, ?, ?, 0, 50)', [$code, $label, $taxable, $taxable]);
+            $items = $amount > 0 ? [(int) $db->value('SELECT id FROM payroll_items WHERE code = ?', [$code]) => $amount] : [];
+        }
+        $email = trim((string) ($d['email'] ?? ''));
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new UserError('O email do trabalhador não parece válido.');
+        }
+        $iban = self::normalizeIban((string) ($d['iban'] ?? ''));
         $flag = static fn(string $k, int $def) => isset($d[$k]) ? (in_array($d[$k], [false, 0, '0', 'false'], true) ? 0 : 1) : $def;
         $row = [
             'name' => mb_substr($name, 0, 120), 'nif' => $nif, 'inps_number' => trim((string) ($d['inps_number'] ?? '')) ?: null,
-            'role' => trim((string) ($d['role'] ?? '')) ?: null, 'base_cents' => $base, 'allowance_cents' => $allowance,
-            'allowance_taxable' => $flag('allowance_taxable', 1), 'irps_bp' => $irps,
+            'role' => trim((string) ($d['role'] ?? '')) ?: null, 'base_cents' => $base,
+            'irps_mode' => $mode, 'irps_bp' => $mode === 'taxa' ? $irps : 0,
             'start_date' => ($d['start_date'] ?? '') ?: null, 'end_date' => ($d['end_date'] ?? '') ?: null,
-            'iban' => trim((string) ($d['iban'] ?? '')) ?: null, 'active' => $flag('active', 1), 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
+            'iban' => $iban, 'email' => $email ?: null, 'active' => $flag('active', 1), 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
         ];
-        if ($id) {
-            $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($row)));
-            $db->run("UPDATE employees SET $sets WHERE id = ?", [...array_values($row), $id]);
-        } else {
-            $id = $db->insert('employees', $row);
-        }
-        $db->audit('pessoal.trabalhador', ['id' => $id, 'nome' => $row['name']]);
-        return $db->one('SELECT * FROM employees WHERE id = ?', [$id]);
+        return $db->transaction(static function () use ($db, $id, $row, $items) {
+            if ($id) {
+                $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($row)));
+                $db->run("UPDATE employees SET $sets WHERE id = ?", [...array_values($row), $id]);
+            } else {
+                $id = $db->insert('employees', $row);
+            }
+            if ($items !== null) {
+                $db->run('DELETE FROM employee_items WHERE employee_id = ?', [$id]);
+                foreach ($items as $itemId => $amount) {
+                    $db->insert('employee_items', ['employee_id' => $id, 'item_id' => $itemId, 'amount_cents' => $amount]);
+                }
+            }
+            // total dos abonos fixos (para listas e versões anteriores); allowance_taxable deixa de ser usado (v14)
+            $db->run('UPDATE employees SET allowance_cents = (SELECT COALESCE(SUM(amount_cents), 0) FROM employee_items WHERE employee_id = ?) WHERE id = ?', [$id, $id]);
+            $db->audit('pessoal.trabalhador', ['id' => $id, 'nome' => $row['name']]);
+            $e = $db->one('SELECT * FROM employees WHERE id = ?', [$id]);
+            $min = FiscalParams::get($db, 'min_wage_cents');
+            $e['items'] = self::employeeItems($db, (int) $id)[(int) $id] ?? [];
+            $e['warnings'] = self::warnings($e, $min === null ? null : (int) $min);
+            return $e;
+        });
     }
 
     // ------------------------------------------------------------------ processamentos
@@ -84,20 +324,36 @@ final class Payroll
         if (!$r) {
             throw new UserError('Processamento não encontrado.');
         }
-        $r['lines'] = $db->all('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.iban FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.run_id = ? ORDER BY e.name', [$id]);
-        $t = ['gross' => 0, 'inps_employee' => 0, 'irps' => 0, 'other_deductions' => 0, 'net' => 0, 'inps_employer' => 0];
-        foreach ($r['lines'] as $l) {
+        $r['irps_table'] = $r['irps_table'] ? json_decode((string) $r['irps_table'], true) : null;
+        $r['lines'] = $db->all('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.iban, e.email, e.base_cents AS contract_base_cents, e.irps_mode, e.irps_bp
+            FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.run_id = ? ORDER BY e.name', [$id]);
+        $items = [];
+        foreach ($db->all('SELECT li.* FROM payroll_line_items li JOIN payroll_lines l ON l.id = li.line_id WHERE l.run_id = ? ORDER BY li.id', [$id]) as $it) {
+            $items[(int) $it['line_id']][] = $it;
+        }
+        $min = FiscalParams::get($db, 'min_wage_cents');
+        $t = ['gross' => 0, 'inps_employee' => 0, 'irps' => 0, 'other_deductions' => 0, 'net' => 0, 'inps_employer' => 0, 'inps_base' => 0];
+        $warnCount = 0;
+        foreach ($r['lines'] as &$l) {
+            $l['items'] = $items[(int) $l['id']] ?? [];
+            $l['warnings'] = self::warnings(['base_cents' => $l['contract_base_cents'], 'nif' => $l['nif'], 'inps_number' => $l['inps_number']], $min === null ? null : (int) $min);
+            $warnCount += count($l['warnings']);
             foreach ($t as $k => $_) {
                 $t[$k] += (int) $l[$k . '_cents'];
             }
         }
+        unset($l);
         $r['totals'] = $t;
-        $r['entry'] = $r['entry_id'] ? $db->one('SELECT id, journal, number FROM entries WHERE id = ?', [$r['entry_id']]) : null;
-        $r['payment_entry'] = $r['payment_entry_id'] ? $db->one('SELECT id, journal, number FROM entries WHERE id = ?', [$r['payment_entry_id']]) : null;
+        $r['warnings_count'] = $warnCount;
+        $r['min_wage_set'] = $min !== null;
+        $entry = static fn($eid) => $eid ? $db->one('SELECT id, journal, number, date FROM entries WHERE id = ?', [$eid]) : null;
+        $r['entry'] = $entry($r['entry_id']);
+        $r['payment_entry'] = $entry($r['payment_entry_id']);
+        $r['obligations'] = self::runObligations($db, $r);
         return $r;
     }
 
-    /** Cria o processamento de um mês com uma linha por trabalhador ativo nesse mês (taxas de INPS dos Parâmetros fiscais). */
+    /** Cria o processamento de um mês com uma linha por trabalhador ativo nesse mês (taxas de INPS e tabela de IRPS dos Parâmetros fiscais). */
     public static function create(Db $db, int $year, int $month, ?string $date = null): array
     {
         if ($month < 1 || $month > 12) {
@@ -118,54 +374,103 @@ final class Payroll
         if (!$staff) {
             throw new UserError('Não há trabalhadores ativos neste mês. Registe-os primeiro em Pessoal → Trabalhadores.');
         }
-        return $db->transaction(static function () use ($db, $year, $month, $date, $emp, $er, $staff) {
-            $id = $db->insert('payroll_runs', ['year' => $year, 'month' => $month, 'date' => $date, 'inps_employee_bp' => $emp, 'inps_employer_bp' => $er]);
+        $needsTable = (bool) array_filter($staff, static fn($e) => $e['irps_mode'] === 'tabela');
+        $table = $needsTable ? FiscalParams::irpsTable($db) : FiscalParams::get($db, 'irps_table');
+        $fixed = self::employeeItems($db);
+        return $db->transaction(static function () use ($db, $year, $month, $date, $emp, $er, $staff, $table, $fixed) {
+            $run = ['year' => $year, 'month' => $month, 'date' => $date, 'inps_employee_bp' => $emp, 'inps_employer_bp' => $er, 'irps_table' => $table ? json_encode($table) : null];
+            $id = $db->insert('payroll_runs', $run);
+            $run['irps_table'] = $table ?: null;
             foreach ($staff as $e) {
-                $line = self::compute(['base_cents' => (int) $e['base_cents'], 'allowance_cents' => (int) $e['allowance_cents'], 'other_cents' => 0, 'absence_cents' => 0,
-                    'other_deductions_cents' => 0, 'irps_cents' => null], $e, $emp, $er);
-                $db->insert('payroll_lines', ['run_id' => $id, 'employee_id' => (int) $e['id']] + $line);
+                $items = array_map(static fn($it) => ['item_id' => (int) $it['item_id'], 'name' => $it['name'], 'amount_cents' => (int) $it['amount_cents'],
+                    'inps' => (int) $it['inps'], 'irps' => (int) $it['irps'], 'irps_separate' => (int) $it['irps_separate']], $fixed[(int) $e['id']] ?? []);
+                $line = self::compute(['base_cents' => (int) $e['base_cents'], 'absence_cents' => 0, 'other_deductions_cents' => 0, 'irps_cents' => null], $items, $e, $run);
+                $lineId = $db->insert('payroll_lines', ['run_id' => $id, 'employee_id' => (int) $e['id']] + $line);
+                foreach ($items as $it) {
+                    $db->insert('payroll_line_items', ['line_id' => $lineId] + $it);
+                }
             }
             $db->audit('pessoal.processamento_criado', ['id' => $id, 'mes' => sprintf('%02d/%d', $month, $year)]);
             return self::get($db, $id);
         });
     }
 
-    /** Cálculo de uma linha. irps_cents null = pela taxa da ficha; caso contrário o valor indicado. */
-    private static function compute(array $l, array $e, int $empBp, int $erBp): array
+    /**
+     * Cálculo de uma linha.
+     * - Base de INPS = base − faltas + abonos que contam para o INPS.
+     * - Base de IRPS do mês = base − faltas + abonos que contam para o IRPS sem retenção autónoma; base autónoma = os restantes abonos com IRPS.
+     * - IRPS: tabela (fórmula aplicada a cada base em separado) ou taxa fixa da ficha (sobre as duas bases); irps_cents não nulo = indicado à mão.
+     * @param list<array{amount_cents:int,inps:int,irps:int,irps_separate:int}> $items
+     */
+    public static function compute(array $l, array $items, array $e, array $run): array
     {
-        $gross = $l['base_cents'] + $l['allowance_cents'] + $l['other_cents'] - $l['absence_cents'];
+        $sum = static fn(callable $f) => array_sum(array_map(static fn($it) => $f($it) ? (int) $it['amount_cents'] : 0, $items));
+        $itemsTotal = $sum(static fn() => true);
+        $worked = $l['base_cents'] - $l['absence_cents'];
+        $gross = $worked + $itemsTotal;
         if ($gross < 0) {
             throw new UserError("As faltas de {$e['name']} são maiores do que o vencimento.");
         }
-        $taxable = $gross - ((int) $e['allowance_taxable'] ? 0 : $l['allowance_cents']);
-        $inpsEmp = intdiv($taxable * $empBp + 5000, 10000);
-        $inpsEr = intdiv($taxable * $erBp + 5000, 10000);
-        $irps = $l['irps_cents'] ?? intdiv($taxable * (int) $e['irps_bp'] + 5000, 10000);
+        $inpsBase = max(0, $worked + $sum(static fn($it) => (int) $it['inps']));
+        $irpsBase = max(0, $worked + $sum(static fn($it) => (int) $it['irps'] && !(int) $it['irps_separate']));
+        $sepBase = $sum(static fn($it) => (int) $it['irps'] && (int) $it['irps_separate']);
+        $empBp = (int) $run['inps_employee_bp'];
+        $erBp = (int) $run['inps_employer_bp'];
+        $inpsEmp = intdiv($inpsBase * $empBp + 5000, 10000);
+        $inpsEr = intdiv($inpsBase * $erBp + 5000, 10000);
+        if ($l['irps_cents'] !== null) {
+            $irps = (int) $l['irps_cents'];
+        } elseif (($e['irps_mode'] ?? 'taxa') === 'tabela') {
+            $table = $run['irps_table'] ?? null;
+            if (!is_array($table) || empty($table['brackets'])) {
+                throw new UserError('Este processamento não tem tabela de retenção de IRPS. Defina-a em Empresa e cópias → Parâmetros fiscais e carregue em "Atualizar taxas".');
+            }
+            $irps = FiscalParams::irpsWithholding($table, $irpsBase) + FiscalParams::irpsWithholding($table, $sepBase);
+        } else {
+            $irps = intdiv(($irpsBase + $sepBase) * (int) $e['irps_bp'] + 5000, 10000);
+        }
         $net = $gross - $inpsEmp - $irps - $l['other_deductions_cents'];
         if ($net < 0) {
             throw new UserError("Os descontos de {$e['name']} são maiores do que o ilíquido.");
         }
-        return ['base_cents' => $l['base_cents'], 'allowance_cents' => $l['allowance_cents'], 'other_cents' => $l['other_cents'], 'absence_cents' => $l['absence_cents'],
+        return ['base_cents' => $l['base_cents'], 'allowance_cents' => $itemsTotal, 'other_cents' => 0, 'absence_cents' => $l['absence_cents'],
             'gross_cents' => $gross, 'inps_employee_cents' => $inpsEmp, 'irps_cents' => $irps, 'other_deductions_cents' => $l['other_deductions_cents'],
-            'net_cents' => $net, 'inps_employer_cents' => $inpsEr, 'irps_manual' => $l['irps_cents'] === null ? 0 : 1];
+            'net_cents' => $net, 'inps_employer_cents' => $inpsEr, 'irps_manual' => $l['irps_cents'] === null ? 0 : 1,
+            'inps_base_cents' => $inpsBase, 'irps_base_cents' => $irpsBase, 'irps_separate_base_cents' => $sepBase];
     }
 
-    /** Altera a linha de um trabalhador num processamento em rascunho (abonos, faltas, IRPS, outros descontos, notas). */
-    public static function updateLine(Db $db, int $lineId, array $d): array
+    /** Linha em rascunho com o processamento, para alterar. */
+    private static function draftLine(Db $db, int $lineId): array
     {
-        $l = $db->one('SELECT l.*, r.status, r.inps_employee_bp, r.inps_employer_bp FROM payroll_lines l JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
+        $l = $db->one('SELECT l.*, r.status, r.inps_employee_bp, r.inps_employer_bp, r.irps_table FROM payroll_lines l JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
         if (!$l) {
             throw new UserError('Linha não encontrada.');
         }
         if ($l['status'] !== 'rascunho') {
             throw new UserError('O processamento já foi lançado: anule o lançamento para o alterar.');
         }
+        $l['irps_table'] = $l['irps_table'] ? json_decode((string) $l['irps_table'], true) : null;
+        return $l;
+    }
+
+    private static function lineItems(Db $db, int $lineId): array
+    {
+        return $db->all('SELECT item_id, name, amount_cents, inps, irps, irps_separate FROM payroll_line_items WHERE line_id = ? ORDER BY id', [$lineId]);
+    }
+
+    /**
+     * Altera a linha de um trabalhador num processamento em rascunho: base, faltas, IRPS, outros descontos, notas e abonos.
+     * - "items": lista completa dos abonos do mês [{item_id, amount}] (substitui a anterior).
+     * - "allowance"/"other" (como na v0.9): substituem os abonos de subsídios fixos / outros abonos.
+     */
+    public static function updateLine(Db $db, int $lineId, array $d): array
+    {
+        $l = self::draftLine($db, $lineId);
         $e = $db->one('SELECT * FROM employees WHERE id = ?', [(int) $l['employee_id']]);
         $c = static fn(string $k, ?int $def) => array_key_exists($k, $d) ? (trim((string) $d[$k]) === '' ? $def : Money::toCents((string) $d[$k])) : $def;
-        $in = ['base_cents' => $c('base', (int) $l['base_cents']), 'allowance_cents' => $c('allowance', (int) $l['allowance_cents']),
-            'other_cents' => $c('other', (int) $l['other_cents']), 'absence_cents' => $c('absence', (int) $l['absence_cents']),
+        $in = ['base_cents' => $c('base', (int) $l['base_cents']), 'absence_cents' => $c('absence', (int) $l['absence_cents']),
             'other_deductions_cents' => $c('other_deductions', (int) $l['other_deductions_cents']),
-            // IRPS: só passa a manual quando o campo é enviado; vazio volta à taxa da ficha; ausente mantém o estado anterior
+            // IRPS: só passa a manual quando o campo é enviado; vazio volta ao cálculo; ausente mantém o estado anterior
             'irps_cents' => array_key_exists('irps', $d)
                 ? (trim((string) $d['irps']) === '' ? null : Money::toCents((string) $d['irps']))
                 : ((int) $l['irps_manual'] ? (int) $l['irps_cents'] : null)];
@@ -174,10 +479,88 @@ final class Payroll
                 throw new UserError('Os valores não podem ser negativos.');
             }
         }
-        $row = self::compute($in, $e, (int) $l['inps_employee_bp'], (int) $l['inps_employer_bp']) + ['notes' => trim((string) ($d['notes'] ?? $l['notes'] ?? '')) ?: null];
-        $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($row)));
-        $db->run("UPDATE payroll_lines SET $sets WHERE id = ?", [...array_values($row), $lineId]);
+        $items = self::lineItems($db, $lineId);
+        if (array_key_exists('items', $d)) {
+            $raw = is_array($d['items']) ? $d['items'] : json_decode((string) $d['items'], true);
+            if (!is_array($raw)) {
+                throw new UserError('Lista de abonos inválida.');
+            }
+            $items = [];
+            foreach ($raw as $it) {
+                $amount = isset($it['amount_cents']) ? (int) $it['amount_cents'] : Money::toCents((string) ($it['amount'] ?? ''));
+                if ($amount === 0) {
+                    continue;
+                }
+                if ($amount < 0) {
+                    throw new UserError('Os valores não podem ser negativos.');
+                }
+                $cat = $db->one('SELECT * FROM payroll_items WHERE id = ?', [(int) ($it['item_id'] ?? 0)]);
+                if (!$cat) {
+                    throw new UserError('Escolha o tipo de cada abono.');
+                }
+                $items[] = ['item_id' => (int) $cat['id'], 'name' => $cat['name'], 'amount_cents' => $amount, 'inps' => (int) $cat['inps'], 'irps' => (int) $cat['irps'], 'irps_separate' => (int) $cat['irps_separate']];
+            }
+        }
+        foreach (['allowance' => ['SUBF', 'SUBN'], 'other' => ['OUTR']] as $field => $codes) {
+            if (!array_key_exists($field, $d)) {
+                continue;
+            }
+            $amount = trim((string) $d[$field]) === '' ? 0 : Money::toCents((string) $d[$field]);
+            if ($amount < 0) {
+                throw new UserError('Os valores não podem ser negativos.');
+            }
+            $ids = array_map('intval', array_column($db->all('SELECT id FROM payroll_items WHERE code IN (' . implode(',', array_fill(0, count($codes), '?')) . ')', $codes), 'id'));
+            $existing = array_values(array_filter($items, static fn($it) => in_array((int) $it['item_id'], $ids, true)));
+            $items = array_values(array_filter($items, static fn($it) => !in_array((int) $it['item_id'], $ids, true)));
+            if ($amount > 0) {
+                $tpl = $existing[0] ?? null;
+                if (!$tpl) {
+                    $cat = $db->one('SELECT * FROM payroll_items WHERE code = ?', [$field === 'other' ? 'OUTR' : ((int) $e['allowance_taxable'] ? 'SUBF' : 'SUBN')])
+                        ?? $db->one("SELECT * FROM payroll_items WHERE code = 'OUTR'");
+                    $tpl = ['item_id' => (int) $cat['id'], 'name' => $cat['name'], 'inps' => (int) $cat['inps'], 'irps' => (int) $cat['irps'], 'irps_separate' => (int) $cat['irps_separate']];
+                }
+                $items[] = ['amount_cents' => $amount] + $tpl;
+            }
+        }
+        $run = ['inps_employee_bp' => $l['inps_employee_bp'], 'inps_employer_bp' => $l['inps_employer_bp'], 'irps_table' => $l['irps_table']];
+        $row = self::compute($in, $items, $e, $run) + ['notes' => trim((string) ($d['notes'] ?? $l['notes'] ?? '')) ?: null];
+        $db->transaction(static function () use ($db, $lineId, $row, $items) {
+            $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($row)));
+            $db->run("UPDATE payroll_lines SET $sets WHERE id = ?", [...array_values($row), $lineId]);
+            $db->run('DELETE FROM payroll_line_items WHERE line_id = ?', [$lineId]);
+            foreach ($items as $it) {
+                $db->insert('payroll_line_items', ['line_id' => $lineId, 'item_id' => $it['item_id'] ?? null, 'name' => $it['name'], 'amount_cents' => (int) $it['amount_cents'],
+                    'inps' => (int) $it['inps'], 'irps' => (int) $it['irps'], 'irps_separate' => (int) $it['irps_separate']]);
+            }
+        });
         return self::get($db, (int) $l['run_id']);
+    }
+
+    /** Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais para um processamento em rascunho e recalcula (o IRPS manual mantém-se). */
+    public static function refreshRates(Db $db, int $id): array
+    {
+        $r = self::get($db, $id);
+        if ($r['status'] !== 'rascunho') {
+            throw new UserError('O processamento já foi lançado: anule o lançamento para o alterar.');
+        }
+        $emp = FiscalParams::rate($db, 'inps_employee_bp');
+        $er = FiscalParams::rate($db, 'inps_employer_bp');
+        $needsTable = (bool) array_filter($r['lines'], static fn($l) => $l['irps_mode'] === 'tabela' && !(int) $l['irps_manual']);
+        $table = $needsTable ? FiscalParams::irpsTable($db) : FiscalParams::get($db, 'irps_table');
+        return $db->transaction(static function () use ($db, $id, $r, $emp, $er, $table) {
+            $db->run('UPDATE payroll_runs SET inps_employee_bp = ?, inps_employer_bp = ?, irps_table = ? WHERE id = ?', [$emp, $er, $table ? json_encode($table) : null, $id]);
+            $run = ['inps_employee_bp' => $emp, 'inps_employer_bp' => $er, 'irps_table' => $table ?: null];
+            foreach ($r['lines'] as $l) {
+                $e = $db->one('SELECT * FROM employees WHERE id = ?', [(int) $l['employee_id']]);
+                $in = ['base_cents' => (int) $l['base_cents'], 'absence_cents' => (int) $l['absence_cents'], 'other_deductions_cents' => (int) $l['other_deductions_cents'],
+                    'irps_cents' => (int) $l['irps_manual'] ? (int) $l['irps_cents'] : null];
+                $row = self::compute($in, self::lineItems($db, (int) $l['id']), $e, $run);
+                $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($row)));
+                $db->run("UPDATE payroll_lines SET $sets WHERE id = ?", [...array_values($row), $l['id']]);
+            }
+            $db->audit('pessoal.taxas_atualizadas', ['id' => $id]);
+            return self::get($db, $id);
+        });
     }
 
     /** Lança o processamento (diário SAL). */
@@ -233,7 +616,101 @@ final class Payroll
         });
     }
 
-    /** Anula o lançamento (estorno) e volta a rascunho; recusado depois de pago. */
+    // ------------------------------------------------------------------ obrigações do dia 15 (INPS e IRPS)
+
+    /**
+     * Data-limite das obrigações de um mês: dia 15 do mês seguinte; se for sábado, domingo ou 15 de agosto (feriado nacional),
+     * passa para o dia útil seguinte. Outros feriados (móveis ou municipais) não são considerados.
+     */
+    public static function dueDate(int $year, int $month): string
+    {
+        $t = mktime(12, 0, 0, $month + 1, 15, $year);
+        while ((int) date('N', $t) >= 6 || date('m-d', $t) === '08-15') {
+            $t += 86400;
+        }
+        return date('Y-m-d', $t);
+    }
+
+    /** Obrigações de um processamento: INPS (trabalhador + entidade) e IRPS retido, com a data-limite e o estado. */
+    private static function runObligations(Db $db, array $r): array
+    {
+        $due = self::dueDate((int) $r['year'], (int) $r['month']);
+        $today = date('Y-m-d');
+        $out = [];
+        foreach (['inps' => ['INPS (trabalhador + entidade)', $r['totals']['inps_employee'] + $r['totals']['inps_employer']], 'irps' => ['IRPS retido', $r['totals']['irps']]] as $k => [$label, $amount]) {
+            $entry = $r[$k . '_payment_entry_id'] ? $db->one('SELECT id, journal, number, date FROM entries WHERE id = ?', [$r[$k . '_payment_entry_id']]) : null;
+            $status = match (true) {
+                $r['status'] !== 'lancado' => 'rascunho',
+                $amount <= 0 => 'sem_valor',
+                $entry !== null => 'pago',
+                $today > $due => 'atraso',
+                default => 'por_pagar',
+            };
+            $out[$k] = ['kind' => $k, 'label' => $label, 'amount' => $amount, 'due' => $due, 'status' => $status, 'entry' => $entry,
+                'late' => $entry !== null && $entry['date'] > $due];
+        }
+        return $out;
+    }
+
+    /** Obrigações do dia 15 de todos os processamentos lançados de um ano (o que falta pagar primeiro). */
+    public static function obligations(Db $db, ?int $year = null): array
+    {
+        $rows = [];
+        foreach ($db->all("SELECT id FROM payroll_runs WHERE status = 'lancado'" . ($year ? ' AND year = ?' : '') . ' ORDER BY year, month', $year ? [$year] : []) as $x) {
+            $r = self::get($db, (int) $x['id']);
+            foreach ($r['obligations'] as $o) {
+                if ($o['status'] === 'sem_valor') {
+                    continue;
+                }
+                $rows[] = $o + ['run_id' => (int) $r['id'], 'year' => (int) $r['year'], 'month' => (int) $r['month']];
+            }
+        }
+        $order = ['atraso' => 0, 'por_pagar' => 1, 'pago' => 2];
+        usort($rows, static fn($a, $b) => [$order[$a['status']] ?? 3, $a['due'], $a['kind']] <=> [$order[$b['status']] ?? 3, $b['due'], $b['kind']]);
+        return $rows;
+    }
+
+    /** Regista a entrega ao Estado do INPS (débito 245) ou do IRPS retido (débito 242) de um processamento, contra caixa/banco. */
+    public static function payObligation(Db $db, int $id, string $kind, array $d): array
+    {
+        if (!in_array($kind, ['inps', 'irps'], true)) {
+            throw new UserError('Obrigação inválida.');
+        }
+        return $db->transaction(static function () use ($db, $id, $kind, $d) {
+            $r = self::get($db, $id);
+            if ($r['status'] !== 'lancado') {
+                throw new UserError('Lance primeiro o processamento.');
+            }
+            $o = $r['obligations'][$kind];
+            if ($o['entry']) {
+                throw new UserError("O pagamento do {$o['label']} deste mês já foi registado.");
+            }
+            if ($o['amount'] <= 0) {
+                throw new UserError("Não há {$o['label']} a pagar neste mês.");
+            }
+            $method = (string) (($d['payment_method'] ?? '') ?: 'TB');
+            $cash = Sales::cashAccount($db, $method, preg_replace('/\D/', '', (string) ($d['cash_account'] ?? '')) ?: null);
+            $date = (string) (($d['date'] ?? '') ?: date('Y-m-d'));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                throw new UserError('Data inválida.');
+            }
+            if ($date < $r['date']) {
+                throw new UserError('A data do pagamento é anterior à do processamento.');
+            }
+            $account = FiscalParams::account($db, $kind === 'inps' ? 'acc_inps' : 'acc_withholding_made');
+            $name = $kind === 'inps' ? 'INPS' : 'IRPS retido';
+            $e = Ledger::saveEntry($db, ['date' => $date, 'journal' => $method === 'NU' ? 'CXA' : 'BCO', 'description' => sprintf('Pagamento %s de %02d/%d', $name, $r['month'], $r['year']),
+                'document' => sprintf('%s %d-%02d', strtoupper($kind), $r['year'], $r['month']), 'source' => 'salarios', 'validate' => true, 'lines' => [
+                    ['account' => $account, 'debit_cents' => $o['amount'], 'credit_cents' => 0],
+                    ['account' => $cash, 'debit_cents' => 0, 'credit_cents' => $o['amount']],
+                ]]);
+            $db->run("UPDATE payroll_runs SET {$kind}_payment_entry_id = ? WHERE id = ?", [$e['id'], $id]);
+            $db->audit('pessoal.obrigacao_paga', ['id' => $id, 'obrigacao' => $kind, 'lancamento' => $e['id']]);
+            return self::get($db, $id);
+        });
+    }
+
+    /** Anula o lançamento (estorno) e volta a rascunho; recusado depois de pago (salários, INPS ou IRPS). */
     public static function unpost(Db $db, int $id): array
     {
         return $db->transaction(static function () use ($db, $id) {
@@ -243,6 +720,9 @@ final class Payroll
             }
             if ($r['payment_entry_id']) {
                 throw new UserError('Os salários deste mês já foram pagos: o processamento já não pode ser anulado.');
+            }
+            if ($r['inps_payment_entry_id'] || $r['irps_payment_entry_id']) {
+                throw new UserError('O INPS ou o IRPS deste mês já foram pagos: o processamento já não pode ser anulado.');
             }
             Ledger::reverseEntry($db, (int) $r['entry_id']);
             $db->run("UPDATE payroll_runs SET status = 'rascunho', entry_id = NULL WHERE id = ?", [$id]);
@@ -258,29 +738,118 @@ final class Payroll
         $db->run('DELETE FROM payroll_runs WHERE id = ?', [$id]);
     }
 
-    /** Recibo de vencimento (página A4). */
-    public static function payslipHtml(Db $db, int $lineId): string
+    /** Recibo de vencimento (página A4). Com $autoprint abre logo a janela de impressão (guardar como PDF). */
+    public static function payslipHtml(Db $db, int $lineId, bool $autoprint = false): string
     {
-        $l = $db->one('SELECT l.*, e.name, e.nif, e.inps_number, e.role, r.year, r.month, r.date FROM payroll_lines l JOIN employees e ON e.id = l.employee_id JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
+        $l = $db->one('SELECT l.id, r.year, r.month FROM payroll_lines l JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
         if (!$l) {
             throw new UserError('Linha não encontrada.');
         }
-        $e = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+        return self::page('Recibo de vencimento ' . self::esc((string) $db->value('SELECT e.name FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.id = ?', [$lineId])) . sprintf(' %02d/%d', $l['month'], $l['year']),
+            self::payslipBody($db, $lineId), $autoprint);
+    }
+
+    /** Recibos de todos os trabalhadores de um processamento, um por página (para imprimir ou guardar num só PDF). */
+    public static function payslipsHtml(Db $db, int $runId, bool $autoprint = false): string
+    {
+        $r = $db->one('SELECT * FROM payroll_runs WHERE id = ?', [$runId]);
+        if (!$r) {
+            throw new UserError('Processamento não encontrado.');
+        }
+        $ids = array_column($db->all('SELECT l.id FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.run_id = ? ORDER BY e.name', [$runId]), 'id');
+        $pages = array_map(static fn($id) => '<section class="slip">' . self::payslipBody($db, (int) $id) . '</section>', $ids);
+        return self::page(sprintf('Recibos de vencimento %02d/%d', $r['month'], $r['year']), implode("\n", $pages), $autoprint);
+    }
+
+    private static function esc(mixed $v): string
+    {
+        return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+    }
+
+    private static function page(string $title, string $body, bool $autoprint): string
+    {
+        return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>' . $title . '</title>
+<style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:720px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}.slip+.slip{break-before:page;margin-top:48px}@media print{.np{display:none}}</style></head><body>
+<p class="np"><button onclick="print()">Imprimir / guardar PDF</button></p>
+' . $body . ($autoprint ? "\n<script>addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" : '') . '</body></html>';
+    }
+
+    /** Conteúdo de um recibo de vencimento. */
+    private static function payslipBody(Db $db, int $lineId): string
+    {
+        $l = $db->one('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.irps_mode, e.irps_bp, e.iban, r.year, r.month, r.date FROM payroll_lines l JOIN employees e ON e.id = l.employee_id JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
+        $e = static fn($v) => self::esc($v);
         $m = static fn($c) => Money::format((int) $c);
         $row = static fn($label, $v, $neg = false) => (int) $v ? "<tr><td>{$label}</td><td class=num>" . ($neg ? '−' : '') . $m($v) . '</td></tr>' : '';
-        $company = $e($db->meta('company_name'));
+        $items = self::lineItems($db, $lineId);
+        $itemRows = '';
+        foreach ($items as $it) {
+            $itemRows .= $row($e($it['name']), $it['amount_cents']);
+        }
+        if (!$items) {
+            // processamentos lançados antes da v0.10
+            $itemRows = $row('Subsídios', $l['allowance_cents']) . $row('Outros abonos', $l['other_cents']);
+        }
+        $irpsHow = (int) $l['irps_manual'] ? 'indicado' : ($l['irps_mode'] === 'tabela' ? 'tabela de retenção' : 'taxa de ' . str_replace('.', ',', (string) ((int) $l['irps_bp'] / 100)) . '%');
         $period = sprintf('%02d/%d', $l['month'], $l['year']);
-        return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Recibo de vencimento ' . $e($l['name']) . ' ' . $period . '</title>
-<style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:720px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}@media print{.np{display:none}}</style></head><body>
-<p class="np"><button onclick="print()">Imprimir / guardar PDF</button></p>
-<h1>Recibo de vencimento · ' . $period . '</h1>
-<p><b>' . $company . '</b> · NIF ' . $e($db->meta('company_nif')) . '</p>
-<p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—') . '</p>
-<table><tr><td colspan=2><b>Abonos</b></td></tr>' . $row('Vencimento base', $l['base_cents']) . $row('Subsídios', $l['allowance_cents']) . $row('Outros abonos', $l['other_cents'])
+        $bases = (int) $l['inps_base_cents'] || (int) $l['irps_base_cents']
+            ? '<p class="muted">Base de incidência do INPS: ' . $m($l['inps_base_cents']) . ' · base do IRPS: ' . $m($l['irps_base_cents'])
+                . ((int) $l['irps_separate_base_cents'] ? ' · com retenção autónoma: ' . $m($l['irps_separate_base_cents']) : '') . '.</p>'
+            : '';
+        return '<h1>Recibo de vencimento · ' . $period . '</h1>
+<p><b>' . $e($db->meta('company_name')) . '</b> · NIF ' . $e($db->meta('company_nif')) . '</p>
+<p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—')
+            . ($l['iban'] ? '<br>IBAN/NIB ' . $e(self::formatIban($l['iban'])) : '') . '</p>
+<table><tr><td colspan=2><b>Abonos</b></td></tr>' . $row('Vencimento base', $l['base_cents']) . $itemRows
             . $row('Faltas', $l['absence_cents'], true) . '<tr class=tot><td>Total ilíquido</td><td class=num>' . $m($l['gross_cents']) . '</td></tr>
-<tr><td colspan=2><b>Descontos</b></td></tr>' . $row('INPS', $l['inps_employee_cents'], true) . $row('IRPS', $l['irps_cents'], true) . $row('Outros descontos', $l['other_deductions_cents'], true)
+<tr><td colspan=2><b>Descontos</b></td></tr>' . $row('INPS', $l['inps_employee_cents'], true) . $row('IRPS (' . $irpsHow . ')', $l['irps_cents'], true) . $row('Outros descontos', $l['other_deductions_cents'], true)
             . '<tr class=tot><td>Líquido a receber</td><td class=num>' . $m($l['net_cents']) . ' ECV</td></tr></table>
-<p class="muted">Encargo da entidade com o INPS: ' . $m($l['inps_employer_cents']) . '. Processado por IDEIA Contabilidade em ' . $e(date('d/m/Y', strtotime($l['date']))) . '.</p>
-<p style="margin-top:48px">Recebi,&nbsp;&nbsp;________________________________</p></body></html>';
+' . $bases . '<p class="muted">Encargo da entidade com o INPS: ' . $m($l['inps_employer_cents']) . '. Processado por IDEIA Contabilidade em ' . $e(date('d/m/Y', strtotime($l['date']))) . '.</p>
+<p style="margin-top:48px">Recebi,&nbsp;&nbsp;________________________________</p>';
+    }
+
+    // ------------------------------------------------------------------ transferências bancárias
+
+    /**
+     * Lista das transferências dos salários líquidos de um processamento: uma por trabalhador com líquido > 0.
+     * Os que não têm IBAN/NIB ficam de fora (a pagar por outro meio) e são indicados à parte.
+     */
+    public static function transfers(Db $db, int $runId): array
+    {
+        $r = self::get($db, $runId);
+        $ok = [];
+        $missing = [];
+        foreach ($r['lines'] as $l) {
+            if ((int) $l['net_cents'] <= 0) {
+                continue;
+            }
+            if (!$l['iban']) {
+                $missing[] = ['name' => $l['name'], 'amount' => (int) $l['net_cents']];
+                continue;
+            }
+            $ok[] = ['name' => $l['name'], 'nif' => $l['nif'], 'iban' => $l['iban'], 'amount' => (int) $l['net_cents']];
+        }
+        return ['year' => (int) $r['year'], 'month' => (int) $r['month'], 'reference' => sprintf('Salario %02d/%d', $r['month'], $r['year']),
+            'company_iban' => (string) ($db->meta('company_bank') ?? ''), 'transfers' => $ok, 'missing' => $missing,
+            'total' => array_sum(array_column($ok, 'amount')), 'count' => count($ok)];
+    }
+
+    /**
+     * Ficheiro CSV das transferências (separador ";", decimais com vírgula, UTF-8 com BOM, abre no Excel).
+     * Cada banco tem o seu formato de ficheiro de pagamentos em lote: este é um formato simples para importar ou copiar no homebanking.
+     */
+    public static function transfersCsv(Db $db, int $runId): string
+    {
+        $t = self::transfers($db, $runId);
+        if (!$t['transfers']) {
+            throw new UserError('Nenhum trabalhador deste processamento tem IBAN/NIB na ficha.');
+        }
+        $q = static fn(string $v) => '"' . str_replace('"', '""', $v) . '"';
+        $lines = ['Nome;NIF;IBAN/NIB;Valor;Descritivo'];
+        foreach ($t['transfers'] as $x) {
+            $lines[] = implode(';', [$q($x['name']), $q((string) $x['nif']), $q($x['iban']), number_format($x['amount'] / 100, 2, ',', ''), $q($t['reference'])]);
+        }
+        $lines[] = implode(';', [$q('Total (' . $t['count'] . ')'), '', '', number_format($t['total'] / 100, 2, ',', ''), '']);
+        return "\u{FEFF}" . implode("\r\n", $lines) . "\r\n";
     }
 }
