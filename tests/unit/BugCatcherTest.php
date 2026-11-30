@@ -181,12 +181,17 @@ return [
         foreach ($cases as $name => $code) {
             $script = "$dir/$name.php";
             file_put_contents($script, "<?php require $boot;\n$code\n");
-            $cmd = escapeshellarg(PHP_BINARY) . ' -d display_errors=0 -d log_errors=0 ' . escapeshellarg($script) . ' 2>&1';
+            // o mesmo php.ini e pasta de extensões do processo de testes (no Windows o PHP portátil não as encontra sozinho)
+            $ini = php_ini_loaded_file();
+            $cmd = escapeshellarg(PHP_BINARY) . ($ini ? ' -c ' . escapeshellarg($ini) : '')
+                . (ini_get('extension_dir') ? ' -d extension_dir=' . escapeshellarg((string) ini_get('extension_dir')) : '')
+                . ' -d display_errors=0 -d log_errors=0 ' . escapeshellarg($script) . ' 2>&1';
             putenv("IDEIA_DATA_DIR=$dir");
             exec($cmd, $out);
             putenv('IDEIA_DATA_DIR');
         }
-        $lines = file("$dir/erros/fila.jsonl", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        $lines = is_file("$dir/erros/fila.jsonl") ? (file("$dir/erros/fila.jsonl", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
+        check($lines !== [], 'nenhum erro na fila; saída do PHP: ' . implode(' | ', array_slice($out, 0, 5)));
         $classes = array_map(static fn($l) => json_decode($l, true)['exception']['class'], $lines);
         same(['PHP Warning', 'RuntimeException', 'Error', 'PHP Fatal error'], $classes);
         same('cli', json_decode($lines[1], true)['context']);

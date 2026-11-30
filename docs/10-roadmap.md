@@ -66,6 +66,16 @@ Lacunas do relatório de testes funcionais (ver [fiscalidade e pessoal](18-fisca
 - Módulo Pessoal: trabalhadores, processamento simplificado de salários, lançamento, pagamento, recibo e mapa INPS/IRPS.
 - Estimativa de IRPC antes do fecho.
 
+## Feito — versão 0.10 (Pessoal)
+
+Ver [plano e regras](20-pessoal-v0.10-plano.md) e [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md). Esquema v14.
+- IRPS pela tabela de retenção (fórmula taxa × R − parcela a abater, editável nos Parâmetros fiscais, copiada para cada processamento, "Atualizar taxas"); taxa fixa por trabalhador como alternativa.
+- Tipos de abono com incidência de INPS e IRPS e retenção autónoma (subsídios de férias e de Natal, prémios); abonos fixos na ficha e abonos do mês.
+- Obrigações do dia 15 (INPS e IRPS) com data-limite, estado e pagamento ligado (D 245 / D 242); folha de remunerações (FOS) de apoio em Excel.
+- Avisos: vencimento abaixo do salário mínimo, NIF e n.º de INPS em falta.
+- Botão "Preencher com os valores publicados" nos Parâmetros fiscais (nunca grava sozinho).
+- Recibos e entrega: recibo por email (como nas vendas, sem SMTP), todos os recibos num só PDF, ficheiro das transferências bancárias (CSV/Excel), email e IBAN/NIB verificado na ficha.
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |
@@ -91,7 +101,7 @@ A geração dos DFE e o envio pelo Middleware existem desde a v0.5. Falta a homo
 - Cópias `.ideia` encriptadas (AES-256-GCM) feitas na v0.9.1. O ficheiro de trabalho continua em claro (ver [13-avaliacao-qualidade](13-avaliacao-qualidade.md)).
 - Migrações de esquema automáticas e testadas.
 - Módulos: centros de custo (campo `cost_center` já existe), declarações (Modelo 1B, IUR/IRPC) com exportação, tabelas de retenção de IRPS.
-- Resolvidos na v0.9.2 (relatório de testes): A7, N4/H4, N5, D3, N10, N11 e N6 (ver [BUG_REPORT_2026-11-29_avisos](BUG_REPORT_2026-11-29_avisos.md)). Ainda abertos: descrição dos motivos do art.º 65.º do CIVA nas notas de crédito (precisa do texto legal), juros de mora numa ND com conta própria (N8), nota de crédito sobre despesa paga (N7), fatura na venda de imobilizado (H11), ficha do bem a partir da fatura (E1), dígito de controlo do NIF (sem algoritmo oficial conhecido).
+- Resolvidos na v0.10.1 (relatório de testes): A7, N4/H4, N5, D3, N10, N11 e N6 (ver [BUG_REPORT_2026-11-29_avisos](BUG_REPORT_2026-11-29_avisos.md)). Ainda abertos: descrição dos motivos do art.º 65.º do CIVA nas notas de crédito (precisa do texto legal), juros de mora numa ND com conta própria (N8), nota de crédito sobre despesa paga (N7), fatura na venda de imobilizado (H11), ficha do bem a partir da fatura (E1), dígito de controlo do NIF (sem algoritmo oficial conhecido).
 - Sincronização opcional de cópias para uma pasta na cloud escolhida pelo utilizador.
 
 ## Melhorias técnicas conhecidas

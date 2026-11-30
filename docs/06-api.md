@@ -198,7 +198,7 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `auth.disable` | POST | `password` — apaga os utilizadores e desliga os acessos (contabilista) |
 | `system.check` | GET | — verificações da instalação, com instruções de correção |
 
-Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:false, auth:true}` e o browser mostra o ecrã de entrada. Uma ação fora do perfil (ver [utilizadores](17-utilizadores.md)) responde com erro: "Só leitura…" ou "…reservada ao contabilista". Desde a v0.9.2 `sales.cancel`, `entries.reverse` e `efatura.exclude` são só do contabilista. As ações do imobilizado (`assets.*`) estão em [16-imobilizado](16-imobilizado.md#api).
+Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:false, auth:true}` e o browser mostra o ecrã de entrada. Uma ação fora do perfil (ver [utilizadores](17-utilizadores.md)) responde com erro: "Só leitura…" ou "…reservada ao contabilista". Desde a v0.10.1 `sales.cancel`, `entries.reverse` e `efatura.exclude` são só do contabilista. As ações do imobilizado (`assets.*`) estão em [16-imobilizado](16-imobilizado.md#api).
 
 ## Relatórios e IVA
 

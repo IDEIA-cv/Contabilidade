@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 13;
+    public const SCHEMA_VERSION = 14;
 
     public PDO $pdo;
     public string $path;
@@ -107,6 +107,26 @@ final class Db
             $add('payroll_lines', ['irps_manual' => 'INTEGER NOT NULL DEFAULT 0']);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
+        if ($v < 14) {
+            // v14: pessoal — IRPS pela tabela (fórmula), tipos de abono com incidência de INPS/IRPS, bases guardadas na linha,
+            // tabela copiada para o processamento e pagamentos das obrigações do dia 15 (INPS e IRPS).
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $add = function (string $table, array $cols): void {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            };
+            $add('employees', ['irps_mode' => "TEXT NOT NULL DEFAULT 'tabela'", 'email' => 'TEXT']);
+            $add('payroll_runs', ['irps_table' => 'TEXT', 'inps_payment_entry_id' => 'INTEGER REFERENCES entries(id)', 'irps_payment_entry_id' => 'INTEGER REFERENCES entries(id)']);
+            $add('payroll_lines', ['inps_base_cents' => 'INTEGER NOT NULL DEFAULT 0', 'irps_base_cents' => 'INTEGER NOT NULL DEFAULT 0', 'irps_separate_base_cents' => 'INTEGER NOT NULL DEFAULT 0']);
+            Payroll::seedItems($this);
+            Payroll::migrateV14($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        Payroll::seedItems($this);
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchase_iud ON purchase_docs(iud) WHERE iud IS NOT NULL');
         // índice criado aqui (e não no schema.sql) porque a coluna iud só existe depois da migração v8
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_sales_iud ON sales_docs(iud) WHERE iud IS NOT NULL');

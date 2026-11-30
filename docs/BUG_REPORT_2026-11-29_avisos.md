@@ -1,4 +1,4 @@
-# Avisos do relatório de testes funcionais (v0.9.0) — correção na v0.9.2
+# Avisos do relatório de testes funcionais (v0.9.0) — correção na v0.10.1
 
 O relatório de 28/11/2026 deixou 12 avisos. Foram confirmados todos no código e resolvidos os 7 com mais impacto para quem usa a aplicação.
 
