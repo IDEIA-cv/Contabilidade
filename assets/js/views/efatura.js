@@ -55,7 +55,7 @@ async function renderQueue(box, ov, ctx) {
     <div class="card">
       <div class="toolbar" style="justify-content:space-between;margin-bottom:8px">
         <span class="small muted">${res.since ? `Comunicação desde ${fmtDate(res.since)}. Documentos anteriores ficam como "Não comunicar".` : ''}</span>
-        <span class="toolbar"><button id="exclude">Não comunicar</button><button id="restore">Repor na fila</button>
+        <span class="toolbar"><button id="exclude" data-admin>Não comunicar</button><button id="restore" data-admin>Repor na fila</button>
           <button id="send-sel" ${ov.enabled ? '' : 'disabled'}>Enviar selecionados</button><button class="primary" id="send-all" ${ov.enabled && c.pendente ? '' : 'disabled'}>Enviar todos por comunicar</button></span></div>
       <div class="table-wrap"><table id="ef-docs"><caption class="sr-only">Documentos fiscais e estado na e-Fatura</caption>
         <thead><tr><th><input type="checkbox" id="all" aria-label="Selecionar todos"></th><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th>Estado</th><th>Resposta / erro</th><th></th></tr></thead>

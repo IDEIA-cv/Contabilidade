@@ -195,6 +195,9 @@ function quickCustomer(onSaved) {
 
 // =========================================================================== editor de rascunhos
 
+// o que já foi escrito passa para o novo tipo quando se muda o tipo de documento num documento novo
+let carry = null;
+
 async function renderEditor({ view, query }, doc) {
   const T = META.types;
   const type = doc ? doc.type : (CREATABLE.includes(query.type) ? query.type : 'FT');
@@ -203,7 +206,8 @@ async function renderEditor({ view, query }, doc) {
   const [custs, items] = await Promise.all([customers(), api.get('items.list')]);
   const itemByLabel = Object.fromEntries(items.map((i) => [`${i.code} — ${i.name}`, i]));
   const custByLabel = Object.fromEntries(custs.map((c) => [custLabel(c), c]));
-  const d = doc || { type, date: today(), lines: [], payment_method: PAID_NOW.includes(type) ? 'NU' : '' };
+  const d = doc || { type, date: today(), lines: [], payment_method: PAID_NOW.includes(type) ? 'NU' : '', ...(carry || {}) };
+  carry = null;
   const paidNow = PAID_NOW.includes(type);
   const isNote = type === 'NC' || type === 'ND';
   const curCust = custs.find((c) => String(c.id) === String(d.third_party ?? query.party));
@@ -232,7 +236,7 @@ async function renderEditor({ view, query }, doc) {
       ${paidNow ? `<label>Meio de pagamento<select name="payment_method">${Object.entries(META.payment_methods).map(([k, v]) => `<option value="${k}" ${d.payment_method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         ${cashSelect(META, d.payment_method, d.cash_account)}` : ''}
       ${isGuide ? `<label>Local de entrega<input name="delivery_place" value="${esc(d.delivery_place || '')}"></label>` : ''}
-      ${isNote ? `<label class="wide">Motivo de emissão (art.º 65.º do CIVA)<select name="issue_reason"><option value="">Escolha o motivo…</option>${Object.entries(META.issue_reasons).filter(([, v]) => v[1].split(',').includes(type)).map(([k, v]) => `<option value="${k}" ${String(d.issue_reason || '') === k ? 'selected' : ''}>${esc(v[0])}</option>`).join('')}</select><span class="small muted">Obrigatório na e-Fatura.</span></label>` : ''}
+      ${isNote ? `<label class="wide">Motivo de emissão (art.º 65.º do CIVA)<select name="issue_reason"><option value="">Escolha o motivo…</option>${Object.entries(META.issue_reasons).filter(([, v]) => v[1].split(',').includes(type)).map(([k, v]) => `<option value="${k}" ${String(d.issue_reason || '') === k ? 'selected' : ''}>${esc(v[0])}</option>`).join('')}</select><span class="small muted">Obrigatório na e-Fatura. Os números são os do art.º 65.º do Código do IVA (regularizações); em caso de dúvida sobre qual escolher, confirme com o contabilista.</span></label>` : ''}
       <label>Referência do cliente<input name="reference" value="${esc(d.reference || '')}" placeholder="N.º de encomenda (opcional)"></label>
       ${['FT', 'FR', 'TV', 'ND'].includes(type) ? `<label>Retenção na fonte (%)<input name="withholding_pct" class="num" inputmode="decimal" value="${Number(d.lines?.find((l) => l.line_type !== 'D')?.withholding_bp) ? (d.lines.find((l) => l.line_type !== 'D').withholding_bp / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="small muted">feita pelo cliente (ex.: serviços)</span></label>` : ''}
       ${!isGuide && type !== 'RC' ? `<label>Outra moeda (informativa)<input name="fx_currency" class="mono" maxlength="3" value="${esc(d.fx_currency || '')}" placeholder="EUR, USD…"></label>
@@ -257,7 +261,20 @@ async function renderEditor({ view, query }, doc) {
 
   const head = view.querySelector('#head');
   bindCashSelect(head, META);
-  head.querySelector('[name=type]').onchange = (e) => go(cpath('vendas/novo?type=' + e.target.value));
+  head.querySelector('[name=type]').onchange = (e) => {
+    try {
+      const h = formData(head);
+      carry = {
+        date: h.date || today(), third_party: custByLabel[h.customer]?.id ?? null, customer_name: h.customer_name || '', customer_nif: h.customer_nif || '',
+        reference: h.reference || '', notes: view.querySelector('#notes').value,
+        lines: readLines().filter((l) => l.line_type !== 'D' && (l.description || l.item_id || l.price)).map((l) => ({
+          item_id: l.item_id, account: l.account, unit: l.unit, description: l.description, qty_milli: toMilli(l.qty) || 1000,
+          price_cents: Number.isNaN(toCents(l.price)) ? undefined : toCents(l.price), discount_bp: toBp(l.discount) || 0, vat_code: l.vat_code, exemption: l.exemption,
+        })),
+      };
+    } catch { carry = null; }
+    go(cpath('vendas/novo?type=' + e.target.value + (carry?.third_party ? '&party=' + carry.third_party : '')));
+  };
   const custInput = head.querySelector('[name=customer]');
   const custHint = view.querySelector('#cust-hint');
   const showCust = () => {
@@ -576,7 +593,7 @@ async function renderDoc(ctx, id) {
       ${d.can_convert.map((t) => `<button data-convert="${t}">${t === 'ND' ? 'Emitir nota de débito' : `Converter em ${esc(T[t].name.toLowerCase())}`}</button>`).join('')}
       ${canCredit ? '<button id="credit">Emitir nota de crédito</button>' : ''}
       ${d.type !== 'RC' ? '<button id="copy">Duplicar</button>' : ''}
-      ${d.cancel_block ? '' : '<button id="cancel" class="danger">Anular documento</button>'}</div>
+      ${d.cancel_block ? '' : '<button id="cancel" class="danger" data-admin>Anular documento</button>'}</div>
       <p class="small muted">${d.cancel_block ? `${esc(d.cancel_block)}` : (canCredit ? 'Para corrigir valores ou registar uma devolução, emita uma nota de crédito. Anule apenas um documento emitido por engano, antes de o comunicar à DNRE e de apurar o IVA do mês.' : 'Anule apenas se o documento foi emitido por engano.')}</p></div>` : ''}`;
 
   view.querySelector('#print').onclick = () => openPrint(d.id);
@@ -653,7 +670,7 @@ function payDialog(d, done) {
     body: `<p>Valor em dívida: <b>${money(d.open_cents)}</b>${d.receipts?.length ? ` · já recebido ${money(d.receipts.filter((r) => r.status !== 'anulado').reduce((a, r) => a + Number(r.amount_cents), 0))} em ${d.receipts.filter((r) => r.status !== 'anulado').length} recibo(s)` : ''}.</p>
       <p class="small muted">Se o cliente pagou só uma parte, indique esse valor: pode emitir mais recibos até a fatura ficar paga. O valor não pode passar do que está em dívida. O recebimento é registado na contabilidade.</p>
       <div class="form">
-        <label>Data do pagamento<input type="date" name="date" value="${today()}"></label>
+        <label>Data do pagamento<input type="date" name="date" value="${today().startsWith(String(state.year)) && today() >= d.date ? today() : d.date}"></label>
         <label>${d.fx_currency ? 'Valor da fatura a liquidar' : 'Valor recebido'}<input name="amount" class="num" inputmode="decimal" value="${money(d.open_cents)}"></label>
         <label>Meio de pagamento<select name="payment_method">${Object.entries(META.payment_methods).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         ${cashSelect(META, 'NU')}

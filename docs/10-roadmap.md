@@ -107,7 +107,7 @@ A geração dos DFE e o envio pelo Middleware existem desde a v0.5. Falta a homo
 - Cópias `.ideia` encriptadas (AES-256-GCM) feitas na v0.9.1. O ficheiro de trabalho continua em claro (ver [13-avaliacao-qualidade](13-avaliacao-qualidade.md)).
 - Migrações de esquema automáticas e testadas.
 - Módulos: centros de custo (campo `cost_center` já existe), declarações (Modelo 1B, IUR/IRPC) com exportação, tabelas de retenção de IRPS.
-- Ainda abertos do relatório de testes: reporte do crédito de IVA do mês anterior no mapa (D3), ficha do bem criada a partir da fatura (E1), dígito de controlo do NIF, leitura de "1.500" como 1,50 (A7).
+- Resolvidos na v0.11.1 (relatório de testes): A7, N4/H4, N5, D3, N10, N11 e N6 (ver [BUG_REPORT_2026-11-29_avisos](BUG_REPORT_2026-11-29_avisos.md)). Ainda abertos: descrição dos motivos do art.º 65.º do CIVA nas notas de crédito (precisa do texto legal), juros de mora numa ND com conta própria (N8), nota de crédito sobre despesa paga (N7), fatura na venda de imobilizado (H11), ficha do bem a partir da fatura (E1), dígito de controlo do NIF (sem algoritmo oficial conhecido).
 - Sincronização opcional de cópias para uma pasta na cloud escolhida pelo utilizador.
 
 ## Melhorias técnicas conhecidas

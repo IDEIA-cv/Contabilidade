@@ -424,7 +424,7 @@ final class Ledger
                 throw new UserError("O exercício {$e['fiscal_year']} está fechado.");
             }
             if ($fy['locked_until'] && $e['date'] <= $fy['locked_until']) {
-                throw new UserError("O período até {$fy['locked_until']} está bloqueado.");
+                throw new UserError('O período até ' . date('d/m/Y', strtotime((string) $fy['locked_until'])) . ' está bloqueado.');
             }
             if (count($e['lines']) < 2) {
                 throw new UserError('Um lançamento precisa de pelo menos duas linhas.');

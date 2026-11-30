@@ -40,7 +40,7 @@ return [
         Auth::actAs(null);
         same(false, Auth::status()['enabled']);
         same('admin', Auth::role(), 'sem acessos, quem usa é administrador');
-        throws(fn() => Auth::setup('ana', 'Ana', '123'), 'pelo menos 6');
+        throws(fn() => Auth::setup('ana', 'Ana', '123'), 'pelo menos 8');
         throws(fn() => Auth::setup('com espaço', 'X', 'segredo-forte'), 'Nome de utilizador inválido');
         Auth::setup('ana', 'Ana Contabilista', 'segredo-forte');
         same(true, Auth::enabled());
@@ -91,6 +91,10 @@ return [
         check(str_contains(callApi('auth.users')['error'] ?? '', 'reservada ao contabilista'));
         throws(fn() => Auth::saveUser(['username' => 'novo', 'role' => 'admin', 'password' => 'segredo-forte']), 'Só o administrador');
         same('rui', $db->value("SELECT user FROM audit_log WHERE action LIKE 'artigo%' ORDER BY id DESC LIMIT 1"), 'autor no registo de auditoria');
+        // N10: operações fiscais irreversíveis reservadas ao contabilista
+        foreach (['sales.cancel' => ['id' => 1, 'reason' => 'x'], 'entries.reverse' => ['id' => 1], 'efatura.exclude' => ['ids' => '1', 'exclude' => '1']] as $act => $body) {
+            check(str_contains(callApi($act, ['c' => $c], 'POST', $body, $h)['error'] ?? '', 'reservada ao contabilista'), "$act reservado ao contabilista");
+        }
 
         Auth::logout();
         Auth::login('lia', 'leitura-1');

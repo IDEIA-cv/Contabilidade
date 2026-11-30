@@ -77,7 +77,7 @@ final class EfaturaReceived
         if (!$doc) {
             throw new UserError('Documento sem conteúdo.');
         }
-        $dec = static fn($v) => Money::toCents(str_replace(',', '.', trim((string) $v)) ?: '0');
+        $dec = static fn($v) => Money::fromDecimal(str_replace(',', '.', trim((string) $v)) ?: '0');
         $lines = [];
         foreach ($doc->Lines->Line ?? [] as $l) {
             $tax = $l->Tax;

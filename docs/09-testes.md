@@ -33,13 +33,14 @@ php tests/run.php
 | `InventoryTest.php` | Apuramento do CMVMC: compras → inventário → custo, validações, apuramentos sucessivos, anular o último, fecho exige o apuramento, inventário passa para o ano seguinte |
 | `RulesTest.php` | Regras da revisão por módulo: IVA não apurado duas vezes, código de conta, datas de recibos, notas e pagamentos, proteções do imobilizado, regras dos utilizadores |
 | `PagingTest.php` | Extrato e diário paginados iguais à versão completa |
+| `WarningsTest.php` | Avisos do relatório de testes (v0.11.1): balanço por terceiro e caixa negativa, painel igual à lista de dívidas, crédito de IVA do período anterior, restauro (ficheiro cortado, cadeia quebrada, nome repetido), palavras-passe fracas e registo de acessos |
 | `ImportStatsTest.php` | SAF-T (pré-visualização, conflitos, importação com abertura), CSV (erros e tudo-ou-nada), exportação SAF-T, painel, rácios, orçamento, fórmulas |
 
 | `RecurringTest.php` | Avenças (datas dos períodos e último dia do mês, textos {mes}/{ano}/{periodo}, validação como numa fatura sem deixar rascunhos, gerar períodos em atraso sem duplicar, emitir, data de fim, erros por avença) e lembretes de cobrança (faturas vencidas, nível que sobe, um registo por dia, carta) |
 
 | `ConcurrencyTest.php` | 4 processos PHP a emitir faturas ao mesmo tempo no mesmo ficheiro: nenhuma falha, numeração seguida e cadeia de integridade válida |
 
-Estado atual: **114 testes, todos a passar** (v0.11.0).
+Estado atual: **121 testes, todos a passar** (v0.11.1).
 
 ## Teste no browser (Playwright)
 
