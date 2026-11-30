@@ -24,13 +24,16 @@ export function mailtoHref(to, subject, body) {
 
 /**
  * Janela "Enviar por email": 1. guardar o PDF (openPdf abre a impressão), 2. abrir o email preenchido; ou copiar a mensagem (webmail).
- * @param {{to:string, subject:string, body:string, openPdf:() => void, missing?:string, placeholder?:string, title?:string}} o
+ * @param {{to:string, subject:string, body:string, openPdf:(body:string) => void, missing?:string, placeholder?:string, title?:string, intro?:string, onSent?:() => void, wide?:boolean}} o
  *   missing: HTML (texto fixo, já escapado) mostrado quando não há destinatário na ficha.
+ *   intro: HTML (já escapado) mostrado no topo da janela. onSent: chamado quando o email é aberto ou a mensagem copiada.
+ *   openPdf recebe a mensagem atual (para documentos que a repetem, como a carta de cobrança).
  */
-export function sendByEmail({ to = '', subject, body, openPdf, missing = '', placeholder = 'email@exemplo.cv', title = 'Enviar por email' }) {
+export function sendByEmail({ to = '', subject, body, openPdf, missing = '', placeholder = 'email@exemplo.cv', title = 'Enviar por email', intro = '', onSent = null, wide = false }) {
   const m = modal({
     title,
-    body: `<p class="small muted" style="margin-top:0">Não precisa de configurar nada: o programa prepara a mensagem e abre o seu programa de email (Outlook, Mail, Thunderbird…). Só tem de anexar o PDF.</p>
+    wide,
+    body: `${intro}<p class="small muted" style="margin-top:0">Não precisa de configurar nada: o programa prepara a mensagem e abre o seu programa de email (Outlook, Mail, Thunderbird…). Só tem de anexar o PDF.</p>
       <div class="form">
         <label class="wide">Para<input name="to" type="email" multiple value="${esc(to)}" placeholder="${esc(placeholder)}" autocomplete="off"></label>
         ${missing ? `<p class="small muted wide" style="margin:0">${missing}</p>` : ''}
@@ -48,16 +51,18 @@ export function sendByEmail({ to = '', subject, body, openPdf, missing = '', pla
   });
   const val = (n) => m.el.querySelector(`[name=${n}]`).value;
   m.el.querySelector('[data-close-link]')?.addEventListener('click', () => m.close());
-  m.el.querySelector('#em-pdf').onclick = () => { openPdf(); m.el.querySelector('#st-pdf').classList.add('done'); m.el.querySelector('#em-open').focus(); };
+  m.el.querySelector('#em-pdf').onclick = () => { openPdf(val('body')); m.el.querySelector('#st-pdf').classList.add('done'); m.el.querySelector('#em-open').focus(); };
   m.el.querySelector('#em-open').onclick = () => {
     const input = m.el.querySelector('[name=to]');
     if (val('to').trim() && !input.checkValidity()) { toast('O email do destinatário não parece válido. Confirme-o.', 'bad'); input.focus(); return; }
     window.location.href = mailtoHref(val('to'), val('subject'), val('body'));
     m.el.querySelector('#st-mail').classList.add('done');
+    onSent?.();
   };
   m.el.querySelector('#em-copy').onclick = async () => {
     const ok = await copyText(`Para: ${val('to')}\nAssunto: ${val('subject')}\n\n${val('body')}`);
     toast(ok ? 'Mensagem copiada. Cole-a num email novo e anexe o PDF.' : 'Não foi possível copiar. Selecione o texto da mensagem e copie-o.', ok ? 'good' : 'bad');
+    if (ok) onSent?.();
   };
   return m;
 }

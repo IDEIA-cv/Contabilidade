@@ -181,6 +181,13 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `payroll.post` / `payroll.unpost` / `payroll.delete` | POST | `id` |
 | `payroll.pay` | POST | `id`, `date`, `payment_method`, `cash_account?` |
 | `payroll.payslip` | GET | `line` — recibo de vencimento (HTML) |
+| `recurring.list` / `recurring.get` / `recurring.summary` | GET | `as_of?` / `id` / — avenças, histórico e resumo do Painel |
+| `recurring.save` / `recurring.delete` | POST | `id?`, `name`, `third_party`, `doc_type`, `frequency`, `next_date`, `end_date?`, `due_days?`, `payment_method?`, `notes?`, `active`, `lines` / `id` |
+| `recurring.generate` | POST | `date?` (hoje ou anterior), `ids?`, `issue?` — gera os períodos por faturar; devolve `created` e `errors` |
+| `recurring.issue` | POST | `ids?` — emite os rascunhos gerados por avenças |
+| `reminders.preview` / `reminders.summary` | GET | `party`, `date?`, `level?` — lembrete proposto / clientes por lembrar |
+| `reminders.record` | POST | `third_party`, `level?`, `channel` (`email`/`carta`), `date?` |
+| `reminders.print` | GET | `party`, `level?`, `body?`, `autoprint?` — carta de cobrança (HTML) |
 
 ## Acesso e diagnóstico
 
@@ -198,7 +205,7 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `auth.disable` | POST | `password` — apaga os utilizadores e desliga os acessos (contabilista) |
 | `system.check` | GET | — verificações da instalação, com instruções de correção |
 
-Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:false, auth:true}` e o browser mostra o ecrã de entrada. Uma ação fora do perfil (ver [utilizadores](17-utilizadores.md)) responde com erro: "Só leitura…" ou "…reservada ao contabilista". Desde a v0.10.1 `sales.cancel`, `entries.reverse` e `efatura.exclude` são só do contabilista. As ações do imobilizado (`assets.*`) estão em [16-imobilizado](16-imobilizado.md#api).
+Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:false, auth:true}` e o browser mostra o ecrã de entrada. Uma ação fora do perfil (ver [utilizadores](17-utilizadores.md)) responde com erro: "Só leitura…" ou "…reservada ao contabilista". Desde a v0.11.1 `sales.cancel`, `entries.reverse` e `efatura.exclude` são só do contabilista. As ações do imobilizado (`assets.*`) estão em [16-imobilizado](16-imobilizado.md#api).
 
 ## Relatórios e IVA
 

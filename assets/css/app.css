@@ -98,7 +98,7 @@ tr.selected td { background: var(--primary-soft); }
 .crumbs { flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumbs b { color: var(--text); }
 .topbar-right { display: flex; gap: 8px; align-items: center; }
-.content { padding: 24px; max-width: 1400px; width: 100%; }
+.content { padding: 24px; width: 100%; min-width: 0; }
 .menu-btn { display: none; }
 
 /* componentes */
@@ -108,7 +108,7 @@ tr.selected td { background: var(--primary-soft); }
 .grid > * { min-width: 0; }
 .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); cursor: default; }
 .kpi[data-href] { cursor: pointer; }
 .kpi[data-href]:hover { border-color: var(--primary); }

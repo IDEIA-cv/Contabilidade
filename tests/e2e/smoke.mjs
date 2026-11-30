@@ -134,6 +134,7 @@ await page.selectOption('#theme-select', 'auto');
 await visit(`${c}/vendas?pay=aberto`, '18-vendas-por-receber', 'table#list');
 await visit(`${c}/artigos`, '19-artigos', '#rows tr[data-id]');
 await visit(`${c}/dividas`, '19-dividas', 'table#debtors tbody tr');
+await visit(`${c}/avencas`, '19-avencas', 'table#t-rec tbody tr');
 await visit(`${c}/cliente/1`, '19-cliente', '#t-open');
 await visit(`${c}/terceiro/6?tab=extrato`, '19-fornecedor-extrato', '#t-st tbody tr');
 
