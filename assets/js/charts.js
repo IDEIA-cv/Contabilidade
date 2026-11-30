@@ -29,7 +29,8 @@ function niceScale(min, max, ticks = 5) {
  * opts: { labels, series: [{name, values, color}], line: {name, values, color}, onClick(index, seriesIndex), height }
  */
 export function barChart(el, opts) {
-  const W = 760, H = opts.height || 260, L = 64, R = 12, T = 12, B = 28;
+  // largura real do contentor (mín. 760): em ecrãs largos o gráfico alarga em vez de ampliar o texto
+  const W = Math.max(760, Math.round(el.clientWidth || 0)), H = opts.height || 260, L = 64, R = 12, T = 12, B = 28;
   const all = [...opts.series.flatMap((s) => s.values), ...(opts.line ? opts.line.values : []), 0].filter((v) => v !== null && v !== undefined);
   const ticks = niceScale(Math.min(...all), Math.max(...all));
   const lo = ticks[0], hi = ticks[ticks.length - 1];
