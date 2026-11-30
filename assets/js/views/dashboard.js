@@ -9,7 +9,7 @@ const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: '
 export async function render({ view }) {
   setCrumbs('Painel');
   const y = state.year;
-  const [d, costs, top, info, sales, items, buys] = await Promise.all([
+  const [d, costs, top, info, sales, items, buys, rec, rem] = await Promise.all([
     api.get('stats.dashboard', { year: y }),
     api.get('stats.costs', { year: y }),
     api.get('stats.top', { year: y, kind: 'C', limit: 5 }),
@@ -17,6 +17,8 @@ export async function render({ view }) {
     api.get('sales.summary', { year: y }),
     api.get('items.list'),
     api.get('purchases.summary', { year: y }),
+    api.get('recurring.summary'),
+    api.get('reminders.summary'),
   ]);
   // primeiros passos para quem começa a faturar: dados da empresa, artigos, primeira fatura
   const steps = [
@@ -31,6 +33,9 @@ export async function render({ view }) {
       <div class="toolbar"><a class="btn primary" href="#/${cpath('vendas/novo?type=FT')}">Nova fatura</a><a class="btn" href="#/${cpath('vendas/novo?type=OR')}">Novo orçamento</a><a class="btn" href="#/${cpath('lancamento/novo')}">Novo lançamento</a></div></div>
     ${pending.length ? `<div class="card"><h2>Primeiros passos</h2><ol class="steps">${steps.map(([done, label, href]) => `<li class="${done ? 'done' : ''}">${done ? '✓ ' : ''}<a href="#/${cpath(href)}">${esc(label)}</a></li>`).join('')}</ol></div>` : ''}
     ${sales.open ? `<div class="alert ${sales.overdue ? 'warn' : 'info'}">Tem ${money(sales.open)} por receber de clientes${sales.overdue ? `, dos quais <b>${money(sales.overdue)} vencidos</b>` : ''}. <a href="#/${cpath('dividas')}">Ver dívidas de clientes</a></div>` : ''}
+    ${rec.periods ? `<div class="alert warn">Há <b>${rec.periods} fatura(s) de avenças</b> por gerar (${rec.due} avença(s)). <a href="#/${cpath('avencas')}">Gerar as faturas das avenças</a></div>` : ''}
+    ${rec.drafts ? `<div class="alert info">Há ${rec.drafts} documento(s) de avenças em rascunho por emitir. <a href="#/${cpath('avencas')}">Ver avenças</a></div>` : ''}
+    ${rem.due ? `<div class="alert warn">${rem.due} cliente(s) com faturas vencidas (${money(rem.overdue_cents)}) não recebem um lembrete há mais de ${rem.after_days} dias. <a href="#/${cpath('dividas?overdue=1')}">Enviar lembretes de cobrança</a></div>` : ''}
     ${buys.overdue || buys.week ? `<div class="alert ${buys.overdue ? 'warn' : 'info'}">${buys.overdue ? `Tem <b>${money(buys.overdue)}</b> de faturas de fornecedores vencidas` : ''}${buys.overdue && buys.week ? ' e ' : ''}${buys.week ? `${buys.overdue ? '' : 'Tem '}${money(buys.week)} a pagar nos próximos 7 dias` : ''}. <a href="#/${cpath('pagamentos')}">Ver mapa de pagamentos</a></div>` : ''}
     ${noData ? `<div class="alert info">Ainda não há lançamentos validados em ${y}. Comece por <a href="#/${cpath('lancamento/novo')}">criar um lançamento</a> ou <a href="#/${cpath('importar')}">importar o histórico</a>.</div>` : ''}
     ${d.inventory_pending > 0 ? `<div class="alert warn">Há <b>${money(d.inventory_pending)}</b> de compras de mercadorias ou matérias por passar ao inventário: a margem bruta ainda não desconta o custo do que foi vendido. <a href="#/${cpath('exercicios')}">Fazer o apuramento do inventário</a></div>` : ''}

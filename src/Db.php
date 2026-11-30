@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 14;
+    public const SCHEMA_VERSION = 15;
 
     public PDO $pdo;
     public string $path;
@@ -126,7 +126,17 @@ final class Db
             Payroll::migrateV14($this);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
+        if ($v < 15) {
+            // v15: avenças (faturas recorrentes) e lembretes de cobrança aos clientes em atraso.
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $have = array_column($this->all('PRAGMA table_info(sales_docs)'), 'name');
+            if (!in_array('recurring_id', $have, true)) {
+                $this->pdo->exec('ALTER TABLE sales_docs ADD COLUMN recurring_id INTEGER');
+            }
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
         Payroll::seedItems($this);
+        $this->pdo->exec('CREATE INDEX IF NOT EXISTS ix_sales_recurring ON sales_docs(recurring_id) WHERE recurring_id IS NOT NULL');
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchase_iud ON purchase_docs(iud) WHERE iud IS NOT NULL');
         // índice criado aqui (e não no schema.sql) porque a coluna iud só existe depois da migração v8
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_sales_iud ON sales_docs(iud) WHERE iud IS NOT NULL');

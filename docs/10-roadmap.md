@@ -76,6 +76,12 @@ Ver [plano e regras](20-pessoal-v0.10-plano.md) e [fiscalidade e pessoal](18-fis
 - Botão "Preencher com os valores publicados" nos Parâmetros fiscais (nunca grava sozinho).
 - Recibos e entrega: recibo por email (como nas vendas, sem SMTP), todos os recibos num só PDF, ficheiro das transferências bancárias (CSV/Excel), email e IBAN/NIB verificado na ficha.
 
+## Feito — versão 0.11 (avenças e cobranças)
+
+Esquema v15. Ver [vendas](12-vendas.md#avenças-faturas-recorrentes-v011).
+- Avenças (faturas recorrentes mensais a anuais) geradas em rascunho, sem duplicar, com emissão em lote e aviso no Painel.
+- Lembretes de cobrança aos clientes em atraso em três tons, por email (sem SMTP) ou carta impressa, com registo e aviso no Painel.
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |
