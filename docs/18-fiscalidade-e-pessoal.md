@@ -15,6 +15,8 @@ Guardados em `meta` com o prefixo `fp_`. Ações `fiscal.params` (leitura) e `fi
 |-------|-------------|-----|
 | `irpc_rate_bp` | por definir | Estimativa do IRPC |
 | `inps_employee_bp`, `inps_employer_bp` | por definir | Processamento de salários (copiadas para cada processamento) |
+| `irps_table` | por definir | Tabela de retenção de IRPS: escalões `{até, taxa, parcela a abater}` e mínimo (v0.10) |
+| `min_wage_cents` | por definir | Salário mínimo nacional, para os avisos (v0.10) |
 | `acc_withholding_suffered` | 241 | Retenções sofridas (clientes que retêm) |
 | `acc_withholding_made` | 242 | Retenções feitas (a fornecedores e IRPS dos trabalhadores) |
 | `acc_fx_loss` / `acc_fx_gain` | 698 / 788 | Diferenças de câmbio desfavoráveis / favoráveis |
@@ -53,15 +55,23 @@ No recebimento ou pagamento pode indicar o valor efetivo em CVE: a diferença va
 
 Quando uma nota de crédito deixa o cliente com saldo a favor (fatura já paga), o botão **Devolver ao cliente** emite um documento interno DC (não vai à e-Fatura): débito 211, crédito caixa/banco. O valor não pode passar do saldo a favor.
 
-## Salários (módulo *Pessoal*, modelo simplificado)
+## Salários (módulo *Pessoal*)
 
-- **Trabalhadores**: nome, NIF, n.º INPS, função, vencimento base, subsídios fixos (contam ou não para INPS/IRPS), taxa de IRPS, datas de admissão e saída, IBAN.
-- **Processamento mensal** (um por mês): uma linha por trabalhador ativo. Editáveis em rascunho: base, subsídios, outros abonos, faltas, IRPS e outros descontos.
-  - INPS = taxa × (ilíquido − subsídios fora da base).
-  - IRPS = taxa da ficha × mesma base, **ou** o valor indicado à mão (`irps_manual = 1`); apagar o campo volta à taxa da ficha. A aplicação não tem as tabelas de retenção.
+Desde a v0.10 (esquema v14). Regras legais usadas e fontes: [20-pessoal-v0.10-plano.md](20-pessoal-v0.10-plano.md).
+
+- **Parâmetros fiscais**: o botão *Preencher com os valores publicados* enche os campos em branco (INPS 8,5% / 16%, tabela de retenção, salário mínimo 17 000) e mostra a fonte; só grava com *Guardar parâmetros*.
+- **Trabalhadores**: nome, NIF, n.º INPS, função, vencimento base, **abonos fixos** (por tipo), **retenção de IRPS** (tabela ou taxa fixa), datas de admissão e saída, IBAN. Avisos (não bloqueiam): base abaixo do salário mínimo, NIF ou n.º de INPS em falta.
+- **Tipos de abono** (Pessoal → Tipos de abono, perfil contabilista): conta para o INPS, conta para o IRPS, retenção autónoma. Criados por omissão: alimentação, transporte, horas extra, prémio de produtividade (autónoma), subsídio de férias (autónoma), subsídio de Natal (autónoma), outros abonos. Todos começam com INPS e IRPS marcados: altere conforme o contabilista indicar. As marcas ficam copiadas em cada abono do mês.
+- **Processamento mensal** (um por mês): uma linha por trabalhador ativo, com os abonos fixos. Editáveis em rascunho: base, abonos do mês, faltas, IRPS e outros descontos.
+  - Base de INPS = base − faltas + abonos com INPS. INPS = taxa × base.
+  - Base de IRPS do mês = base − faltas + abonos com IRPS sem retenção autónoma; base autónoma = abonos com IRPS e retenção autónoma.
+  - IRPS (tabela) = fórmula(base do mês) + fórmula(base autónoma); fórmula = taxa × R − parcela, ao centavo, ≤ 0 → 0, abaixo do mínimo → mínimo. IRPS (taxa fixa) = taxa × (base do mês + base autónoma). Um valor escrito à mão sobrepõe-se (apagar volta ao cálculo).
+  - As taxas de INPS e a tabela de IRPS ficam **copiadas** no processamento; *Atualizar taxas* volta a copiá-las e recalcula (mantém o IRPS manual).
 - **Lançamento** (diário SAL): D 632 ilíquido, D 635 INPS da entidade, C 245 INPS total, C 242 IRPS, C 238 outros descontos, C 231 líquido.
-- **Pagamento**: D 231, C caixa/banco. Depois de pago, o lançamento já não se anula.
-- **Recibo de vencimento** (HTML para imprimir) e **mapa INPS/IRPS** em Excel.
+- **Pagamento dos salários**: D 231, C caixa/banco.
+- **Obrigações do dia 15**: INPS (trabalhador + entidade) e IRPS retido de cada processamento lançado, com data-limite no dia 15 do mês seguinte (sábado, domingo e 15 de agosto passam para o dia útil seguinte; outros feriados não são considerados) e estado *por pagar*, *em atraso* ou *pago* (com "fora do prazo" se pago depois). O pagamento cria D 245 (ou D 242) / C caixa-banco.
+- Depois de pagos os salários, o INPS ou o IRPS, o processamento já não se anula.
+- **Recibo de vencimento** (cada abono, modo de IRPS e bases), **mapa INPS/IRPS** e **folha de remunerações (FOS)** em Excel. A FOS é um mapa de apoio: o formato oficial do ficheiro do INPS não foi confirmado.
 - O estorno manual do lançamento de salários é recusado: anula-se no processamento.
 
 ## Estimativa de IRPC (*Exercícios e fecho*)
@@ -73,6 +83,8 @@ O lançamento (DIV, 31/12) é D 812 / C conta de imposto, uma vez por exercício
 ## Pressupostos por confirmar com contabilista
 
 - IVA exigível na emissão da fatura de adiantamento.
-- Base de INPS/IRPS dos subsídios (a opção por trabalhador existe para cobrir os dois casos).
+- Incidência de INPS/IRPS de cada tipo de abono e limites de isenção (subsídios de refeição e transporte).
+- Fórmula de retenção do IRPS, mínimo de 100 CVE e método da retenção autónoma (a aplicação usa a mesma fórmula sobre o valor isolado).
+- Prazo do dia 15 e feriados; formato oficial da FOS.
 - Contas de diferenças de câmbio 698/788 e de imposto 241.
 - Simplificações da estimativa de IRPC acima.

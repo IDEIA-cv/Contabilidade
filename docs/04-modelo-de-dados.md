@@ -34,8 +34,12 @@ Diários. Por omissão: `ABE` abertura, `DIV` diversos, `VEN` vendas, `COM` comp
 ### `vat_codes`
 `NOR` (IVA liquidado 15 %, conta 2433), `DED` (dedutível 15 %, 2432), `ISE` (isento). `rate_bp` em pontos base (1500 = 15 %). Desde a v13: `active`, `deductible_bp` (10000 = 100 % dedutível) e `reverse_charge` (autoliquidação); códigos novos criados no ecrã Códigos de IVA.
 
+### `payroll_items`, `employee_items`, `payroll_line_items` (v14)
+
+Tipos de abono (`inps`, `irps`, `irps_separate` = retenção autónoma, `active`; não se apagam), abonos fixos da ficha e abonos de cada linha do processamento (com cópia do nome e das marcas). Colunas novas: `employees.irps_mode` (`tabela`/`taxa`), `payroll_runs.irps_table` (cópia JSON da tabela de retenção), `inps_payment_entry_id`, `irps_payment_entry_id`, e `payroll_lines.inps_base_cents`, `irps_base_cents`, `irps_separate_base_cents`. `employees.allowance_cents` passa a ser o total dos abonos fixos e `allowance_taxable` deixa de ser usado.
+
 ### `employees`, `payroll_runs`, `payroll_lines` (v13)
-Trabalhadores e processamentos de salários (um por `year`+`month`, `status` `rascunho`/`lancado`, taxas de INPS copiadas, `entry_id` e `payment_entry_id`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md#salários-módulo-pessoal-modelo-simplificado).
+Trabalhadores e processamentos de salários (um por `year`+`month`, `status` `rascunho`/`lancado`, taxas de INPS copiadas, `entry_id` e `payment_entry_id`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md#salários-módulo-pessoal).
 
 ### `entries`
 Cabeçalho do lançamento.
@@ -105,3 +109,4 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 | 11 | Imobilizado: `fixed_assets`, `fixed_asset_depreciations` (ver [imobilizado](16-imobilizado.md#dados-esquema-v11)); coluna `audit_log.user` com o autor (ver [utilizadores](17-utilizadores.md)) |
 | 12 | `entries.hash_v` e `sales_docs.hash_v` (versão do hash: 2 inclui IVA e descrição das linhas dos lançamentos e o resumo das linhas dos documentos; registos antigos ficam com 1); `sales_docs.cash_account` e `purchase_docs.cash_account` (conta de caixa/banco escolhida) |
 | 13 | `vat_codes.active`, `deductible_bp`, `reverse_charge`; retenção (`withholding_bp` nas linhas, `withholding_cents` nos documentos), `cash_cents`, `fx_currency`, `fx_rate` (e `purchase_docs.fx_total_cents`); `sales_docs.is_advance`, `sales_doc_lines.line_type` (`N`/`D`) e `advance_doc_id`; tipo de venda `DC`; tabelas `employees`, `payroll_runs`, `payroll_lines` (com `irps_manual`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md) |
+| 14 | Pessoal: `payroll_items`, `employee_items`, `payroll_line_items`; `employees.irps_mode`; `payroll_runs.irps_table`, `inps_payment_entry_id`, `irps_payment_entry_id`; bases de incidência em `payroll_lines`. A migração converte os subsídios das fichas e os abonos dos rascunhos em abonos por tipo |
