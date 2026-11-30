@@ -55,7 +55,7 @@ async function renderQueue(box, ov, ctx) {
     <div class="card">
       <div class="toolbar" style="justify-content:space-between;margin-bottom:8px">
         <span class="small muted">${res.since ? `Comunicação desde ${fmtDate(res.since)}. Documentos anteriores ficam como "Não comunicar".` : ''}</span>
-        <span class="toolbar"><button id="exclude">Não comunicar</button><button id="restore">Repor na fila</button>
+        <span class="toolbar"><button id="exclude" data-admin>Não comunicar</button><button id="restore" data-admin>Repor na fila</button>
           <button id="send-sel" ${ov.enabled ? '' : 'disabled'}>Enviar selecionados</button><button class="primary" id="send-all" ${ov.enabled && c.pendente ? '' : 'disabled'}>Enviar todos por comunicar</button></span></div>
       <div class="table-wrap"><table id="ef-docs"><caption class="sr-only">Documentos fiscais e estado na e-Fatura</caption>
         <thead><tr><th><input type="checkbox" id="all" aria-label="Selecionar todos"></th><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th>Estado</th><th>Resposta / erro</th><th></th></tr></thead>
@@ -88,7 +88,7 @@ async function renderQueue(box, ov, ctx) {
       await render(ctx);
       const o = ctx.view.querySelector('#out');
       if (o) o.innerHTML = resultsHtml(r);
-    } catch (e) { toast(e.message, 'bad'); }
+    } catch (e) { toast(e, 'bad'); }
   };
   box.querySelector('#send-sel').onclick = () => { const ids = selected(); if (!ids.length) return toast('Selecione os documentos a enviar.', 'bad'); send({ ids }); };
   box.querySelector('#send-all').onclick = async () => {
@@ -135,7 +135,7 @@ function renderSettings(box, ov, ctx) {
       <p class="small muted">O Middleware é a aplicação da DNRE instalada no seu computador. Assina os documentos com os certificados da Plataforma Eletrónica e envia-os à e-Fatura. Esta aplicação gera o XML, valida-o com o XSD oficial e entrega-o ao Middleware.</p>
       <div class="form">
         <label class="wide">Endereço do Middleware<input name="mw_url" class="mono" value="${esc(s.mw_url)}" placeholder="https://localhost:3443"></label>
-        <label class="wide">Chave de transmissor (transmitter-key)<input name="mw_key" class="mono" type="password" autocomplete="off" value="" placeholder="${s.mw_key_set ? 'guardada (escreva para substituir)' : '64 carateres, gerada no Middleware'}"></label>
+        <label class="wide">Chave de transmissor (transmitter-key)<input name="mw_key" class="mono" type="password" autocomplete="off" value="" placeholder="${s.mw_key_set ? 'guardada (escreva para substituir)' : '64 caracteres, gerada no Middleware'}"></label>
         <label style="flex-direction:row;align-items:center;gap:8px" class="wide"><input type="checkbox" name="mw_verify" ${s.mw_verify === '1' ? 'checked' : ''}> Verificar o certificado HTTPS do Middleware (desligue se o Middleware usa o certificado autoassinado de origem)</label>
         ${s.mw_key_set ? '<label style="flex-direction:row;align-items:center;gap:8px" class="wide"><input type="checkbox" name="mw_key_clear"> Apagar a chave guardada</label>' : ''}
       </div>
@@ -149,7 +149,7 @@ function renderSettings(box, ov, ctx) {
       await api.post('efatura.save', formData(form));
       toast('Configuração da e-Fatura guardada.', 'good');
       render(ctx);
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   };
   box.querySelector('#test').onclick = async () => {
     const out = box.querySelector('#test-out');
@@ -158,7 +158,7 @@ function renderSettings(box, ov, ctx) {
       await api.post('efatura.save', formData(form));
       const r = await api.post('efatura.test', {});
       out.innerHTML = `<div class="alert ${r.ok ? 'good' : 'bad'}">${esc(r.message)}</div>`;
-    } catch (err) { out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+    } catch (err) { window.IdeiaBug?.notify(err); out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
 }
 
@@ -180,14 +180,14 @@ function renderDocs(box, ov) {
         <li><b>Adesão.</b> Registe a empresa na <a href="https://pe.efatura.cv/register" target="_blank" rel="noopener">Plataforma Eletrónica</a> (PE) com o NIF e as credenciais do Portal do Contribuinte.</li>
         <li><b>Certificados.</b> Na PE peça o certificado digital de emissão (veja o PDF "Pedido de certificado digital: tipos de documentos") e indique os tipos de documento que vai emitir: FTE, FRE, TVE, RCE, NCE, NDE e DTE.</li>
         <li><b>LED e software.</b> Registe a lógica de emissão (LED) e o software de faturação. Anote o número do LED e o código do software.</li>
-        <li><b>Middleware.</b> Instale o Middleware da DNRE neste computador (ligações acima), configure o transmissor e o emissor e copie a chave de transmissor (64 carateres).</li>
+        <li><b>Middleware.</b> Instale o Middleware da DNRE neste computador (ligações acima), configure o transmissor e o emissor e copie a chave de transmissor (64 caracteres).</li>
         <li><b>Dados da empresa.</b> Confirme em <a href="#/${cpath('empresa')}">Empresa e cópias</a> o NIF, a morada, o email e o telefone (obrigatórios no documento eletrónico).</li>
         <li><b>Configuração.</b> Em <a href="#/${cpath('efatura/configurar')}">Configuração</a> indique o LED, o código do software, o endereço e a chave do Middleware, escolha o repositório <b>Teste</b> e ative a e-Fatura. Use "Testar ligação".</li>
         <li><b>Homologação.</b> Emita documentos de teste, verifique-os com o XSD e envie-os. Quando a DNRE confirmar, mude o repositório para <b>Produção</b> e indique a data de início.</li>
       </ol>
       <h3>Regras aplicadas pela aplicação</h3>
       <ul class="small">
-        <li>Cada documento fiscal recebe um IUD de 45 carateres (CV + repositório + data + NIF + LED + tipo + número + código aleatório + dígito de controlo) e um código QR para <span class="mono">pe.efatura.cv/dfe/view/IUD</span>.</li>
+        <li>Cada documento fiscal recebe um IUD de 45 caracteres (CV + repositório + data + NIF + LED + tipo + número + código aleatório + dígito de controlo) e um código QR para <span class="mono">pe.efatura.cv/dfe/view/IUD</span>.</li>
         <li>A fatura-recibo exige o NIF do cliente; para consumidor final sem NIF use o <b>talão de venda</b> (TVE), que exige identificação a partir de 20 000 ECV.</li>
         <li>As guias de entrega e de transporte partilham a mesma numeração (na e-Fatura são ambas DTE).</li>
         <li>Notas de crédito e de débito indicam o motivo (art.º 65.º do CIVA) e a fatura de origem.</li>
@@ -239,9 +239,9 @@ function renderReceived(box) {
           const r = await api.upload('efatura.received_import', f, { register: box.querySelector('#rec-register').checked ? '1' : '0' });
           toast(`${r.created} documento(s) importado(s).`, 'good');
           out.innerHTML = `<div class="alert good">${r.created} documento(s) importado(s). Os rascunhos estão em <a href="#/${cpath('compras?status=rascunho')}">Faturas de fornecedores</a>: confirme a conta de gastos e registe.</div>${receivedTable(r.rows, true)}`;
-        } catch (err) { toast(err.message, 'bad'); e.target.disabled = false; }
+        } catch (err) { toast(err, 'bad'); e.target.disabled = false; }
       };
-    } catch (err) { out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+    } catch (err) { window.IdeiaBug?.notify(err); out.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
 }
 

@@ -1,5 +1,6 @@
-// Vendas: documentos comerciais (faturas, faturas-recibo, orçamentos, pro-formas, guias, notas de crédito, recibos) e artigos.
+// Vendas: documentos comerciais (faturas, faturas-recibo, orçamentos, pró-formas, guias, notas de crédito, recibos) e artigos.
 import { api } from '../api.js';
+import { sendByEmail } from '../email.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
 import { invalidateRefs } from './entries.js';
 import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize, cashSelect, bindCashSelect } from '../util.js';
@@ -45,25 +46,6 @@ function openPrint(id, autoprint = false) {
   window.open(api.href('sales.print', autoprint ? { id, autoprint: 1 } : { id }), '_blank', 'noopener');
 }
 
-/** Copia texto para a área de transferência (com alternativa para navegadores antigos). */
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* alternativa abaixo */ }
-  const t = document.createElement('textarea');
-  t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
-  document.body.appendChild(t); t.select();
-  let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
-  t.remove();
-  return ok;
-}
-
-/** Endereço mailto: com destinatário, assunto e mensagem (linhas em CRLF, como pede o RFC 6068). */
-export function mailtoHref(to, subject, body) {
-  const q = [['subject', subject], ['body', String(body).replace(/\r?\n/g, '\r\n')]]
-    .filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  return `mailto:${encodeURIComponent(String(to || '').trim()).replace(/%40/g, '@').replace(/%2C/gi, ',')}${q ? '?' + q : ''}`;
-}
-
 /**
  * Enviar um documento por email sem configurar nada: o programa guarda o PDF (impressão do navegador) e abre
  * o programa de email do computador com destinatário, assunto e mensagem preenchidos. O utilizador só anexa o PDF.
@@ -72,41 +54,16 @@ function emailDialog(d) {
   const info = state.info;
   const T = META.types[d.type];
   const to = d.party_email || '';
-  const subject = `${T.name} ${d.doc_no} · ${info.name}`;
   const facts = d.type === 'GE' || d.type === 'GT' ? '' : ` no valor de ${money(d.total_cents)} ECV`;
   const due = info.due_label && d.due_date && Number(d.open_cents) > 0 ? `, com ${info.due_label.toLowerCase()} em ${fmtDate(d.due_date)}` : '';
-  const body = `Bom dia,\n\nSegue em anexo o documento ${T.name} ${d.doc_no}${facts}${due}.\n\nCom os melhores cumprimentos,\n${[info.name, info.phone].filter(Boolean).join('\n')}`;
-  const m = modal({
-    title: 'Enviar por email',
-    body: `<p class="small muted" style="margin-top:0">Não precisa de configurar nada: o programa prepara a mensagem e abre o seu programa de email (Outlook, Mail, Thunderbird…). Só tem de anexar o PDF.</p>
-      <div class="form">
-        <label class="wide">Para<input name="to" type="email" multiple value="${esc(to)}" placeholder="email@cliente.cv" autocomplete="off"></label>
-        ${to ? '' : `<p class="small muted wide" style="margin:0">Este cliente não tem email na ficha.${d.third_party ? ` <a href="#/${cpath('terceiros')}" data-close-link>Acrescentar na ficha do cliente</a>` : ''}</p>`}
-        <label class="wide">Assunto<input name="subject" value="${esc(subject)}"></label>
-        <label class="wide">Mensagem<textarea name="body" rows="8">${esc(body)}</textarea></label>
-      </div>
-      <ol class="steps" style="margin-top:12px">
-        <li id="st-pdf"><b>Guarde o PDF.</b> Na janela de impressão escolha <i>Guardar como PDF</i> e guarde-o (por exemplo, nas Transferências).
-          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-pdf">1. Guardar o PDF</button></div></li>
-        <li id="st-mail"><b>Abra o email e anexe o PDF.</b> A mensagem abre já preenchida; arraste o PDF para ela ou use o clipe de anexar.
-          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-open">2. Abrir o email</button></div></li>
-      </ol>
-      <p class="small muted">Usa o email no navegador (Gmail, Outlook.com…)? <button class="link-btn" id="em-copy">Copiar a mensagem</button> e cole-a num email novo.</p>`,
-    actions: [{ label: 'Fechar' }],
+  sendByEmail({
+    to,
+    subject: `${T.name} ${d.doc_no} · ${info.name}`,
+    body: `Bom dia,\n\nSegue em anexo o documento ${T.name} ${d.doc_no}${facts}${due}.\n\nCom os melhores cumprimentos,\n${[info.name, info.phone].filter(Boolean).join('\n')}`,
+    placeholder: 'email@cliente.cv',
+    missing: to ? '' : `Este cliente não tem email na ficha.${d.third_party ? ` <a href="#/${cpath('terceiros')}" data-close-link>Acrescentar na ficha do cliente</a>` : ''}`,
+    openPdf: () => openPrint(d.id, true),
   });
-  const val = (n) => m.el.querySelector(`[name=${n}]`).value;
-  m.el.querySelector('[data-close-link]')?.addEventListener('click', () => m.close());
-  m.el.querySelector('#em-pdf').onclick = () => { openPrint(d.id, true); m.el.querySelector('#st-pdf').classList.add('done'); m.el.querySelector('#em-open').focus(); };
-  m.el.querySelector('#em-open').onclick = () => {
-    const input = m.el.querySelector('[name=to]');
-    if (val('to').trim() && !input.checkValidity()) { toast('O email do destinatário não parece válido. Confirme-o.', 'bad'); input.focus(); return; }
-    window.location.href = mailtoHref(val('to'), val('subject'), val('body'));
-    m.el.querySelector('#st-mail').classList.add('done');
-  };
-  m.el.querySelector('#em-copy').onclick = async () => {
-    const ok = await copyText(`Para: ${val('to')}\nAssunto: ${val('subject')}\n\n${val('body')}`);
-    toast(ok ? 'Mensagem copiada. Cole-a num email novo e anexe o PDF.' : 'Não foi possível copiar. Selecione o texto da mensagem e copie-o.', ok ? 'good' : 'bad');
-  };
 }
 
 // =========================================================================== entrada
@@ -238,6 +195,9 @@ function quickCustomer(onSaved) {
 
 // =========================================================================== editor de rascunhos
 
+// o que já foi escrito passa para o novo tipo quando se muda o tipo de documento num documento novo
+let carry = null;
+
 async function renderEditor({ view, query }, doc) {
   const T = META.types;
   const type = doc ? doc.type : (CREATABLE.includes(query.type) ? query.type : 'FT');
@@ -246,7 +206,8 @@ async function renderEditor({ view, query }, doc) {
   const [custs, items] = await Promise.all([customers(), api.get('items.list')]);
   const itemByLabel = Object.fromEntries(items.map((i) => [`${i.code} — ${i.name}`, i]));
   const custByLabel = Object.fromEntries(custs.map((c) => [custLabel(c), c]));
-  const d = doc || { type, date: today(), lines: [], payment_method: PAID_NOW.includes(type) ? 'NU' : '' };
+  const d = doc || { type, date: today(), lines: [], payment_method: PAID_NOW.includes(type) ? 'NU' : '', ...(carry || {}) };
+  carry = null;
   const paidNow = PAID_NOW.includes(type);
   const isNote = type === 'NC' || type === 'ND';
   const curCust = custs.find((c) => String(c.id) === String(d.third_party ?? query.party));
@@ -275,7 +236,7 @@ async function renderEditor({ view, query }, doc) {
       ${paidNow ? `<label>Meio de pagamento<select name="payment_method">${Object.entries(META.payment_methods).map(([k, v]) => `<option value="${k}" ${d.payment_method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         ${cashSelect(META, d.payment_method, d.cash_account)}` : ''}
       ${isGuide ? `<label>Local de entrega<input name="delivery_place" value="${esc(d.delivery_place || '')}"></label>` : ''}
-      ${isNote ? `<label class="wide">Motivo de emissão (art.º 65.º do CIVA)<select name="issue_reason"><option value="">Escolha o motivo…</option>${Object.entries(META.issue_reasons).filter(([, v]) => v[1].split(',').includes(type)).map(([k, v]) => `<option value="${k}" ${String(d.issue_reason || '') === k ? 'selected' : ''}>${esc(v[0])}</option>`).join('')}</select><span class="small muted">Obrigatório na e-Fatura.</span></label>` : ''}
+      ${isNote ? `<label class="wide">Motivo de emissão (art.º 65.º do CIVA)<select name="issue_reason"><option value="">Escolha o motivo…</option>${Object.entries(META.issue_reasons).filter(([, v]) => v[1].split(',').includes(type)).map(([k, v]) => `<option value="${k}" ${String(d.issue_reason || '') === k ? 'selected' : ''}>${esc(v[0])}</option>`).join('')}</select><span class="small muted">Obrigatório na e-Fatura. Os números são os do art.º 65.º do Código do IVA (regularizações); em caso de dúvida sobre qual escolher, confirme com o contabilista.</span></label>` : ''}
       <label>Referência do cliente<input name="reference" value="${esc(d.reference || '')}" placeholder="N.º de encomenda (opcional)"></label>
       ${['FT', 'FR', 'TV', 'ND'].includes(type) ? `<label>Retenção na fonte (%)<input name="withholding_pct" class="num" inputmode="decimal" value="${Number(d.lines?.find((l) => l.line_type !== 'D')?.withholding_bp) ? (d.lines.find((l) => l.line_type !== 'D').withholding_bp / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="small muted">feita pelo cliente (ex.: serviços)</span></label>` : ''}
       ${!isGuide && type !== 'RC' ? `<label>Outra moeda (informativa)<input name="fx_currency" class="mono" maxlength="3" value="${esc(d.fx_currency || '')}" placeholder="EUR, USD…"></label>
@@ -300,7 +261,20 @@ async function renderEditor({ view, query }, doc) {
 
   const head = view.querySelector('#head');
   bindCashSelect(head, META);
-  head.querySelector('[name=type]').onchange = (e) => go(cpath('vendas/novo?type=' + e.target.value));
+  head.querySelector('[name=type]').onchange = (e) => {
+    try {
+      const h = formData(head);
+      carry = {
+        date: h.date || today(), third_party: custByLabel[h.customer]?.id ?? null, customer_name: h.customer_name || '', customer_nif: h.customer_nif || '',
+        reference: h.reference || '', notes: view.querySelector('#notes').value,
+        lines: readLines().filter((l) => l.line_type !== 'D' && (l.description || l.item_id || l.price)).map((l) => ({
+          item_id: l.item_id, account: l.account, unit: l.unit, description: l.description, qty_milli: toMilli(l.qty) || 1000,
+          price_cents: Number.isNaN(toCents(l.price)) ? undefined : toCents(l.price), discount_bp: toBp(l.discount) || 0, vat_code: l.vat_code, exemption: l.exemption,
+        })),
+      };
+    } catch { carry = null; }
+    go(cpath('vendas/novo?type=' + e.target.value + (carry?.third_party ? '&party=' + carry.third_party : '')));
+  };
   const custInput = head.querySelector('[name=customer]');
   const custHint = view.querySelector('#cust-hint');
   const showCust = () => {
@@ -422,7 +396,7 @@ async function renderEditor({ view, query }, doc) {
   const payload = (issue) => {
     const h = formData(head);
     const c = custByLabel[h.customer];
-    if (h.customer && !c) throw new Error('O cliente indicado não existe. Escolha da lista ou crie com "+ Novo".');
+    if (h.customer && !c) throw Object.assign(new Error('O cliente indicado não existe. Escolha da lista ou crie com "+ Novo".'), { user: true }); // aviso ao utilizador, não é erro da aplicação
     return {
       id: doc?.id || null, type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null,
       customer_name: h.customer_name || '', customer_nif: h.customer_nif || '', reference: h.reference, payment_method: h.payment_method || '', cash_account: h.cash_account || '', issue_reason: h.issue_reason || '',
@@ -436,11 +410,11 @@ async function renderEditor({ view, query }, doc) {
     return api.post('sales.save', payload(issue));
   };
   view.querySelector('#save').onclick = async () => {
-    try { const r = await save(false); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('vendas/' + r.id)); } catch (e) { toast(e.message, 'bad'); }
+    try { const r = await save(false); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('vendas/' + r.id)); } catch (e) { toast(e, 'bad'); }
   };
   view.querySelector('#issue').onclick = async () => {
     let p;
-    try { p = payload(false); } catch (e) { return toast(e.message, 'bad'); }
+    try { p = payload(false); } catch (e) { return toast(e, 'bad'); }
     const fiscal = info.efatura && info.accounting;
     const ok = await confirmDialog(`Emitir ${info.name.toLowerCase()}?`,
       `O documento recebe o próximo número da série ${esc(p.date.slice(0, 4))} e <b>deixa de poder ser alterado</b>.${fiscal ? ' É registado automaticamente na contabilidade. Para corrigir depois, terá de emitir uma nota de crédito ou anulá-lo.' : ''}`, 'Emitir');
@@ -449,9 +423,9 @@ async function renderEditor({ view, query }, doc) {
       const r = await save(true);
       toast(`${info.name} ${r.doc_no} ${['OR', 'TV', 'RC'].includes(r.type) ? 'emitido' : 'emitida'}.`, 'good');
       go(cpath('vendas/' + r.id));
-    } catch (e) { toast(e.message, 'bad'); }
+    } catch (e) { toast(e, 'bad'); }
   };
-  view.querySelector('#preview')?.addEventListener('click', async () => { try { await save(false); openPrint(doc.id); } catch (e) { toast(e.message, 'bad'); } });
+  view.querySelector('#preview')?.addEventListener('click', async () => { try { await save(false); openPrint(doc.id); } catch (e) { toast(e, 'bad'); } });
   view.querySelector('#delete')?.addEventListener('click', async () => {
     if (!await confirmDialog('Apagar rascunho?', 'O rascunho é apagado. Não fica registo na numeração.', 'Apagar')) return;
     await api.post('sales.delete', { id: doc.id });
@@ -484,7 +458,7 @@ function pickDoc({ title, intro, base, exclude = [], empty = 'Nenhum documento e
     rows.querySelectorAll('[data-pick]').forEach((b) => {
       b.onclick = async () => {
         b.disabled = true;
-        try { await onPick(Number(b.dataset.pick), m); m.close(); } catch (e) { toast(e.message, 'bad'); b.disabled = false; }
+        try { await onPick(Number(b.dataset.pick), m); m.close(); } catch (e) { toast(e, 'bad'); b.disabled = false; }
       };
     });
   };
@@ -619,7 +593,7 @@ async function renderDoc(ctx, id) {
       ${d.can_convert.map((t) => `<button data-convert="${t}">${t === 'ND' ? 'Emitir nota de débito' : `Converter em ${esc(T[t].name.toLowerCase())}`}</button>`).join('')}
       ${canCredit ? '<button id="credit">Emitir nota de crédito</button>' : ''}
       ${d.type !== 'RC' ? '<button id="copy">Duplicar</button>' : ''}
-      ${d.cancel_block ? '' : '<button id="cancel" class="danger">Anular documento</button>'}</div>
+      ${d.cancel_block ? '' : '<button id="cancel" class="danger" data-admin>Anular documento</button>'}</div>
       <p class="small muted">${d.cancel_block ? `${esc(d.cancel_block)}` : (canCredit ? 'Para corrigir valores ou registar uma devolução, emita uma nota de crédito. Anule apenas um documento emitido por engano, antes de o comunicar à DNRE e de apurar o IVA do mês.' : 'Anule apenas se o documento foi emitido por engano.')}</p></div>` : ''}`;
 
   view.querySelector('#print').onclick = () => openPrint(d.id);
@@ -696,7 +670,7 @@ function payDialog(d, done) {
     body: `<p>Valor em dívida: <b>${money(d.open_cents)}</b>${d.receipts?.length ? ` · já recebido ${money(d.receipts.filter((r) => r.status !== 'anulado').reduce((a, r) => a + Number(r.amount_cents), 0))} em ${d.receipts.filter((r) => r.status !== 'anulado').length} recibo(s)` : ''}.</p>
       <p class="small muted">Se o cliente pagou só uma parte, indique esse valor: pode emitir mais recibos até a fatura ficar paga. O valor não pode passar do que está em dívida. O recebimento é registado na contabilidade.</p>
       <div class="form">
-        <label>Data do pagamento<input type="date" name="date" value="${today()}"></label>
+        <label>Data do pagamento<input type="date" name="date" value="${today().startsWith(String(state.year)) && today() >= d.date ? today() : d.date}"></label>
         <label>${d.fx_currency ? 'Valor da fatura a liquidar' : 'Valor recebido'}<input name="amount" class="num" inputmode="decimal" value="${money(d.open_cents)}"></label>
         <label>Meio de pagamento<select name="payment_method">${Object.entries(META.payment_methods).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         ${cashSelect(META, 'NU')}
@@ -788,7 +762,7 @@ async function renderItems({ view, query }) {
         { label: 'Guardar', primary: true, onClick: async (el) => {
           const data = formData(el);
           const price = toCents(data.price);
-          if (Number.isNaN(price)) throw new Error('Preço inválido.');
+          if (Number.isNaN(price)) throw Object.assign(new Error('Preço inválido.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
           await api.post('items.save', { ...data, price_cents: price, id: r.id || null });
           toast('Artigo guardado.', 'good');
           rows = await api.get('items.list', { active: 'all' }); draw();
@@ -862,15 +836,16 @@ async function renderDebtors({ view, query }) {
     </form></div>
     <div class="print-head"><b>${esc(state.info.name)}</b> · Dívidas de clientes em ${fmtDate(r.as_of)}</div>
     <div class="card"><div class="table-wrap"><table id="debtors"><caption class="sr-only">Dívidas por cliente</caption>
-      <thead><tr><th>Cliente</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th class="no-print"></th></tr></thead>
+      <thead><tr><th>Cliente</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th>Último lembrete</th><th class="no-print"></th></tr></thead>
       <tbody>${r.rows.map((x) => `<tr>
         <td>${x.third_party ? `<a href="#/${cpath('cliente/' + x.third_party)}"><b>${esc(x.customer)}</b></a>` : esc(x.customer)}${x.nif ? `<div class="small muted mono">${esc(x.nif)}</div>` : ''}</td>
         <td class="num">${x.docs}</td>
         ${BUCKETS.map(([k]) => `<td class="num ${k !== 'a_vencer' && x[k] ? 'neg' : ''}">${x[k] ? money(x[k]) : ''}</td>`).join('')}
         <td class="num"><b>${money(x.open)}</b></td>
-        <td class="no-print">${x.third_party ? `<a class="btn" href="#/${cpath('cliente/' + x.third_party)}">Ver faturas</a>` : ''}</td></tr>`).join('')
-        || '<tr><td colspan="9" class="empty">Não há dívidas de clientes. 👍</td></tr>'}</tbody>
-      ${r.rows.length ? `<tfoot><tr class="total"><td>Total</td><td></td>${BUCKETS.map(([k]) => `<td class="num">${money(t[k])}</td>`).join('')}<td class="num">${money(t.open)}</td><td class="no-print"></td></tr></tfoot>` : ''}
+        <td>${x.reminder ? `<span class="badge ${x.reminder.level >= 3 ? 'bad' : x.reminder.level === 2 ? 'warn' : ''}" title="${x.reminder.count} lembrete(s) enviado(s)">${fmtDate(x.reminder.date)}</span>` : (x.overdue && x.third_party ? '<span class="muted small">nunca</span>' : '')}</td>
+        <td class="no-print" style="white-space:nowrap">${x.third_party && x.overdue ? `<button data-pay data-remind="${x.third_party}">Lembrete</button> ` : ''}${x.third_party ? `<a class="btn" href="#/${cpath('cliente/' + x.third_party)}">Ver faturas</a>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="10" class="empty">Não há dívidas de clientes. 👍</td></tr>'}</tbody>
+      ${r.rows.length ? `<tfoot><tr class="total"><td>Total</td><td></td>${BUCKETS.map(([k]) => `<td class="num">${money(t[k])}</td>`).join('')}<td class="num">${money(t.open)}</td><td></td><td class="no-print"></td></tr></tfoot>` : ''}
     </table></div></div>`;
   const form = view.querySelector('#filters');
   form.onsubmit = (e) => e.preventDefault();
@@ -878,7 +853,50 @@ async function renderDebtors({ view, query }) {
   form.querySelectorAll('select, input[type=date]').forEach((el) => { el.onchange = apply; });
   form.querySelector('[name=q]').oninput = debounce(apply, 500);
   if (f.q) { const q = form.querySelector('[name=q]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  view.querySelectorAll('[data-remind]').forEach((b) => { b.onclick = () => reminderDialog(Number(b.dataset.remind), null, () => renderDebtors({ view, query })); });
   view.querySelector('#xlsx').onclick = () => tableToXlsx(view.querySelector('#debtors'), `dividas_clientes_${r.as_of}.xlsx`, { sheet: 'Dívidas', title: `Dívidas de clientes em ${fmtDate(r.as_of)} — ${state.info.name}` });
+}
+
+const LEVELS = { 1: 'Aviso amigável', 2: 'Segundo aviso', 3: 'Último aviso' };
+
+/**
+ * Lembrete de cobrança a um cliente com faturas vencidas: email (programa de email do computador) com a carta em PDF,
+ * ou carta impressa. O tom sobe com os lembretes já enviados; cada envio fica registado.
+ */
+export async function reminderDialog(party, level, done) {
+  const p = await api.get('reminders.preview', level ? { party, level } : { party });
+  const letter = (body, autoprint) => window.open(api.href('reminders.print', { party, level: p.level, body, ...(autoprint ? { autoprint: 1 } : {}) }), '_blank', 'noopener');
+  let recorded = false;
+  const record = async (channel) => {
+    if (recorded === channel) return;
+    await api.post('reminders.record', { third_party: party, level: p.level, channel });
+    recorded = channel;
+    toast(channel === 'carta' ? 'Carta registada como enviada.' : 'Lembrete registado.', 'good');
+    done?.();
+  };
+  const intro = `<div class="card" style="margin:0 0 12px;padding:10px 12px">
+      <div class="toolbar" style="justify-content:space-between;align-items:center">
+        <div><b>${esc(p.party.name)}</b> · ${p.docs.length} fatura(s) vencida(s) · <b class="neg">${money(p.total_cents)}</b></div>
+        <label class="small">Tom <select id="rm-level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${Number(k) === p.level ? 'selected' : ''}>${k}. ${v}</option>`).join('')}</select></label></div>
+      <div class="small muted" style="margin-top:4px">${p.docs.map((d) => `${esc(d.doc_no)} (${d.days_overdue} dias, ${money(d.open_cents)})`).join(' · ')}</div>
+      <div class="small muted" style="margin-top:4px">${p.history.length ? `Lembretes anteriores: ${p.history.slice(0, 5).map((h) => `${fmtDate(h.date)} (${h.level}, ${h.channel})`).join(', ')}` : 'Ainda não foi enviado nenhum lembrete a este cliente.'}</div>
+      <div class="toolbar" style="margin-top:6px"><button type="button" id="rm-letter">Imprimir carta</button><button type="button" id="rm-letter-sent">Registar carta entregue</button></div></div>`;
+  const m = sendByEmail({
+    title: `Lembrete de pagamento: ${LEVELS[p.level].toLowerCase()}`,
+    wide: true,
+    to: p.party.email || '',
+    subject: p.subject,
+    body: p.body,
+    intro,
+    placeholder: 'email@cliente.cv',
+    missing: p.party.email ? '' : `Este cliente não tem email na ficha. Pode imprimir a carta ou <a href="#/${cpath('terceiros')}" data-close-link>acrescentar o email na ficha</a>.`,
+    openPdf: (body) => letter(body, true),
+    onSent: () => record('email'),
+  });
+  const body = () => m.el.querySelector('[name=body]').value;
+  m.el.querySelector('#rm-level').onchange = (e) => { m.close(); reminderDialog(party, Number(e.target.value), done); };
+  m.el.querySelector('#rm-letter').onclick = () => letter(body(), false);
+  m.el.querySelector('#rm-letter-sent').onclick = () => record('carta');
 }
 
 // =========================================================================== ficha de cliente / fornecedor
@@ -902,7 +920,7 @@ async function renderCustomer(ctx, id) {
   const balLabel = supplier ? (st.closing >= 0 ? 'a pagar ao fornecedor' : 'a favor da empresa') : (st.closing >= 0 ? 'a receber do cliente' : 'a favor do cliente');
   view.innerHTML = `
     <div class="page-head"><div><h1>${esc(cu.name)}</h1><p class="muted">${supplier ? 'Fornecedor' : cu.kind === 'A' ? 'Cliente e fornecedor' : 'Cliente'}${cu.nif ? ` · NIF <span class="mono">${esc(cu.nif)}</span>` : ''}${[cu.address, cu.city].some(Boolean) ? ' · ' + esc([cu.address, cu.city].filter(Boolean).join(', ')) : ''}${cu.phone ? ' · ' + esc(cu.phone) : ''}${cu.email ? ' · ' + esc(cu.email) : ''}</p></div>
-      <div class="toolbar no-print">${supplier ? `<a class="btn primary" href="#/${cpath('compras/novo?type=FC&party=' + id)}">Registar fatura</a>${c.open_docs.length ? '<button id="pay-all">Pagar faturas</button>' : ''}` : `<a class="btn primary" href="#/${cpath('vendas/novo?type=FT&party=' + id)}">Nova fatura</a>`}
+      <div class="toolbar no-print">${supplier ? `<a class="btn primary" href="#/${cpath('compras/novo?type=FC&party=' + id)}">Registar fatura</a>${c.open_docs.length ? '<button id="pay-all">Pagar faturas</button>' : ''}` : `<a class="btn primary" href="#/${cpath('vendas/novo?type=FT&party=' + id)}">Nova fatura</a>${c.overdue ? '<button data-pay id="remind">Enviar lembrete</button>' : ''}`}
         <button id="print-st">Imprimir extrato${supplier ? '' : ' e dívida'}</button><a class="btn" href="#/${cpath('terceiros')}">Editar dados</a></div></div>
     <div class="kpis">
       <div class="kpi"><div class="label">Saldo em ${fmtDate(to)}</div><div class="value">${money(st.closing)}</div><div class="small muted">${balLabel} (contabilidade)</div></div>
@@ -959,6 +977,7 @@ async function renderCustomer(ctx, id) {
       <tbody>${c.last_docs.map((d) => `<tr><td><a href="#/${cpath(docPath + d.id)}">${esc((supplier && d.supplier_doc) || d.doc_no || T[d.type].name + ' (rascunho)')}</a> <span class="small muted">${esc(T[d.type].name)}</span></td><td>${fmtDate(d.date)}</td><td class="num">${money(d.total_cents)}</td><td><span class="badge ${ST[d.status][1]}">${ST[d.status][0]}</span></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sem documentos.</td></tr>'}</tbody></table></div>
       <p class="small"><a href="#/${cpath((supplier ? 'compras' : 'vendas') + '?q=' + encodeURIComponent(cu.nif || cu.name))}">Ver todos os documentos deste ${supplier ? 'fornecedor na lista de compras' : 'cliente na lista de vendas'}</a></p></div>`;
   }
+  view.querySelector('#remind')?.addEventListener('click', () => reminderDialog(id));
   view.querySelector('#pay-all')?.addEventListener('click', () => payPurchase(id, c.open_docs, () => renderCustomer(ctx, id)));
   view.querySelector('#print-st').onclick = () => window.open(api.href('party.statement_print', { id, year: y, from, to, account }), '_blank', 'noopener');
 }
@@ -1029,7 +1048,7 @@ async function familiesDialog(vats, onChange) {
       await api.post('items.family_save', formData(form));
       toast('Tipo de artigo guardado.', 'good');
       fams = await api.get('items.families'); draw(); fill();
-    } catch (e) { toast(e.message, 'bad'); }
+    } catch (e) { toast(e, 'bad'); }
   };
   el.querySelector('#fam-clear').onclick = () => fill();
   draw(); fill();

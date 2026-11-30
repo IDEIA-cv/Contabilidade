@@ -9,7 +9,8 @@ namespace Ideia;
  * Sem utilizadores configurados, a aplicação abre diretamente (uso individual). Com utilizadores, cada pessoa entra
  * com o seu nome de utilizador e palavra-passe e tem um perfil:
  *   - admin       Contabilista / administrador: tudo, incluindo utilizadores, dados da empresa, plano de contas, exercícios.
- *   - colaborador Lança, fatura, compra, reconcilia; não gere utilizadores, empresa, plano de contas nem fecha exercícios.
+ *   - colaborador Lança, fatura, compra, reconcilia; não anula vendas, não estorna, não exclui da e-Fatura, não gere utilizadores,
+ *                 empresa, plano de contas nem fecha exercícios.
  *   - leitura     Só consulta (relatórios, listas, impressões e exportações).
  *
  * Guardado em <pasta de dados>/acesso.json (só hashes de password_hash); a pasta de dados está fechada ao browser (.htaccess).
@@ -23,7 +24,7 @@ final class Auth
     public const IDLE_SECONDS = 4 * 3600;
     public const ROLES = [
         'admin' => ['name' => 'Contabilista (administrador)', 'help' => 'Tudo, incluindo utilizadores, dados da empresa, plano de contas, exercícios e importações.'],
-        'colaborador' => ['name' => 'Colaborador', 'help' => 'Lançamentos, vendas, compras, bancos e e-Fatura. Não gere utilizadores, a empresa, o plano de contas nem fecha exercícios.'],
+        'colaborador' => ['name' => 'Colaborador', 'help' => 'Lançamentos, vendas, compras, bancos e e-Fatura. Não anula documentos de venda, não estorna lançamentos, não exclui documentos da e-Fatura, não gere utilizadores, a empresa nem o plano de contas e não fecha exercícios.'],
         'leitura' => ['name' => 'Só leitura', 'help' => 'Consulta relatórios, listas e documentos, imprime e exporta. Não altera nada.'],
     ];
 
@@ -58,6 +59,33 @@ final class Auth
             throw new UserError('Não foi possível guardar os acessos: a pasta de dados não tem permissão de escrita.');
         }
         @chmod(self::file(), 0600);
+    }
+
+    /** Registo de acessos (entradas, falhas, bloqueios, utilizadores): fica fora das empresas porque os acessos são da instalação. */
+    private static function logFile(): string
+    {
+        return Companies::dataDir() . '/acesso-registo.log';
+    }
+
+    public static function log(string $event, array $details = [], ?string $user = null): void
+    {
+        $f = self::logFile();
+        if (is_file($f) && filesize($f) > 1_000_000) { // guarda só a metade mais recente
+            $lines = file($f) ?: [];
+            @file_put_contents($f, implode('', array_slice($lines, intdiv(count($lines), 2))), LOCK_EX);
+        }
+        $row = ['ts' => date('Y-m-d H:i:s'), 'event' => $event, 'user' => $user ?? self::author(), 'ip' => $_SERVER['REMOTE_ADDR'] ?? null] + ($details ? ['details' => $details] : []);
+        @file_put_contents($f, json_encode($row, JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+        @chmod($f, 0600);
+    }
+
+    /** Últimos registos de acesso, do mais recente para o mais antigo (só administrador). */
+    public static function accessLog(int $limit = 300): array
+    {
+        self::requireAdmin();
+        $f = self::logFile();
+        $lines = is_file($f) ? (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
+        return array_values(array_filter(array_map(static fn($l) => json_decode($l, true), array_reverse(array_slice($lines, -$limit)))));
     }
 
     public static function enabled(): bool
@@ -159,12 +187,14 @@ final class Auth
             $username = $data['users'][0]['username']; // instalação antiga com uma só palavra-passe
         }
         $i = self::find($data, $username);
-        $fail = static function () use (&$data, $i): never {
+        $fail = static function () use (&$data, $i, $username): never {
+            self::log('entrada.falhada', [], trim($username));
             if ($i !== null) {
                 $data['users'][$i]['failures'] = (int) ($data['users'][$i]['failures'] ?? 0) + 1;
                 if ($data['users'][$i]['failures'] >= self::MAX_FAILURES) {
                     $data['users'][$i]['locked_until'] = time() + self::LOCK_SECONDS;
                     $data['users'][$i]['failures'] = 0;
+                    self::log('utilizador.bloqueado', ['minutos' => intdiv(self::LOCK_SECONDS, 60)], $data['users'][$i]['username']);
                 }
                 self::write($data);
             }
@@ -180,6 +210,7 @@ final class Auth
             throw new UserError('Demasiadas tentativas falhadas. Aguarde ' . (int) ceil(($locked - time()) / 60) . ' minuto(s) e tente de novo.');
         }
         if (empty($u['active'])) {
+            self::log('entrada.recusada', ['motivo' => 'desativado'], $u['username']);
             usleep(700000);
             throw new UserError('Este utilizador está desativado. Fale com o administrador.');
         }
@@ -194,6 +225,7 @@ final class Auth
         }
         self::write($data);
         self::start($data['users'][$i]);
+        self::log('entrada');
         return self::status();
     }
 
@@ -211,6 +243,9 @@ final class Auth
     public static function logout(): void
     {
         self::session();
+        if (self::$current !== null || !empty($_SESSION['ideia_user'])) {
+            self::log('saida', [], self::$current['username'] ?? (string) $_SESSION['ideia_user']);
+        }
         $_SESSION = [];
         self::$current = null;
         if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
@@ -237,6 +272,7 @@ final class Auth
         $data['users'][] = $u;
         self::write($data);
         self::start($u);
+        self::log('acessos.ativados');
         return self::status();
     }
 
@@ -265,6 +301,8 @@ final class Auth
         }
         self::checkAdmins($data);
         self::write($data);
+        self::log($isNew ? 'utilizador.criado' : 'utilizador.alterado', array_filter(['utilizador' => $u['username'], 'perfil' => $u['role'], 'ativo' => $u['active'],
+            'palavra_passe' => !$isNew && (string) ($in['password'] ?? '') !== '' ? 'alterada' : null], static fn($v) => $v !== null));
         if (!$isNew && self::$current && mb_strtolower(self::$current['username']) === mb_strtolower($u['username'])) {
             self::$current = self::public($u);
         }
@@ -282,9 +320,11 @@ final class Auth
         if (self::$current && mb_strtolower(self::$current['username']) === mb_strtolower($data['users'][$i]['username'])) {
             throw new UserError('Não pode apagar o seu próprio utilizador.');
         }
+        $gone = $data['users'][$i]['username'];
         array_splice($data['users'], $i, 1);
         self::checkAdmins($data);
         self::write($data);
+        self::log('utilizador.apagado', ['utilizador' => $gone]);
     }
 
     /** Desliga os acessos (apaga todos os utilizadores): a aplicação volta a abrir sem palavra-passe. */
@@ -297,6 +337,7 @@ final class Auth
             usleep(700000);
             throw new UserError('A sua palavra-passe está errada.');
         }
+        self::log('acessos.desligados');
         self::write(['users' => []]);
         self::$current = null;
         return self::status();
@@ -315,10 +356,11 @@ final class Auth
             usleep(700000);
             throw new UserError('A palavra-passe atual está errada.');
         }
-        self::checkPassword($new);
+        self::checkPassword($new, $data['users'][$i]['username']);
         $data['users'][$i]['hash'] = password_hash($new, PASSWORD_DEFAULT);
         $data['users'][$i]['changed_at'] = date('c');
         self::write($data);
+        self::log('palavra_passe.alterada');
     }
 
     private static function validUser(array $data, string $username, string $name, string $role, string $password, bool $isNew, ?array $old = null): array
@@ -331,7 +373,7 @@ final class Auth
             throw new UserError('Perfil inválido.');
         }
         if ($isNew || $password !== '') {
-            self::checkPassword($password);
+            self::checkPassword($password, $username);
         }
         return [
             'username' => $old['username'] ?? $username,
@@ -344,10 +386,22 @@ final class Auth
         ];
     }
 
-    private static function checkPassword(string $p): void
+    /** Palavras-passe que se adivinham à primeira (comparadas sem maiúsculas). */
+    private const WEAK = ['12345678', '123456789', '1234567890', '87654321', 'password', 'password1', 'palavrapasse', 'qwertyui', 'qwerty123', 'abcdefgh',
+        'abc12345', 'abcd1234', 'admin123', 'administrador', 'contabilidade', 'ideia123', 'iloveyou', 'caboverde', 'cabo verde', 'praia123', 'mindelo1', '11111111', '00000000'];
+
+    /** Regras mínimas: 8 caracteres, diferente do nome de utilizador, não pode ser uma sequência ou uma palavra-passe comum. */
+    public static function checkPassword(string $p, string $username = ''): void
     {
-        if (mb_strlen($p) < 6) {
-            throw new UserError('A palavra-passe deve ter pelo menos 6 caracteres.');
+        if (mb_strlen($p) < 8) {
+            throw new UserError('A palavra-passe deve ter pelo menos 8 caracteres.');
+        }
+        $l = mb_strtolower($p);
+        $weak = in_array($l, self::WEAK, true) || count(array_unique(mb_str_split($l))) <= 2
+            || ($username !== '' && str_contains($l, mb_strtolower(trim($username))) && mb_strlen(trim($username)) >= 3)
+            || str_contains('01234567890123456789', $l) || str_contains('98765432109876543210', $l) || str_contains('abcdefghijklmnopqrstuvwxyz', $l) || str_contains('qwertyuiopasdfghjklzxcvbnm', $l);
+        if ($weak) {
+            throw new UserError('Essa palavra-passe é demasiado fácil de adivinhar. Use pelo menos 8 caracteres que misturem palavras, números ou símbolos e que não contenham o nome de utilizador.');
         }
     }
 

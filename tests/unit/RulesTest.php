@@ -73,7 +73,7 @@ return [
         throws(fn() => Auth::saveUser(['username' => 'chefe', 'name' => 'Chefe', 'role' => 'colaborador', 'existing' => 1, 'active' => 1]), 'administrador ativo');
         throws(fn() => Auth::saveUser(['username' => 'chefe', 'name' => 'Chefe', 'role' => 'admin', 'existing' => 1, 'active' => 0]), 'administrador ativo');
         throws(fn() => Auth::saveUser(['username' => 'a b', 'name' => 'A', 'role' => 'leitura', 'password' => 'segredo1']), 'inválido');
-        throws(fn() => Auth::saveUser(['username' => 'ana', 'name' => 'A', 'role' => 'leitura', 'password' => '123']), '6 caracteres');
+        throws(fn() => Auth::saveUser(['username' => 'ana', 'name' => 'A', 'role' => 'leitura', 'password' => '123']), '8 caracteres');
         throws(fn() => Auth::saveUser(['username' => 'ana', 'name' => 'A', 'role' => 'root', 'password' => 'segredo1']), 'Perfil');
         Auth::saveUser(['username' => 'ana', 'name' => 'Ana', 'role' => 'leitura', 'password' => 'segredo1']);
         throws(fn() => Auth::saveUser(['username' => 'ana', 'name' => 'A', 'role' => 'leitura', 'password' => 'segredo1']), 'Já existe');

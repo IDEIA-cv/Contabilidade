@@ -34,8 +34,16 @@ Diários. Por omissão: `ABE` abertura, `DIV` diversos, `VEN` vendas, `COM` comp
 ### `vat_codes`
 `NOR` (IVA liquidado 15 %, conta 2433), `DED` (dedutível 15 %, 2432), `ISE` (isento). `rate_bp` em pontos base (1500 = 15 %). Desde a v13: `active`, `deductible_bp` (10000 = 100 % dedutível) e `reverse_charge` (autoliquidação); códigos novos criados no ecrã Códigos de IVA.
 
+### `sales_recurring`, `sales_reminders` (v15)
+
+Avenças: cliente, `doc_type` (`FT`/`FR`), `lines` (JSON com as linhas como no editor de vendas), `frequency` (meses), `day` (dia do mês, 31 = último), `next_date`, `end_date`, `due_days`, `payment_method`, `notes` (aceita `{mes}`, `{ano}`, `{periodo}`), `total_cents` (calculado ao gravar), `active` e `last_doc_id`. Os documentos gerados guardam `sales_docs.recurring_id`. Lembretes de cobrança: cliente, data, `level` (1 a 3), `channel` (`email`/`carta`), faturas e total desse dia (JSON), autor.
+
+### `payroll_items`, `employee_items`, `payroll_line_items` (v14)
+
+Tipos de abono (`inps`, `irps`, `irps_separate` = retenção autónoma, `active`; não se apagam), abonos fixos da ficha e abonos de cada linha do processamento (com cópia do nome e das marcas). Colunas novas: `employees.irps_mode` (`tabela`/`taxa`), `employees.email`, `payroll_runs.irps_table` (cópia JSON da tabela de retenção), `inps_payment_entry_id`, `irps_payment_entry_id`, e `payroll_lines.inps_base_cents`, `irps_base_cents`, `irps_separate_base_cents`. `employees.allowance_cents` passa a ser o total dos abonos fixos e `allowance_taxable` deixa de ser usado.
+
 ### `employees`, `payroll_runs`, `payroll_lines` (v13)
-Trabalhadores e processamentos de salários (um por `year`+`month`, `status` `rascunho`/`lancado`, taxas de INPS copiadas, `entry_id` e `payment_entry_id`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md#salários-módulo-pessoal-modelo-simplificado).
+Trabalhadores e processamentos de salários (um por `year`+`month`, `status` `rascunho`/`lancado`, taxas de INPS copiadas, `entry_id` e `payment_entry_id`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md#salários-módulo-pessoal).
 
 ### `entries`
 Cabeçalho do lançamento.
@@ -78,7 +86,17 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 
 ## Versões do esquema
 
-`Db::SCHEMA_VERSION` (atualmente `13`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
+### Acrescentar uma migração
+
+As empresas são ficheiros que o utilizador guarda e restaura, por isso **um ficheiro de qualquer versão anterior tem de abrir sem perder dados**:
+
+1. Suba `Db::SCHEMA_VERSION` e acrescente um bloco `if ($v < N) { … $this->setMeta('schema_version', …); }` no fim de `Db::migrate()`.
+2. Só operações **aditivas**: `CREATE TABLE IF NOT EXISTS` (reaplicando `schema.sql`) e `ALTER TABLE … ADD COLUMN` com o ajudante `$add` (verifica antes se a coluna existe). Nunca apague nem renomeie colunas ou tabelas; colunas novas têm valor por omissão compatível com os registos antigos.
+3. Atualize também `database/schema.sql`, que cria os ficheiros novos (e é reaplicado nas migrações, por isso só `IF NOT EXISTS`). Índices sobre colunas acrescentadas por `ALTER` criam-se em `migrate()`, depois das migrações.
+4. Se a alteração toca em dados protegidos pela cadeia de hash, veja [Alterar o cálculo do hash](05-regras-contabilisticas.md#integridade).
+5. Teste a migração a partir da versão anterior (ver os testes `migração vX→vY` em `tests/unit/`) e numa cópia de um ficheiro real antigo; acrescente a linha na tabela abaixo.
+
+`Db::SCHEMA_VERSION` (atualmente `15`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
 |--------|-----------|
@@ -86,7 +104,7 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 | 2 | Tabela `entry_attachments` (documentos anexos) |
 | 3 | Reconciliação bancária: `bank_statements`, `bank_lines`, `bank_matches`, `bank_match_ledger` (ver [reconciliação](11-reconciliacao-bancaria.md#dados-esquema-v3)) |
 | 4 | Índices de desempenho: `ix_entries_seq` (`entries.validated_seq`), `ix_entries_year` (`fiscal_year, status, date`), `ix_audit_action` (`audit_log.action, ts`) |
-| 5 | Vendas: `items`, `doc_series`, `sales_docs`, `sales_doc_lines`, `sales_settlements` (ver [vendas](12-vendas.md#esquema-v5-e-v6)) |
+| 5 | Vendas: `items`, `doc_series`, `sales_docs`, `sales_doc_lines`, `sales_settlements` (ver [vendas](12-vendas.md#esquema-v5-v6-v8-e-v10)) |
 | 6 | Famílias de artigos: tabela `item_families` e coluna `items.family_id` (primeira migração com `ALTER TABLE`, feita em `Db::migrate`) |
 | 7 | Compras: `purchase_docs`, `purchase_doc_lines`, `purchase_settlements` (ver [compras](14-compras.md#esquema-v7)) |
 | 8 | e-Fatura: colunas `sales_docs.iud` (índice único), `efatura_message`, `efatura_at`, `efatura_mode`, `issue_reason`; chaves `efatura_*` em `meta` (ver [e-Fatura](15-efatura.md)) |
@@ -95,3 +113,5 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 | 11 | Imobilizado: `fixed_assets`, `fixed_asset_depreciations` (ver [imobilizado](16-imobilizado.md#dados-esquema-v11)); coluna `audit_log.user` com o autor (ver [utilizadores](17-utilizadores.md)) |
 | 12 | `entries.hash_v` e `sales_docs.hash_v` (versão do hash: 2 inclui IVA e descrição das linhas dos lançamentos e o resumo das linhas dos documentos; registos antigos ficam com 1); `sales_docs.cash_account` e `purchase_docs.cash_account` (conta de caixa/banco escolhida) |
 | 13 | `vat_codes.active`, `deductible_bp`, `reverse_charge`; retenção (`withholding_bp` nas linhas, `withholding_cents` nos documentos), `cash_cents`, `fx_currency`, `fx_rate` (e `purchase_docs.fx_total_cents`); `sales_docs.is_advance`, `sales_doc_lines.line_type` (`N`/`D`) e `advance_doc_id`; tipo de venda `DC`; tabelas `employees`, `payroll_runs`, `payroll_lines` (com `irps_manual`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md) |
+| 14 | Pessoal: `payroll_items`, `employee_items`, `payroll_line_items`; `employees.irps_mode`; `payroll_runs.irps_table`, `inps_payment_entry_id`, `irps_payment_entry_id`; bases de incidência em `payroll_lines`. A migração converte os subsídios das fichas e os abonos dos rascunhos em abonos por tipo |
+| 15 | Avenças e lembretes de cobrança: `sales_recurring`, `sales_reminders`, `sales_docs.recurring_id` |

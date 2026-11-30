@@ -100,6 +100,7 @@ final class Stats
             'margin_pct' => $vn ? round(($vn - $cmv) / $vn * 100, 1) : null,
             'net_margin_pct' => $vn ? round($is['resultado_liquido'] / $vn * 100, 1) : null,
             'assets' => BusinessStats::assets($db, $year),
+            'negative_cash' => Reports::negativeCash($db, $year, $to),
             'inventory_pending' => (int) $db->value("SELECT COALESCE(SUM(debit_cents - credit_cents), 0) FROM v_movements WHERE fiscal_year = ? AND account LIKE '31%' AND journal_kind <> 'apuramento'", [$year]),
         ];
     }
@@ -507,6 +508,9 @@ final class Stats
                 if ((int) $db->value("SELECT COUNT(*) FROM fixed_assets WHERE status = 'ativo'") && Assets::list($db, ['year' => $year, 'status' => 'ativo'])['pending']) {
                     $alerts[] = "Depreciações de {$year} por lançar";
                 }
+                foreach (Reports::negativeCash($db, $year) as $nc) {
+                    $alerts[] = "Conta {$nc['account']} com saldo credor (" . Money::format((int) $nc['balance']) . ')';
+                }
                 $chain = Ledger::chainStatus($db);
                 if (!$chain['ok']) {
                     $alerts[] = 'Cadeia de integridade quebrada';
@@ -514,6 +518,7 @@ final class Stats
                 $out[] = $c + ['year' => $year, 'to' => $to, 'vn' => $is['lines'][0]['value'], 'rl' => $is['resultado_liquido'],
                     'drafts' => $drafts, 'last_entry' => $last, 'last_backup' => $lastBackup, 'alerts' => $alerts];
             } catch (\Throwable $e) {
+                BugCatcher::notify($e);
                 $out[] = $c + ['alerts' => [$e->getMessage()]];
             }
         }

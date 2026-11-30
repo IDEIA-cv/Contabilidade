@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 define('IDEIA_ROOT', dirname(__DIR__));
-define('IDEIA_VERSION', '0.9.1');
+define('IDEIA_VERSION', '0.11.1');
 
 spl_autoload_register(static function (string $class): void {
     $prefix = 'Ideia\\';
@@ -22,3 +22,9 @@ spl_autoload_register(static function (string $class): void {
 
 mb_internal_encoding('UTF-8');
 date_default_timezone_set('Atlantic/Cape_Verde');
+
+// Erros não apanhados (PHP) ficam numa fila local e seguem para o IdeiaBugCatcher quando houver internet.
+// Os testes ligam-no à parte (tests/unit/BugCatcherTest.php) para não misturarem erros de teste com os reais.
+if (!defined('IDEIA_TESTS')) {
+    Ideia\BugCatcher::register();
+}

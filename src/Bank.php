@@ -105,7 +105,7 @@ final class Bank
             }
         }
         if ($header === null) {
-            throw new UserError('Não encontrei a linha de cabeçalho do extrato. São precisas as colunas "Data" e "Montante" (ou "Débito" e "Crédito"). Descarregue o modelo.');
+            throw new UserError('Não foi encontrada a linha de cabeçalho do extrato. São precisas as colunas "Data" e "Montante" (ou "Débito" e "Crédito"). Descarregue o modelo.');
         }
         $lines = [];
         $errors = [];
@@ -329,7 +329,7 @@ final class Bank
                     throw new UserError('Movimento do extrato inválido.');
                 }
                 if ($b['match_id']) {
-                    throw new UserError('O movimento do extrato de ' . $b['date'] . ' já está conciliado.');
+                    throw new UserError('O movimento do extrato de ' . date('d/m/Y', strtotime((string) $b['date'])) . ' já está conciliado.');
                 }
                 $bankSum += (int) $b['amount_cents'];
             }

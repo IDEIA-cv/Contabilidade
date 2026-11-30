@@ -23,6 +23,7 @@ php tests/run.php
 | `EfaturaReceivedTest.php` | Leitura dos DFE recebidos, importação de FT, NC (com a fatura de origem) e FR a partir de XML e ZIP, duplicados, recibos e vendas próprias ignorados, fornecedor novo, registo automático, conferência do IVA (incluindo meses antes da adesão), migração v8→v9 |
 | `CorrectionsTest.php` | Correções da v0.8: anulação bloqueada (comunicado, IVA apurado, período bloqueado), várias notas de crédito, estorno manual recusado em lançamentos de documentos, IVA por código, hash v2, conta de caixa/banco |
 | `GapsTest.php` | Funcionalidades da v0.9: códigos de IVA, IVA não dedutível e parcial, autoliquidação, retenção (compras e XML de vendas), moeda estrangeira, parâmetros fiscais, devolução a cliente, adiantamentos, estimativa de IRPC, salários (incluindo IRPS manual vs. calculado) |
+| `PayrollTest.php` | Pessoal v0.10: fórmula de retenção do IRPS (exemplos publicados, limiar, mínimo, continuidade), tabela nos Parâmetros fiscais, tabela vs. taxa fixa vs. manual, tabela copiada e "Atualizar taxas", abonos com incidência e retenção autónoma, obrigações do dia 15 (datas, pagamento, anulação bloqueada), avisos, compatibilidade da v0.9, migração v13→v14, recibos e entrega (IBAN/NIB, email, todos os recibos, CSV das transferências) |
 | `DocExportTest.php` | ZIP de vendas (filtro, seleção, HTML, XML da e-Fatura, CSV, limites) e de compras (anexos) |
 | `SalesLinksTest.php` | Associar documentos (regras, nos dois sentidos, remover, orçamento faturado no SAF-T), duplicar para outro tipo com associação, apagar rascunho, migração v9→v10 |
 | `SaftTest.php` | SAF-T CV C e F validados com o XSD oficial 1.01_01 (orçamento faturado, pró-forma, recibo, pagamento a fornecedor, linha sem artigo, isenção) |
@@ -32,9 +33,14 @@ php tests/run.php
 | `InventoryTest.php` | Apuramento do CMVMC: compras → inventário → custo, validações, apuramentos sucessivos, anular o último, fecho exige o apuramento, inventário passa para o ano seguinte |
 | `RulesTest.php` | Regras da revisão por módulo: IVA não apurado duas vezes, código de conta, datas de recibos, notas e pagamentos, proteções do imobilizado, regras dos utilizadores |
 | `PagingTest.php` | Extrato e diário paginados iguais à versão completa |
+| `WarningsTest.php` | Avisos do relatório de testes (v0.11.1): balanço por terceiro e caixa negativa, painel igual à lista de dívidas, crédito de IVA do período anterior, restauro (ficheiro cortado, cadeia quebrada, nome repetido), palavras-passe fracas e registo de acessos |
 | `ImportStatsTest.php` | SAF-T (pré-visualização, conflitos, importação com abertura), CSV (erros e tudo-ou-nada), exportação SAF-T, painel, rácios, orçamento, fórmulas |
 
-Estado atual: **93 testes, todos a passar** (v0.9.1).
+| `RecurringTest.php` | Avenças (datas dos períodos e último dia do mês, textos {mes}/{ano}/{periodo}, validação como numa fatura sem deixar rascunhos, gerar períodos em atraso sem duplicar, emitir, data de fim, erros por avença) e lembretes de cobrança (faturas vencidas, nível que sobe, um registo por dia, carta) |
+
+| `ConcurrencyTest.php` | 4 processos PHP a emitir faturas ao mesmo tempo no mesmo ficheiro: nenhuma falha, numeração seguida e cadeia de integridade válida |
+
+Estado atual: **121 testes, todos a passar** (v0.11.1).
 
 ## Teste no browser (Playwright)
 
@@ -44,7 +50,11 @@ php tools/seed-demo.php /pasta/de/teste      # empresa de demonstração
 node tests/e2e/smoke.mjs                     # BASE e COMPANY configuráveis por variáveis de ambiente
 ```
 
-O teste percorre **todos os ecrãs** (28, incluindo o menu e-Fatura com verificação do XML pelo XSD e descarga do manual), cria uma empresa nova, faz e valida um lançamento, anexa-lhe um PDF importa um extrato bancário, cria o lançamento da comissão a partir do extrato e confirma diferença zero na reconciliação, e exporta o balancete para Excel (verifica que o ficheiro é um XLSX). Falha se houver erros na consola do browser, exceções de JavaScript, respostas 5xx da API ou alertas de erro no ecrã. Guarda capturas em `tests/e2e/output/` (ignorado pelo Git).
+O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pessoal da v0.9, o menu e-Fatura com verificação do XML pelo XSD e descarga do manual), cria uma empresa nova, faz e valida um lançamento, anexa-lhe um PDF importa um extrato bancário, cria o lançamento da comissão a partir do extrato e confirma diferença zero na reconciliação, e exporta o balancete para Excel (verifica que o ficheiro é um XLSX). Falha se houver erros na consola do browser, exceções de JavaScript, respostas 5xx da API ou alertas de erro no ecrã. Guarda capturas em `tests/e2e/output/` (ignorado pelo Git).
+
+`node tests/e2e/payroll.mjs` (mesma configuração, empresa de demonstração acabada de criar) testa o Pessoal de ponta a ponta: preencher os Parâmetros fiscais com os valores publicados, trabalhadores com abonos e avisos, processamento com IRPS pela tabela, subsídio de férias com retenção autónoma, IRPS manual, FOS e mapa em Excel, lançamento, pagamento dos salários, do INPS e do IRPS, envio do recibo por email, todos os recibos, transferências (CSV e Excel), cartão das obrigações, recibo e ajuda.
+
+`node tests/e2e/recurring.mjs` testa as avenças e os lembretes: criar uma avença com fim, aviso no Painel, gerar os rascunhos de dois meses com data escolhida, emitir os rascunhos, lembrete a partir das dívidas de clientes (mudar o tom, carta em PDF, registar a carta), lembrete na ficha do cliente e ecrã de telemóvel.
 
 Requer Node.js e o pacote `playwright` com Chromium disponível.
 

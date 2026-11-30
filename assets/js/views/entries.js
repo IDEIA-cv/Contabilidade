@@ -118,7 +118,7 @@ async function editor({ view, params, query }) {
         <span class="muted small">${readonly ? 'Pode acrescentar documentos a um lançamento validado, mas não retirá-los.' : 'Os documentos escolhidos antes de guardar são anexados quando gravar o lançamento.'}</span></div>
     </div>
     <div class="toolbar no-print" style="justify-content:flex-end">
-      ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted" style="margin-right:auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger">Estornar</button>'}<button data-print>Imprimir</button>`
+      ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted" style="margin-right:auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger" data-admin>Estornar</button>'}<button data-print>Imprimir</button>`
         : `${id ? '<button id="delete" class="danger">Apagar rascunho</button>' : ''}<button id="save">Guardar rascunho</button><button class="primary" id="validate">Validar</button>`}
     </div>`;
 
@@ -184,7 +184,7 @@ async function editor({ view, params, query }) {
     const lines = [...tbody.querySelectorAll('tr')].map((tr) => {
       const get = (n) => tr.querySelector(`[name=${n}]`).value.trim();
       const plabel = get('party');
-      if (plabel && !partyByLabel[plabel]) throw new Error(`Terceiro desconhecido: "${plabel}". Crie-o em Clientes e fornecedores.`);
+      if (plabel && !partyByLabel[plabel]) throw Object.assign(new Error(`Terceiro desconhecido: "${plabel}". Crie-o em Clientes e fornecedores.`), { user: true }); // aviso ao utilizador, não é erro da aplicação
       return { account: get('account'), description: get('description'), third_party: plabel ? partyByLabel[plabel].id : null,
         debit: get('debit'), credit: get('credit'), vat_code: get('vat_code'), vat_base: get('vat_base') };
     });
@@ -203,7 +203,7 @@ async function editor({ view, params, query }) {
       + pending.map((f, i) => `<div class="att-row"><span>${esc(f.name)}</span><span class="badge warn">por gravar</span><span class="muted small">${kb(f.size)}</span><button class="icon-btn small" data-del-pending="${i}">retirar</button></div>`).join('')
       || '<div class="muted small">Sem documentos anexos.</div>';
     el.querySelectorAll('[data-del-att]').forEach((b) => { b.onclick = async () => {
-      try { await api.post('attachments.delete', { id: Number(b.dataset.delAtt) }); attachments = attachments.filter((a) => a.id !== Number(b.dataset.delAtt)); renderAtt(); } catch (err) { toast(err.message, 'bad'); }
+      try { await api.post('attachments.delete', { id: Number(b.dataset.delAtt) }); attachments = attachments.filter((a) => a.id !== Number(b.dataset.delAtt)); renderAtt(); } catch (err) { toast(err, 'bad'); }
     }; });
     el.querySelectorAll('[data-del-pending]').forEach((b) => { b.onclick = () => { pending.splice(Number(b.dataset.delPending), 1); renderAtt(); }; });
   };
@@ -228,7 +228,7 @@ async function editor({ view, params, query }) {
     if (validate && !id) go(cpath(`lancamento/novo?journal=${r.journal}&date=${r.date}`));
     else go(cpath('lancamento/' + r.id));
   };
-  const btn = (sel, fn) => { const b = view.querySelector(sel); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); } catch (err) { toast(err.message, 'bad'); } finally { b.disabled = false; } }; };
+  const btn = (sel, fn) => { const b = view.querySelector(sel); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); } catch (err) { toast(err, 'bad'); } finally { b.disabled = false; } }; };
   btn('#add-line', async () => addLine(true));
   btn('#save', () => save(false));
   btn('#validate', () => save(true));

@@ -249,7 +249,8 @@ CREATE TABLE IF NOT EXISTS sales_docs (
     total_cents     INTEGER NOT NULL DEFAULT 0,
     entry_id        INTEGER REFERENCES entries(id),    -- lançamento contabilístico gerado
     efatura_status  TEXT,                              -- e-Fatura: pendente / autorizado / rejeitado / erro / excluido
-    iud             TEXT,                              -- e-Fatura (v8): identificador único do DFE (45 carateres)
+    recurring_id    INTEGER,                           -- v15: avença que gerou o documento
+    iud             TEXT,                              -- e-Fatura (v8): identificador único do DFE (45 caracteres)
     efatura_message TEXT,                              -- última resposta / erro da e-Fatura
     efatura_at      TEXT,                              -- data/hora da última tentativa
     efatura_mode    INTEGER,                           -- 1 online, 2 offline (contingência)
@@ -426,10 +427,12 @@ CREATE TABLE IF NOT EXISTS employees (
     base_cents    INTEGER NOT NULL DEFAULT 0,         -- vencimento base mensal
     allowance_cents INTEGER NOT NULL DEFAULT 0,       -- subsídios fixos mensais (alimentação, transporte…)
     allowance_taxable INTEGER NOT NULL DEFAULT 1,     -- os subsídios contam para a base do INPS e do IRPS (confirmar com o contabilista)
-    irps_bp       INTEGER NOT NULL DEFAULT 0,         -- taxa de retenção de IRPS indicada para o trabalhador (0 = indicar no mês)
+    irps_bp       INTEGER NOT NULL DEFAULT 0,         -- taxa de retenção de IRPS indicada para o trabalhador (modo 'taxa')
+    irps_mode     TEXT NOT NULL DEFAULT 'tabela' CHECK (irps_mode IN ('tabela','taxa')), -- v14: fórmula de retenção ou taxa fixa
     start_date    TEXT,
     end_date      TEXT,
     iban          TEXT,
+    email         TEXT,                               -- v14: para enviar o recibo
     active        INTEGER NOT NULL DEFAULT 1,
     notes         TEXT
 );
@@ -443,6 +446,9 @@ CREATE TABLE IF NOT EXISTS payroll_runs (
     inps_employer_bp INTEGER NOT NULL DEFAULT 0,
     entry_id    INTEGER REFERENCES entries(id),
     payment_entry_id INTEGER REFERENCES entries(id),
+    irps_table  TEXT,                                 -- v14: tabela de retenção de IRPS usada (cópia JSON dos parâmetros)
+    inps_payment_entry_id INTEGER REFERENCES entries(id), -- v14: pagamento ao INPS (obrigação do dia 15)
+    irps_payment_entry_id INTEGER REFERENCES entries(id), -- v14: entrega do IRPS retido
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (year, month)
 );
@@ -461,6 +467,72 @@ CREATE TABLE IF NOT EXISTS payroll_lines (
     other_deductions_cents INTEGER NOT NULL DEFAULT 0,
     net_cents     INTEGER NOT NULL DEFAULT 0,
     inps_employer_cents INTEGER NOT NULL DEFAULT 0,
+    inps_base_cents INTEGER NOT NULL DEFAULT 0,       -- v14: base de incidência do INPS
+    irps_base_cents INTEGER NOT NULL DEFAULT 0,       -- v14: base do IRPS do mês
+    irps_separate_base_cents INTEGER NOT NULL DEFAULT 0, -- v14: abonos com retenção autónoma (férias, Natal, prémios)
     notes         TEXT,
     UNIQUE (run_id, employee_id)
 );
+
+-- v14: tipos de abono com a incidência de INPS e IRPS (a confirmar com o contabilista)
+CREATE TABLE IF NOT EXISTS payroll_items (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    code          TEXT NOT NULL UNIQUE,
+    name          TEXT NOT NULL,
+    inps          INTEGER NOT NULL DEFAULT 1,         -- conta para a base do INPS
+    irps          INTEGER NOT NULL DEFAULT 1,         -- conta para a base do IRPS
+    irps_separate INTEGER NOT NULL DEFAULT 0,         -- retenção autónoma (não somada ao mês)
+    active        INTEGER NOT NULL DEFAULT 1,
+    sort          INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS employee_items (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id   INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    item_id       INTEGER NOT NULL REFERENCES payroll_items(id),
+    amount_cents  INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (employee_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS payroll_line_items (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    line_id       INTEGER NOT NULL REFERENCES payroll_lines(id) ON DELETE CASCADE,
+    item_id       INTEGER REFERENCES payroll_items(id),
+    name          TEXT NOT NULL,                      -- cópia no momento
+    amount_cents  INTEGER NOT NULL DEFAULT 0,
+    inps          INTEGER NOT NULL DEFAULT 1,
+    irps          INTEGER NOT NULL DEFAULT 1,
+    irps_separate INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_payroll_line_items ON payroll_line_items(line_id);
+
+-- v15: avenças (faturas recorrentes) e lembretes de cobrança
+CREATE TABLE IF NOT EXISTS sales_recurring (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT NOT NULL,                      -- ex.: "Avença de contabilidade"
+    third_party     INTEGER NOT NULL REFERENCES third_parties(id),
+    doc_type        TEXT NOT NULL DEFAULT 'FT',         -- FT ou FR
+    lines           TEXT NOT NULL,                      -- JSON: item_id, description, qty, price, discount, vat_code, exemption, withholding
+    frequency       INTEGER NOT NULL DEFAULT 1,         -- meses entre faturas: 1, 2, 3, 6, 12
+    day             INTEGER NOT NULL DEFAULT 1,         -- dia do mês da fatura (31 = último dia)
+    next_date       TEXT NOT NULL,                      -- próxima fatura (início do período faturado)
+    end_date        TEXT,                               -- última data a faturar (vazio = sem fim)
+    due_days        INTEGER,                            -- prazo de pagamento em dias (vazio = o do tipo de documento)
+    payment_method  TEXT,
+    notes           TEXT,                               -- observações; aceita {mes}, {ano} e {periodo}
+    total_cents     INTEGER NOT NULL DEFAULT 0,         -- total de cada fatura (com IVA), calculado ao gravar
+    active          INTEGER NOT NULL DEFAULT 1,
+    last_doc_id     INTEGER REFERENCES sales_docs(id) ON DELETE SET NULL,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS ix_recurring_next ON sales_recurring(active, next_date);
+CREATE TABLE IF NOT EXISTS sales_reminders (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    third_party     INTEGER NOT NULL REFERENCES third_parties(id),
+    date            TEXT NOT NULL,
+    level           INTEGER NOT NULL DEFAULT 1,         -- 1 aviso amigável, 2 segundo aviso, 3 último aviso
+    channel         TEXT NOT NULL DEFAULT 'email',      -- email ou carta
+    docs            TEXT NOT NULL,                      -- JSON: documentos em atraso nesse dia
+    total_cents     INTEGER NOT NULL DEFAULT 0,
+    user            TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS ix_reminders_party ON sales_reminders(third_party, date);

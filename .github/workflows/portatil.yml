@@ -103,6 +103,11 @@ jobs:
           curl -fsS -o /dev/null http://127.0.0.1:8765/
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/src/Api.php)" = 404
       - name: Montar zips
+        env:
+          IDEIABUGCATCHER_API_KEY: ${{ secrets.IDEIABUGCATCHER_API_KEY }}
+          IDEIABUGCATCHER_ENDPOINT: ${{ vars.IDEIABUGCATCHER_ENDPOINT }}
+          # versões de teste (develop) chegam como "staging"; lançamentos (tags) e main como "production"
+          IDEIABUGCATCHER_RELEASE_STAGE: ${{ github.ref == 'refs/heads/develop' && 'staging' || 'production' }}
         run: tools/portable/build.sh phpbin dist
       - uses: actions/upload-artifact@v4
         with:

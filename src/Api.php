@@ -13,22 +13,24 @@ use Ideia\Saft\Importer;
 final class Api
 {
     /** Ações que não precisam de empresa aberta. */
-    private const GLOBAL = ['ping', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
+    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
 
     /** Ações disponíveis sem sessão iniciada (quando há palavra-passe). */
-    private const PUBLIC = ['ping', 'auth.status', 'auth.login'];
+    private const PUBLIC = ['ping', 'auth.status', 'auth.login', 'bugs.report', 'bugs.flush'];
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
-    private const ADMIN = ['auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
+    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
         'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'fiscal.save', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
-        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost'];
+        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
+        // operações fiscais irreversíveis (relatório de testes, N10)
+        'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
     private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.login', 'backup.encrypted'];
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
-        'ping', 'auth.status', 'auth.users', 'system.check', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
+        'ping', 'auth.status', 'auth.users', 'auth.log', 'system.check', 'bugs.status', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
         'reports.trial', 'reports.ledger', 'reports.journal', 'reports.balance', 'reports.income', 'vat.settlement',
         'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms',
         'chain.verify', 'audit.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
@@ -38,6 +40,8 @@ final class Api
         'assets.meta', 'assets.list', 'assets.get', 'assets.preview', 'inventory.status', 'inventory.preview',
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
+        'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
+        'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
     ];
 
     public static function handle(): void
@@ -49,6 +53,7 @@ final class Api
             if ($action === '') {
                 throw new UserError('Ação em falta.');
             }
+            BugCatcher::setContext($method . ' ' . preg_replace('/[^\w.]/', '', $action));
             if (!in_array($action, self::READ, true) && $method !== 'POST') {
                 throw new UserError('Esta ação exige POST.');
             }
@@ -90,6 +95,7 @@ final class Api
             self::json(['ok' => false, 'error' => $e->getMessage()], 400);
         } catch (\Throwable $e) {
             error_log('[IDEIA] ' . $e);
+            BugCatcher::notify($e, 'error', false);
             $msg = $e->getMessage();
             if (str_contains($msg, 'readonly database') || str_contains($msg, 'unable to open database')) {
                 // causa mais comum no XAMPP: a pasta de dados não pertence ao utilizador do Apache
@@ -163,6 +169,19 @@ final class Api
             case 'ping':
                 return ['app' => 'IDEIA Contabilidade', 'version' => IDEIA_VERSION, 'php' => PHP_VERSION, 'sqlite' => (new \PDO('sqlite::memory:'))->query('SELECT sqlite_version()')->fetchColumn(), 'data_dir' => Companies::dataDir()];
 
+            // ---------------------------------------------------------------- envio de erros (IdeiaBugCatcher)
+            case 'bugs.report':
+                BugCatcher::notifyBrowser($in);
+                return true;
+            case 'bugs.flush':
+                return BugCatcher::flush();
+            case 'bugs.status':
+                return BugCatcher::status();
+            case 'bugs.save':
+                return BugCatcher::setEnabled(filter_var($in['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN));
+            case 'bugs.test':
+                return BugCatcher::test();
+
             // ---------------------------------------------------------------- acesso e diagnóstico
             case 'auth.status':
                 return Auth::status();
@@ -175,6 +194,8 @@ final class Api
                 return Auth::setup((string) ($in['username'] ?? ''), (string) ($in['name'] ?? ''), (string) ($in['password'] ?? ''));
             case 'auth.users':
                 return ['users' => Auth::users(), 'roles' => Auth::ROLES];
+            case 'auth.log':
+                return Auth::accessLog();
             case 'auth.user_save':
                 return Auth::saveUser($in);
             case 'auth.user_delete':
@@ -350,7 +371,37 @@ final class Api
             case 'sales.verify':
                 return Sales::verifyChain($db);
             case 'sales.debtors':
-                return Sales::debtors($db, $in);
+                $r = Sales::debtors($db, $in);
+                $last = Reminders::lastByParty($db);
+                foreach ($r['rows'] as &$row) {
+                    $row['reminder'] = $row['third_party'] ? ($last[(int) $row['third_party']] ?? null) : null;
+                }
+                unset($row);
+                return $r;
+            case 'recurring.list':
+                return ['rows' => Recurring::list($db, ($in['as_of'] ?? '') ?: null), 'summary' => Recurring::summary($db), 'frequencies' => Recurring::FREQUENCIES];
+            case 'recurring.get':
+                return Recurring::get($db, self::int($in, 'id', 0));
+            case 'recurring.summary':
+                return Recurring::summary($db);
+            case 'recurring.save':
+                return Recurring::save($db, $in);
+            case 'recurring.delete':
+                Recurring::delete($db, self::int($in, 'id', 0));
+                return ['ok' => true];
+            case 'recurring.generate':
+                return Recurring::generate($db, $in);
+            case 'recurring.issue':
+                return Recurring::issueDrafts($db, array_map('intval', (array) ($in['ids'] ?? [])));
+            case 'reminders.preview':
+                return Reminders::preview($db, self::int($in, 'party', 0), ($in['date'] ?? '') ?: null, ($in['level'] ?? '') !== '' ? self::int($in, 'level', 1) : null);
+            case 'reminders.record':
+                return Reminders::record($db, $in);
+            case 'reminders.summary':
+                return Reminders::summary($db);
+            case 'reminders.print':
+                return new Download(Reminders::letterHtml($db, self::int($in, 'party', 0), ($in['date'] ?? '') ?: null, ($in['level'] ?? '') !== '' ? self::int($in, 'level', 1) : null,
+                    !empty($in['autoprint']), isset($in['body']) ? (string) $in['body'] : null), 'lembrete.html', 'text/html; charset=utf-8', true);
             case 'sales.customer':
                 return Sales::customer($db, self::int($in, 'id', 0), $year());
             case 'sales.statement':
@@ -578,14 +629,33 @@ final class Api
             case 'payroll.delete':
                 Payroll::delete($db, self::int($in, 'id', 0));
                 return true;
+            case 'payroll.items':
+                return Payroll::items($db);
+            case 'payroll.item_save':
+                return Payroll::saveItem($db, $in);
+            case 'payroll.refresh':
+                return Payroll::refreshRates($db, self::int($in, 'id', 0));
+            case 'payroll.obligations':
+                return Payroll::obligations($db, ($in['year'] ?? '') !== '' ? self::int($in, 'year', 0) : null);
+            case 'payroll.pay_obligation':
+                return Payroll::payObligation($db, self::int($in, 'id', 0), (string) ($in['kind'] ?? ''), $in);
             case 'payroll.payslip':
-                return new Download(Payroll::payslipHtml($db, self::int($in, 'line', 0)), 'recibo-vencimento.html', 'text/html; charset=utf-8', true);
+                return new Download(Payroll::payslipHtml($db, self::int($in, 'line', 0), !empty($in['autoprint'])), 'recibo-vencimento.html', 'text/html; charset=utf-8', true);
+            case 'payroll.payslips':
+                return new Download(Payroll::payslipsHtml($db, self::int($in, 'id', 0), !empty($in['autoprint'])), 'recibos-vencimento.html', 'text/html; charset=utf-8', true);
+            case 'payroll.transfers':
+                return Payroll::transfers($db, self::int($in, 'id', 0));
+            case 'payroll.transfers_csv':
+                $t = Payroll::transfers($db, self::int($in, 'id', 0));
+                return new Download(Payroll::transfersCsv($db, self::int($in, 'id', 0)), sprintf('transferencias-salarios-%d-%02d.csv', $t['year'], $t['month']), 'text/csv; charset=utf-8');
             case 'vat.codes':
                 return Vat::codes($db);
             case 'vat.code_save':
                 return Vat::saveCode($db, $in);
             case 'fiscal.params':
                 return FiscalParams::all($db);
+            case 'fiscal.published':
+                return FiscalParams::published();
             case 'fiscal.save':
                 return FiscalParams::save($db, $in);
             case 'vat.settlement':

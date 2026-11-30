@@ -54,6 +54,7 @@ final class Companies
                     'modified' => date('Y-m-d H:i', (int) filemtime($file)),
                 ];
             } catch (\Throwable $e) {
+                BugCatcher::notify($e);
                 $out[] = ['id' => $id, 'name' => $id, 'error' => 'Ficheiro ilegível: ' . $e->getMessage()];
             }
         }
@@ -143,6 +144,7 @@ final class Companies
             return $file;
         } catch (\Throwable $e) {
             error_log('[IDEIA] cópia automática falhou: ' . $e->getMessage());
+            BugCatcher::notify($e);
             return null;
         }
     }
@@ -221,16 +223,25 @@ final class Companies
         if ($header !== "SQLite format 3\0") {
             throw new UserError('O ficheiro não é um ficheiro de empresa válido (.ideia).');
         }
-        $probe = new Db($tmpFile);
-        if ($probe->meta('app') !== 'IDEIA Contabilidade') {
-            throw new UserError('O ficheiro não foi criado pelo IDEIA Contabilidade.');
+        $damaged = 'O ficheiro está danificado e não pode ser aberto (por exemplo, a cópia ficou incompleta). Use outra cópia de segurança.';
+        try {
+            $probe = new Db($tmpFile);
+            if ($probe->meta('app') !== 'IDEIA Contabilidade') {
+                throw new UserError('O ficheiro não foi criado pelo IDEIA Contabilidade.');
+            }
+            if ($probe->value('PRAGMA integrity_check') !== 'ok') {
+                throw new UserError($damaged);
+            }
+            $name = (string) ($probe->meta('company_name') ?? pathinfo($originalName, PATHINFO_FILENAME));
+            $nif = (string) $probe->meta('company_nif');
+            unset($probe);
+        } catch (\PDOException $e) {
+            // ex.: "database disk image is malformed" quando o ficheiro foi cortado a meio
+            throw new UserError($damaged);
         }
-        if ($probe->value('PRAGMA integrity_check') !== 'ok') {
-            throw new UserError('O ficheiro está danificado (falhou a verificação de integridade).');
-        }
-        $name = $probe->meta('company_name') ?? pathinfo($originalName, PATHINFO_FILENAME);
-        unset($probe);
-        $base = self::slug((string) $name);
+        // já existe uma empresa com o mesmo nome e NIF: a cópia fica com um nome distinto para não se trabalhar na errada
+        $same = array_filter(self::list(), static fn($c) => ($c['name'] ?? '') === $name && (string) ($c['nif'] ?? '') === $nif);
+        $base = self::slug($name);
         $id = $base;
         $n = 2;
         while (is_file(self::path($id))) {
@@ -239,7 +250,15 @@ final class Companies
         if (!copy($tmpFile, self::path($id))) {
             throw new UserError('Não foi possível gravar o ficheiro na pasta de dados.');
         }
-        self::open($id)->audit('empresa.restaurada', ['from' => $originalName]);
-        return ['id' => $id, 'name' => $name];
+        $db = self::open($id);
+        if ($same) {
+            $name .= ' (cópia de ' . date('d/m/Y H:i') . ')';
+            $db->setMeta('company_name', $name);
+        }
+        // a cadeia de integridade é sempre recalculada (não se confia na verificação guardada no próprio ficheiro)
+        $db->setMeta('chain_check', '');
+        $chain = Ledger::verifyChain($db);
+        $db->audit('empresa.restaurada', ['from' => $originalName, 'cadeia_ok' => $chain['ok']]);
+        return ['id' => $id, 'name' => $name, 'chain_ok' => (bool) $chain['ok'], 'renamed' => (bool) $same];
     }
 }

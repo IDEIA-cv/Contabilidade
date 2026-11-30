@@ -19,7 +19,7 @@ final class Efatura
     ];
     public const REPOSITORIES = ['3' => 'Teste', '2' => 'Homologação', '1' => 'Produção (principal)'];
     public const CONTINGENCY_REASONS = [
-        '4' => 'Sem ligação à Internet', '1' => 'Serviço de autorização da e-Fatura indisponível', '5' => 'Serviço de carimbo temporal indisponível', '0' => 'Outro motivo',
+        '4' => 'Sem ligação à internet', '1' => 'Serviço de autorização da e-Fatura indisponível', '5' => 'Serviço de carimbo temporal indisponível', '0' => 'Outro motivo',
     ];
     /** Motivos de emissão de notas de crédito e de débito (IssueReasonCode). */
     public const ISSUE_REASONS = [
@@ -261,7 +261,7 @@ final class Efatura
         return (10 - $sum % 10) % 10;
     }
 
-    /** IUD de 45 carateres: CV + repositório + AAMMDD + NIF + LED + tipo + n.º + código aleatório + dígito Luhn. */
+    /** IUD de 45 caracteres: CV + repositório + AAMMDD + NIF + LED + tipo + n.º + código aleatório + dígito Luhn. */
     public static function makeIud(string $repo, string $date, string $nif, string $led, int $typeCode, int $number, ?string $random = null): string
     {
         $random ??= str_pad((string) random_int(0, 9999999999), 10, '0', STR_PAD_LEFT);
@@ -343,7 +343,7 @@ final class Efatura
                 $missing[] = 'NIF do cliente' . ($d['type'] === 'TV' ? ' (obrigatório em talões de 20 000 ECV ou mais)' : '') . '.';
             }
             if (mb_strlen(trim((string) $d['customer_name'])) < 3) {
-                $missing[] = 'Nome do cliente (mínimo 3 carateres).';
+                $missing[] = 'Nome do cliente (mínimo 3 caracteres).';
             }
             if ($d['type'] !== 'TV' && trim((string) $d['customer_address']) === '') {
                 $missing[] = 'Morada do cliente (preencha a ficha do cliente; o documento guarda a morada no momento da emissão).';
@@ -888,6 +888,9 @@ final class Efatura
                 $results[] = ['id' => $id, 'doc_no' => $d['doc_no'], 'ok' => $ok, 'status' => $ok ? 'autorizado' : 'rejeitado', 'message' => $msg];
             } catch (\Throwable $e) {
                 $offline = $e instanceof \RuntimeException && $e->getCode() === self::OFFLINE;
+                if (!$offline) {
+                    BugCatcher::notify($e);
+                }
                 // sem ligação: fica pendente e passa a contingência (offline); erro de dados: rejeitado localmente
                 self::setStatus($db, $id, $offline ? 'pendente' : 'erro', $e->getMessage(), $offline ? 2 : null);
                 $results[] = ['id' => $id, 'doc_no' => $d['doc_no'], 'ok' => false, 'status' => $offline ? 'pendente' : 'erro', 'message' => $e->getMessage()];

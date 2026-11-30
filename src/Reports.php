@@ -236,12 +236,30 @@ final class Reports
 
     /**
      * Balanço (modelo simplificado SNCRF) à data de fim do mês $to.
-     * Os saldos das contas da classe 2 são separados por sinal (devedores no ativo, credores no passivo), conta a conta.
+     * Os saldos das contas da classe 2 são separados por sinal (devedores no ativo, credores no passivo) por conta e terceiro;
+     * os da classe 1 por conta (caixa ou banco com saldo credor vai para o passivo).
      */
     public static function balanceSheet(Db $db, int $year, int $to = 12): array
     {
         $leaf = self::leafBalances($db, $year, 1, $to, true, ['apuramento']);
-        $s = static fn(array $p, string $m) => self::sumPrefixes($leaf, $p, $m);
+        // classe 2 separada por terceiro (um cliente com saldo credor vai para o passivo sem esconder a dívida dos outros);
+        // classe 1 separada por conta (caixa negativa não fica compensada com o banco)
+        $split = self::splitBalances($db, $year, $to);
+        $s = static function (array $p, string $m) use ($leaf, $split): int {
+            if (($m === 'debit_bal' || $m === 'credit_bal') && $p !== [] && array_filter($p, static fn($x) => $x[0] !== '1' && $x[0] !== '2') === []) {
+                $t = 0;
+                foreach ($split as [$acc, $bal]) {
+                    foreach ($p as $px) {
+                        if (str_starts_with($acc, $px)) {
+                            $t += $m === 'debit_bal' ? max($bal, 0) : max(-$bal, 0);
+                            break;
+                        }
+                    }
+                }
+                return $t;
+            }
+            return self::sumPrefixes($leaf, $p, $m);
+        };
         $result = $s(['6', '7', '8'], 'net_credit');
 
         $sections = [
@@ -256,14 +274,14 @@ final class Reports
                 ['Inventários e ativos biológicos', $s(['3'], 'net_debit')],
                 ['Clientes', $s(['21'], 'debit_bal')],
                 ['Estado e outros entes públicos', $s(['24'], 'debit_bal')],
-                ['Accionistas / sócios', $s(['26'], 'debit_bal')],
+                ['Acionistas / sócios', $s(['26'], 'debit_bal')],
                 ['Outras contas a receber', $s(['22', '23', '25', '27'], 'debit_bal')],
                 ['Diferimentos', $s(['28'], 'debit_bal')],
-                ['Meios financeiros líquidos', $s(['1'], 'net_debit')],
+                ['Meios financeiros líquidos', $s(['1'], 'debit_bal')],
             ]],
             ['key' => 'cp', 'title' => 'Capital próprio', 'lines' => [
                 ['Capital', $s(['51'], 'net_credit')],
-                ['Acções (quotas) próprias', $s(['52'], 'net_credit')],
+                ['Ações (quotas) próprias', $s(['52'], 'net_credit')],
                 ['Outros instrumentos de capital próprio e prémios', $s(['53', '54'], 'net_credit')],
                 ['Reservas', $s(['55'], 'net_credit')],
                 ['Resultados transitados', $s(['56'], 'net_credit')],
@@ -277,9 +295,10 @@ final class Reports
             ['key' => 'pc', 'title' => 'Passivo corrente', 'lines' => [
                 ['Fornecedores', $s(['22'], 'credit_bal')],
                 ['Estado e outros entes públicos', $s(['24'], 'credit_bal')],
-                ['Accionistas / sócios', $s(['26'], 'credit_bal')],
+                ['Acionistas / sócios', $s(['26'], 'credit_bal')],
                 ['Outras contas a pagar', $s(['21', '23', '27'], 'credit_bal')],
                 ['Diferimentos', $s(['28'], 'credit_bal')],
+                ['Caixa e bancos com saldo credor', $s(['1'], 'credit_bal')],
             ]],
         ];
         $tot = [];
@@ -299,6 +318,28 @@ final class Reports
             'total_passivo' => $passivo,
             'difference' => $ativo - $tot['cp'] - $passivo,
         ];
+    }
+
+    /**
+     * Saldos para o balanço: classe 1 por conta e classe 2 por conta e terceiro. Lista de [conta, saldo devedor líquido].
+     */
+    private static function splitBalances(Db $db, int $year, int $to): array
+    {
+        $out = [];
+        foreach ($db->all("SELECT account, CASE WHEN substr(account,1,1) = '2' THEN third_party END AS tp, SUM(debit_cents) - SUM(credit_cents) AS bal
+                FROM v_movements WHERE fiscal_year = ? AND (month <= ? OR journal_kind = 'abertura') AND journal_kind <> 'apuramento'
+                  AND substr(account,1,1) IN ('1','2') GROUP BY account, tp", [$year, $to]) as $r) {
+            $out[] = [(string) $r['account'], (int) $r['bal']];
+        }
+        return $out;
+    }
+
+    /** Caixas e bancos com saldo credor (ex.: pagamento em numerário sem dinheiro em caixa). */
+    public static function negativeCash(Db $db, int $year, int $to = 12): array
+    {
+        return $db->all("SELECT m.account, a.name, SUM(m.debit_cents) - SUM(m.credit_cents) AS balance FROM v_movements m LEFT JOIN accounts a ON a.code = m.account
+            WHERE m.fiscal_year = ? AND (m.month <= ? OR m.journal_kind = 'abertura') AND substr(m.account,1,1) = '1'
+            GROUP BY m.account HAVING balance < 0 ORDER BY m.account", [$year, $to]);
     }
 
     /** Demonstração dos resultados por naturezas (meses $from a $to, sem o apuramento). */

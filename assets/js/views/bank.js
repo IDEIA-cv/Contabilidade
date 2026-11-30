@@ -30,7 +30,7 @@ export async function render({ view, query }) {
       const r = await api.post('bank.auto', { account });
       toast(r.matched ? `${r.matched} movimento(s) conciliado(s) automaticamente.` : 'Não foram encontradas correspondências claras. Concilie manualmente.', r.matched ? 'good' : '');
       go(link({ r: Date.now() }));
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   };
   const el = view.querySelector('#tab');
   const fn = { pendentes, conciliados, mapa, extratos }[tab];
@@ -50,7 +50,7 @@ function importDialog(account, done) {
     actions: [{ label: 'Cancelar' }, {
       label: 'Importar', primary: true,
       onClick: async (el) => {
-        if (!file) throw new Error('Escolha o ficheiro do extrato.');
+        if (!file) throw Object.assign(new Error('Escolha o ficheiro do extrato.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
         const r = await api.upload('bank.import', file, { account, opening: el.querySelector('[name=opening]').value });
         toast(`Importados ${r.new_lines} movimento(s)${r.auto_matched ? `, ${r.auto_matched} conciliado(s) automaticamente` : ''}.`, 'good');
         done();
@@ -70,7 +70,7 @@ function importDialog(account, done) {
         ${p.errors.length ? `<div class="table-wrap"><table><thead><tr><th>Linha</th><th>Erro</th></tr></thead><tbody>${p.errors.slice(0, 50).map((e) => `<tr><td>${e.line}</td><td>${esc(e.message)}</td></tr>`).join('')}</tbody></table></div>` : ''}
         ${p.sample.length ? `<div class="table-wrap"><table><thead><tr><th>Data</th><th>Descritivo</th><th>Referência</th><th class="num">Montante</th><th class="num">Saldo</th></tr></thead><tbody>
           ${p.sample.map((l) => `<tr><td>${fmtDate(l.date)}</td><td>${esc(l.description)}</td><td>${esc(l.reference || '')}</td><td class="num ${signClass(l.amount_cents)}">${money(l.amount_cents)}</td><td class="num">${l.balance_cents !== null ? money(l.balance_cents) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
-    } catch (err) { prev.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+    } catch (err) { window.IdeiaBug?.notify(err); prev.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
   root.querySelector('#bank-file').onchange = (e) => { file = e.target.files[0] || null; preview(); };
   root.querySelector('[name=opening]').onchange = preview;
@@ -113,7 +113,7 @@ async function pendentes(el, account, query, link) {
     </div>
     <div class="card sticky-bar no-print" id="selbar"></div>`;
   el.querySelector('#start').onchange = async (e) => {
-    try { await api.post('bank.set_start', { account, date: e.target.value }); go(link({ r: Date.now() })); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('bank.set_start', { account, date: e.target.value }); go(link({ r: Date.now() })); } catch (err) { toast(err, 'bad'); }
   };
   const bar = el.querySelector('#selbar');
   const sel = () => {
@@ -135,7 +135,7 @@ async function pendentes(el, account, query, link) {
         await api.post('bank.match', { account, bank_ids: b.map((x) => Number(x.dataset.bank)), ledger_ids: l.map((x) => Number(x.dataset.ledger)) });
         toast('Conciliado.', 'good');
         go(link({ r: Date.now() }));
-      } catch (err) { toast(err.message, 'bad'); }
+      } catch (err) { toast(err, 'bad'); }
     };
     bar.querySelector('#create').onclick = () => createEntryDialog(account, p.bank.find((x) => x.id === Number(b[0].dataset.bank)), () => go(link({ r: Date.now() })));
   };
@@ -178,7 +178,7 @@ async function conciliados(el, account, query, link) {
       <td class="num"><button class="icon-btn small" data-undo="${m.id}">desfazer</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Ainda não há conciliações.</td></tr>'}
     </tbody></table></div></div>`;
   el.querySelectorAll('[data-undo]').forEach((b) => { b.onclick = async () => {
-    try { await api.post('bank.unmatch', { match_id: Number(b.dataset.undo) }); toast('Conciliação desfeita.'); go(link({ r: Date.now() })); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('bank.unmatch', { match_id: Number(b.dataset.undo) }); toast('Conciliação desfeita.'); go(link({ r: Date.now() })); } catch (err) { toast(err, 'bad'); }
   }; });
 }
 
@@ -220,6 +220,6 @@ async function extratos(el, account, query, link) {
     <p class="muted small">Apagar um extrato retira os seus movimentos e desfaz as conciliações; os lançamentos contabilísticos não são alterados.</p></div>`;
   el.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
     if (!(await confirmDialog('Apagar extrato', 'Os movimentos deste extrato e as respetivas conciliações são removidos. Os lançamentos ficam como estão.', 'Apagar'))) return;
-    try { await api.post('bank.delete_statement', { id: Number(b.dataset.del) }); toast('Extrato apagado.'); go(link({ r: Date.now() })); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('bank.delete_statement', { id: Number(b.dataset.del) }); toast('Extrato apagado.'); go(link({ r: Date.now() })); } catch (err) { toast(err, 'bad'); }
   }; });
 }

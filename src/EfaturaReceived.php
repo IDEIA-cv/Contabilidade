@@ -77,7 +77,7 @@ final class EfaturaReceived
         if (!$doc) {
             throw new UserError('Documento sem conteúdo.');
         }
-        $dec = static fn($v) => Money::toCents(str_replace(',', '.', trim((string) $v)) ?: '0');
+        $dec = static fn($v) => Money::fromDecimal(str_replace(',', '.', trim((string) $v)) ?: '0');
         $lines = [];
         foreach ($doc->Lines->Line ?? [] as $l) {
             $tax = $l->Tax;
@@ -209,7 +209,7 @@ final class EfaturaReceived
         }
         foreach ($d['lines'] as $l) {
             if ($l['rate_bp'] > 0 && !self::vatCode($db, $l['rate_bp'])) {
-                return $st('erro', 'Não há código de IVA dedutível à taxa de ' . ($l['rate_bp'] / 100) . '% no plano (Empresa e cópias).');
+                return $st('erro', 'Não há código de IVA dedutível à taxa de ' . ($l['rate_bp'] / 100) . '% (crie-o em Dados e configuração → Códigos de IVA).');
             }
         }
         $msg = $sup ? 'Fornecedor existente.' : 'Fornecedor novo: será criado.';

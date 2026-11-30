@@ -121,4 +121,4 @@ No Windows, nas propriedades da pasta `data`, dê permissão de escrita ao utili
 
 ## Atualizar a aplicação
 
-Substitua todos os ficheiros **exceto** `config.php` e a pasta `data/`. O esquema da base de dados tem versão (`meta.schema_version`); migrações futuras serão aplicadas ao abrir cada empresa.
+Substitua todos os ficheiros **exceto** `config.php` e a pasta `data/`. O esquema da base de dados tem versão (`meta.schema_version`); ao abrir cada empresa, as migrações em falta são aplicadas automaticamente, sem apagar dados (ver [modelo de dados](04-modelo-de-dados.md#versões-do-esquema)). Faça uma cópia antes de atualizar.

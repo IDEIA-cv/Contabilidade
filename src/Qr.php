@@ -5,7 +5,7 @@ namespace Ideia;
 
 /**
  * Gerador de códigos QR (ISO/IEC 18004) sem dependências: modo byte, correção de erros M, versões 1 a 10
- * (até 213 bytes). Usado no código QR da e-Fatura (https://pe.efatura.cv/dfe/view/<IUD>, 76 carateres).
+ * (até 213 bytes). Usado no código QR da e-Fatura (https://pe.efatura.cv/dfe/view/<IUD>, 76 caracteres).
  */
 final class Qr
 {

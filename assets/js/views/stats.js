@@ -204,7 +204,7 @@ async function vendas(el, query) {
   const r = await api.get('stats.sales', { year: state.year, ...q });
   const t = r.totals;
   const y = state.year;
-  const famSel = `<label>Família<select name="family"><option value="">Todas</option>${r.family_list.map((f) => `<option value="${f.id}" ${String(q.family) === String(f.id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="0" ${q.family === '0' ? 'selected' : ''}>Sem família</option></select></label>`;
+  const famSel = `<label>Tipo de artigo<select name="family"><option value="">Todas</option>${r.family_list.map((f) => `<option value="${f.id}" ${String(q.family) === String(f.id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="0" ${q.family === '0' ? 'selected' : ''}>Sem família</option></select></label>`;
   if (!r.items.length) {
     el.innerHTML = periodBar('vendas', q, famSel) + '<div class="empty">Sem documentos de venda emitidos neste período. As estatísticas de vendas usam as faturas, faturas-recibo, talões e notas de crédito emitidos na aplicação.</div>';
     bindPeriod(el, 'vendas');
@@ -220,13 +220,13 @@ async function vendas(el, query) {
     </div>
     <div class="card"><h2>Vendas por mês</h2><div id="ch"></div></div>
     <div class="grid cols-2">
-      <div class="card"><h2>Por família ${xl('tf')}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Vendas por família"><table id="tf"><thead><tr><th>Família</th><th class="num">Vendas</th><th class="num">%</th><th class="num">Margem</th></tr></thead><tbody>
+      <div class="card"><h2>Por tipo de artigo ${xl('tf')}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Vendas por tipo de artigo"><table id="tf"><thead><tr><th>Tipo de artigo</th><th class="num">Vendas</th><th class="num">%</th><th class="num">Margem</th></tr></thead><tbody>
         ${r.families.map((f) => `<tr><td>${esc(f.family)}</td><td class="num">${money(f.net)}</td><td class="num">${pct(f.pct)}</td><td class="num">${m(f.margin_pct)}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="card"><h2>Maiores clientes ${xl('tc')}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Vendas por cliente"><table id="tc"><thead><tr><th>Cliente</th><th class="num">Doc.</th><th class="num">Vendas</th><th class="num">%</th></tr></thead><tbody>
         ${r.customers.slice(0, 15).map((c) => `<tr><td>${c.id ? `<a href="#/${cpath('cliente/' + c.id)}">${esc(c.name)}</a>` : esc(c.name)}${c.nif ? `<div class="small muted mono">${esc(c.nif)}</div>` : ''}</td><td class="num">${c.docs}</td><td class="num">${money(c.net)}</td><td class="num">${pct(c.pct)}</td></tr>`).join('')}</tbody></table></div></div>
     </div>
     <div class="card"><h2>Por artigo ${xl('ti')}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Vendas por artigo"><table id="ti">
-      <thead><tr><th>Artigo</th><th>Família</th><th class="num">Quantidade</th><th class="num">Preço médio</th><th class="num">Vendas</th><th class="num">%</th><th class="num">Custo médio</th><th class="num">Margem</th><th class="num">Margem %</th></tr></thead><tbody>
+      <thead><tr><th>Artigo</th><th>Tipo de artigo</th><th class="num">Quantidade</th><th class="num">Preço médio</th><th class="num">Vendas</th><th class="num">%</th><th class="num">Custo médio</th><th class="num">Margem</th><th class="num">Margem %</th></tr></thead><tbody>
       ${r.items.map((i) => `<tr><td>${i.code ? `<span class="mono">${esc(i.code)}</span> ` : ''}${esc(i.name)}</td><td>${esc(i.family || '')}</td><td class="num">${i.item_id ? qty(i.qty) + ' ' + esc(i.unit || '') : ''}</td>
         <td class="num">${i.item_id && i.avg_price !== null ? money(i.avg_price) : ''}</td><td class="num">${money(i.net)}</td><td class="num">${pct(i.pct)}</td>
         <td class="num">${i.unit_cost !== null ? money(Math.round(i.unit_cost)) : '<span class="muted">—</span>'}</td><td class="num">${i.margin !== null ? money(i.margin) : '<span class="muted">—</span>'}</td><td class="num">${m(i.margin_pct)}</td></tr>`).join('')}

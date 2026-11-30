@@ -26,7 +26,7 @@ async function years({ view }) {
     <div class="card" id="irpc"><div class="loading">A carregar…</div></div>`;
   inventoryCard(view.querySelector('#inv'), info.years.find((y) => Number(y.year) === Number(state.year)));
   irpcCard(view.querySelector('#irpc'), info.years.find((y) => Number(y.year) === Number(state.year)));
-  const act = (sel, fn) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { try { await fn(b); } catch (err) { toast(err.message, 'bad'); } }; });
+  const act = (sel, fn) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { try { await fn(b); } catch (err) { toast(err, 'bad'); } }; });
   view.querySelector('#new').onclick = () => modal({
     title: 'Novo exercício', body: '<div class="form"><label>Ano<input name="year" type="number" value="' + (Math.max(...info.years.map((y) => Number(y.year))) + 1) + '"></label></div>',
     actions: [{ label: 'Cancelar' }, { label: 'Criar', primary: true, onClick: async (el) => { await api.post('years.create', formData(el)); toast('Exercício criado.', 'good'); await rerender(); } }],
@@ -79,10 +79,15 @@ async function company({ view }) {
           <label class="btn">Escolher imagem<input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden></label>
           ${info.logo ? '<button id="logo-rm" data-admin>Retirar</button>' : ''}<span class="muted small">PNG ou JPG, até 300 KB</span></div></div>
       <div class="card"><h2>Parâmetros fiscais</h2>
-        <p class="small muted">Taxas legais e contas usadas nos lançamentos automáticos (retenções, câmbio, salários, IRPC). As taxas ficam em branco até as confirmar: a aplicação não sugere valores.</p>
-        <div class="form" id="fp">${Object.entries(fp).map(([k, p]) => p.type === 'rate'
-          ? `<label>${esc(p.label)} (%)<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? String(p.value / 100).replace('.', ',') : ''}" placeholder="por definir"></label>`
-          : `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`).join('')}</div>
+        <p class="small muted">Taxas legais e contas usadas nos lançamentos automáticos (retenções, câmbio, salários, IRPC). As taxas ficam em branco até as confirmar: a aplicação só as grava quando carrega em "Guardar parâmetros".</p>
+        <div class="toolbar"><button id="fp-fill" data-admin title="Preenche os campos em branco com os valores publicados; reveja e guarde">Preencher com os valores publicados</button></div>
+        <p class="small muted" id="fp-source" hidden></p>
+        <div class="form" id="fp">${Object.entries(fp).map(([k, p]) => {
+          if (p.type === 'rate') return `<label>${esc(p.label)} (%)<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? String(p.value / 100).replace('.', ',') : ''}" placeholder="por definir"></label>`;
+          if (p.type === 'money') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? money(p.value) : ''}" placeholder="por definir"></label>`;
+          if (p.type === 'table') return irpsTableEditor(k, p);
+          return `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`;
+        }).join('')}</div>
         <div class="toolbar" style="margin-top:12px"><button class="primary" id="fp-save" data-admin>Guardar parâmetros</button></div></div>
       <div class="card"><h2>Cópias de segurança e mudança de computador</h2>
         <p class="muted">A cópia é um ficheiro <span class="mono">.ideia</span> completo e verificado. Para usar noutro computador (PC ou Mac), instale a aplicação, vá a Empresas → "Abrir cópia" e escolha o ficheiro.</p>
@@ -94,6 +99,7 @@ async function company({ view }) {
       </div>
     </div>
     <div class="card" id="access"></div>
+    <div class="card" id="bugs"></div>
     <div class="card"><h2>Numeração dos documentos de venda</h2>
       <p class="muted small">Cada tipo de documento tem a sua numeração, que recomeça em cada ano (série). Os números são atribuídos na emissão, por ordem, sem saltos.</p>
       ${series.length ? `<div class="table-wrap"><table><thead><tr><th>Documento</th><th>Série</th><th class="num">Último número</th><th>Última data</th></tr></thead><tbody>
@@ -104,21 +110,44 @@ async function company({ view }) {
       <thead><tr><th>Data</th><th>Utilizador</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>
       ${audit.map((a) => `<tr><td class="small">${esc(a.ts)}</td><td class="small">${esc(a.user || '—')}</td><td>${esc(a.action)}</td><td class="small mono">${esc(a.details || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
   view.querySelector('#save').onclick = async () => {
-    try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err, 'bad'); }
   };
   view.querySelector('#fp-save').onclick = async () => {
-    try { await api.post('fiscal.save', formData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('fiscal.save', fiscalFormData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); company({ view }); } catch (err) { toast(err, 'bad'); }
+  };
+  view.querySelector('#fp-fill').onclick = async () => {
+    const pub = await api.get('fiscal.published');
+    const form = view.querySelector('#fp');
+    const fill = (name, v) => { const i = form.querySelector(`[name="${name}"]`); if (i && !i.value.trim()) { i.value = v; i.classList.add('filled'); } };
+    fill('inps_employee_bp', String(pub.inps_employee_bp / 100).replace('.', ','));
+    fill('inps_employer_bp', String(pub.inps_employer_bp / 100).replace('.', ','));
+    fill('min_wage_cents', money(pub.min_wage_cents));
+    const rows = form.querySelectorAll('[data-irps-row]');
+    if (![...rows].some((tr) => [...tr.querySelectorAll('input')].some((i) => i.value.trim()))) {
+      pub.irps_table.brackets.forEach((b, n) => {
+        const tr = rows[n];
+        tr.querySelector('[data-f=upto]').value = b.upto_cents === null ? '' : money(b.upto_cents);
+        tr.querySelector('[data-f=rate]').value = String(b.rate_bp / 100).replace('.', ',');
+        tr.querySelector('[data-f=deduct]').value = money(b.deduct_cents);
+      });
+      form.querySelector('[data-f=min]').value = money(pub.irps_table.min_cents);
+    }
+    const src = view.querySelector('#fp-source');
+    src.hidden = false;
+    src.textContent = `Valores preenchidos (ainda não gravados): ${pub.source}`;
+    toast('Reveja os valores e carregue em "Guardar parâmetros".');
   };
   accessCard(view.querySelector('#access'), () => company({ view }));
+  bugsCard(view.querySelector('#bugs'));
   view.querySelector('#logo').onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    try { await api.upload('company.logo', f); toast('Logótipo guardado.', 'good'); company({ view }); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.upload('company.logo', f); toast('Logótipo guardado.', 'good'); company({ view }); } catch (err) { toast(err, 'bad'); }
   };
   view.querySelector('#logo-rm')?.addEventListener('click', async () => { await api.post('company.logo', { remove: true }); toast('Logótipo retirado.'); company({ view }); });
   view.querySelector('#backup-enc').onclick = encryptedBackupDialog;
   view.querySelector('#backup').onclick = async () => {
-    try { const r = await api.post('backup.create'); toast('Cópia guardada em ' + r.file, 'good'); } catch (err) { toast(err.message, 'bad'); }
+    try { const r = await api.post('backup.create'); toast('Cópia guardada em ' + r.file, 'good'); } catch (err) { toast(err, 'bad'); }
   };
 }
 
@@ -127,12 +156,12 @@ async function inventoryCard(box, fy, date = '') {
   if (!fy) { box.remove(); return; }
   const y = Number(fy.year);
   let st;
-  try { st = await api.get('inventory.status', { year: y, date }); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
+  try { st = await api.get('inventory.status', { year: y, date }); } catch (err) { window.IdeiaBug?.notify(err); box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
   const kinds = Object.values(st.kinds).filter((k) => k.purchases || k.stock || k.cost_ytd);
   const open = fy.status === 'aberto';
   const last = st.postings[st.postings.length - 1];
   box.innerHTML = `<h2>Inventário e custo das mercadorias vendidas · ${y}</h2>
-    <p class="muted">As faturas de fornecedor de mercadorias e matérias ficam na conta 31 (Compras). Para a margem bruta e a demonstração de resultados ficarem certas, conte o inventário e lance o apuramento: as compras passam para o inventário (32/33) e o que foi vendido ou consumido passa para gasto (611/612), com a fórmula <b>inventário inicial + compras − inventário final</b>. Pode fazê-lo todos os meses ou só no fim do ano; é obrigatório antes de fechar o exercício.</p>
+    <p class="muted">As faturas de fornecedor de mercadorias e matérias ficam na conta 31 (Compras). Para a margem bruta e a demonstração dos resultados ficarem certas, conte o inventário e lance o apuramento: as compras passam para o inventário (32/33) e o que foi vendido ou consumido passa para gasto (611/612), com a fórmula <b>inventário inicial + compras − inventário final</b>. Pode fazê-lo todos os meses ou só no fim do ano; é obrigatório antes de fechar o exercício.</p>
     ${kinds.length ? `${open ? `<div class="form" style="max-width:320px"><label>Data da contagem<input type="date" name="date" value="${esc(st.date)}" min="${esc(fy.start_date)}" max="${esc(fy.end_date)}"></label></div>` : ''}
       <div class="table-wrap" tabindex="0" role="region" aria-label="Apuramento do CMVMC"><table><thead><tr><th>Natureza</th><th class="num">Inventário na contabilidade</th><th class="num">Compras por passar ao inventário</th>${open ? '<th class="num">Inventário final contado</th><th class="num">Custo a lançar</th>' : ''}<th class="num">Custo já lançado no ano</th></tr></thead><tbody>
       ${kinds.map((k) => `<tr data-k="${k.key}" data-stock="${k.stock}" data-purchases="${k.purchases}"><td>${esc(k.label)}<div class="small muted mono">${k.accounts.purchases} → ${k.accounts.stock} → ${k.accounts.cost}</div></td>
@@ -164,11 +193,11 @@ async function inventoryCard(box, fy, date = '') {
       toast('Apuramento lançado.', 'good');
       await refreshInfo();
       inventoryCard(box, fy);
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   });
   box.querySelector('[data-inv-undo]')?.addEventListener('click', async (e) => {
     if (!(await confirmDialog('Anular o apuramento?', 'O lançamento é estornado e as compras voltam a ficar por passar ao inventário.', 'Anular'))) return;
-    try { await api.post('inventory.unpost', { year: y, entry: e.target.dataset.invUndo }); toast('Apuramento anulado.'); inventoryCard(box, fy); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('inventory.unpost', { year: y, entry: e.target.dataset.invUndo }); toast('Apuramento anulado.'); inventoryCard(box, fy); } catch (err) { toast(err, 'bad'); }
   });
 }
 
@@ -184,8 +213,8 @@ function encryptedBackupDialog() {
       { label: 'Cancelar' },
       { label: 'Descarregar', primary: true, onClick: async (el) => {
         const pw = el.querySelector('[name=password]').value;
-        if (pw.length < 8) throw new Error('A palavra-passe deve ter pelo menos 8 caracteres.');
-        if (pw !== el.querySelector('[name=password2]').value) throw new Error('As duas palavras-passe não são iguais.');
+        if (pw.length < 8) throw Object.assign(new Error('A palavra-passe deve ter pelo menos 8 caracteres.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
+        if (pw !== el.querySelector('[name=password2]').value) throw Object.assign(new Error('As duas palavras-passe não são iguais.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
         const name = await api.downloadPost('backup.encrypted', { password: pw }, 'copia-encriptada.ideia');
         toast('Cópia encriptada descarregada: ' + name, 'good');
       } },
@@ -197,7 +226,7 @@ function encryptedBackupDialog() {
 async function irpcCard(box, fy, q = {}) {
   const y = state.year;
   let p;
-  try { p = await api.get('irpc.preview', { year: y, ...q }); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
+  try { p = await api.get('irpc.preview', { year: y, ...q }); } catch (err) { window.IdeiaBug?.notify(err); box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
   const open = fy && fy.status === 'aberto';
   box.innerHTML = `<h2>Estimativa de IRPC · ${y}</h2>
     <p class="small muted">Resultado antes de impostos, mais acréscimos e menos deduções fiscais que indicar, multiplicado pela taxa definida em Parâmetros fiscais. Não calcula derrama, tributações autónomas, benefícios nem reporte de prejuízos: confirme com o contabilista.</p>
@@ -218,6 +247,62 @@ async function irpcCard(box, fy, q = {}) {
   box.querySelector('#irpc-calc').onclick = () => irpcCard(box, fy, vals());
   box.querySelector('#irpc-post')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Lançar estimativa de IRPC', `É lançado a 31/12/${y}: débito 812 e crédito ${p.account} pelo imposto estimado.`, 'Lançar'))) return;
-    try { await api.post('irpc.post', { year: y, ...vals() }); toast('Estimativa de IRPC lançada.', 'good'); irpcCard(box, fy); } catch (err) { toast(err.message, 'bad'); }
+    try { await api.post('irpc.post', { year: y, ...vals() }); toast('Estimativa de IRPC lançada.', 'good'); irpcCard(box, fy); } catch (err) { toast(err, 'bad'); }
   });
+}
+
+// ---------------------------------------------------------------- envio de erros (IdeiaBugCatcher)
+const BUG_ORIGIN = { php: 'servidor', browser: 'ecrã' };
+async function bugsCard(box) {
+  let st;
+  try { st = await api.get('bugs.status'); } catch (err) { box.innerHTML = `<h2>Envio de erros</h2><div class="alert bad">${esc(err.message)}</div>`; return; }
+  const admin = (state.auth?.role || 'admin') === 'admin';
+  box.innerHTML = `<h2>Envio de erros <span class="badge ${st.enabled ? 'good' : ''}">${st.enabled ? 'Ligado' : 'Desligado'}</span></h2>
+    <p class="muted small">Quando algo corre mal na aplicação, o erro técnico fica guardado neste computador e é enviado à equipa do IDEIA quando houver internet, para ser corrigido.
+      Não são enviados dados da contabilidade: nem nomes, NIF, montantes ou documentos. Só a descrição técnica do erro (números e textos ocultados), o ecrã onde aconteceu e a versão.
+      Sem internet a aplicação funciona normalmente.</p>
+    ${st.forced_off ? '<div class="alert info small">Desligado em config.php (bugcatcher_enabled).</div>' : ''}
+    ${st.enabled && !st.configured ? '<div class="alert info small">Esta cópia da aplicação não tem chave de envio: os erros ficam só guardados neste computador.</div>' : ''}
+    <p class="small">${st.pending ? `<b>${st.pending}</b> erro(s) por enviar.` : 'Nenhum erro por enviar.'}${st.last_sent ? ` Último envio: ${esc(st.last_sent)}.` : ''}${st.last_error ? ` <span class="muted">${esc(st.last_error)}</span>` : ''}</p>
+    ${st.recent.length ? `<details><summary class="small">Ver o que vai ser enviado</summary><div class="table-wrap"><table><thead><tr><th>Quando</th><th>Origem</th><th>Erro</th><th>Onde</th></tr></thead><tbody>
+      ${st.recent.map((e) => `<tr><td class="small">${esc(fmtDate((e.occurred_at || '').slice(0, 10)))}</td><td class="small">${esc(BUG_ORIGIN[e.origin] || e.origin)}</td><td class="small"><b>${esc(e.class)}</b> ${esc(e.message)}</td><td class="small mono">${esc(e.context || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${admin && !st.forced_off ? `<div class="toolbar" style="margin-top:10px">
+      <button id="bugs-toggle" class="${st.enabled ? '' : 'primary'}">${st.enabled ? 'Desligar o envio de erros' : 'Ligar o envio de erros'}</button>
+      ${st.enabled && st.configured ? `<button id="bugs-send">Enviar agora</button><button id="bugs-test">Enviar um erro de teste</button>` : ''}</div>` : ''}`;
+  const t = box.querySelector('#bugs-toggle');
+  if (t) t.onclick = async () => {
+    if (st.enabled && !(await confirmDialog('Desligar o envio de erros', 'Os erros por enviar são apagados e deixam de ser guardados neste computador.', 'Desligar'))) return;
+    try { await api.post('bugs.save', { enabled: !st.enabled }); toast(st.enabled ? 'Envio de erros desligado.' : 'Envio de erros ligado.', 'good'); bugsCard(box); } catch (err) { toast(err, 'bad'); }
+  };
+  const send = async (action) => {
+    try { const r = await api.post(action); toast(r.message, r.sent ? 'good' : ''); bugsCard(box); } catch (err) { toast(err, 'bad'); }
+  };
+  box.querySelector('#bugs-send')?.addEventListener('click', () => send('bugs.flush'));
+  box.querySelector('#bugs-test')?.addEventListener('click', () => send('bugs.test'));
+}
+
+/** Editor da tabela de retenção de IRPS: escalões (até, taxa, parcela a abater) e mínimo de retenção. */
+function irpsTableEditor(k, p) {
+  const b = p.value?.brackets || [];
+  const row = (x = {}, n) => `<tr data-irps-row><td><input data-f="upto" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: até" placeholder="${n === 2 ? 'sem limite' : ''}" value="${x.upto_cents ? money(x.upto_cents) : ''}"></td>
+    <td><input data-f="rate" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: taxa %" value="${x.rate_bp !== undefined ? String(x.rate_bp / 100).replace('.', ',') : ''}"></td>
+    <td><input data-f="deduct" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: parcela a abater" value="${x.deduct_cents !== undefined ? money(x.deduct_cents) : ''}"></td></tr>`;
+  const n = Math.max(3, b.length);
+  return `<div class="wide" data-table="${k}"><span>${esc(p.label)}</span>
+    <table style="width:100%;table-layout:fixed"><thead><tr><th class="num">Rendimento mensal até</th><th class="num">Taxa (%)</th><th class="num">Parcela a abater</th></tr></thead>
+    <tbody>${Array.from({ length: n }, (_, i) => row(b[i], i)).join('')}</tbody></table>
+    <label>Mínimo de retenção<input data-f="min" class="num" inputmode="decimal" value="${p.value ? money(p.value.min_cents) : ''}" placeholder="por definir"></label>
+    <span class="small muted">Retenção = taxa × rendimento − parcela a abater. O último escalão fica sem limite. Tudo em branco = sem tabela.</span></div>`;
+}
+
+/** Dados do formulário dos parâmetros, com a tabela de IRPS em JSON. */
+function fiscalFormData(form) {
+  const out = formData(form);
+  form.querySelectorAll('[data-table]').forEach((t) => {
+    const brackets = [...t.querySelectorAll('[data-irps-row]')].map((tr) => ({ upto: tr.querySelector('[data-f=upto]').value, rate: tr.querySelector('[data-f=rate]').value, deduct: tr.querySelector('[data-f=deduct]').value }));
+    const min = t.querySelector('[data-f=min]').value;
+    const empty = !min.trim() && brackets.every((x) => !x.upto.trim() && !x.rate.trim() && !x.deduct.trim());
+    out[t.dataset.table] = empty ? '' : JSON.stringify({ brackets, min });
+  });
+  return out;
 }

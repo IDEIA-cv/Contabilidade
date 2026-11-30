@@ -21,8 +21,13 @@ export async function render({ view, query, params }) {
       <div class="kpi"><div class="label">IVA liquidado (vendas)</div><div class="value">${money(r.liquidado)}</div></div>
       <div class="kpi"><div class="label">IVA dedutível (compras)</div><div class="value">${money(r.dedutivel)}</div></div>
       <div class="kpi"><div class="label">Regularizações a favor</div><div class="value">${money(r.regularizacoes)}</div></div>
-      <div class="kpi"><div class="label">Resultado ${label}</div><div class="value">${money(Math.abs(r.resultado))}</div></div>
+      <div class="kpi"><div class="label">Resultado do período ${label}</div><div class="value">${money(Math.abs(r.resultado))}</div></div>
     </div>
+    ${r.credito_anterior ? `<div class="kpis">
+      <div class="kpi" title="Saldo da conta 2437 antes deste período"><div class="label">Crédito do período anterior</div><div class="value">${money(r.credito_anterior)}</div><div class="small muted">excesso reportado (conta 2437)</div></div>
+      ${r.a_entregar ? `<div class="kpi"><div class="label"><span class="badge bad">IVA a entregar</span></div><div class="value">${money(r.a_entregar)}</div><div class="small muted">resultado menos o crédito anterior</div></div>`
+        : `<div class="kpi"><div class="label"><span class="badge good">Excesso a reportar</span></div><div class="value">${money(r.a_reportar)}</div><div class="small muted">passa para o período seguinte</div></div>`}
+    </div>` : ''}
     <div class="grid cols-2">
       <div class="card"><h2>Por código de IVA <span><button class="icon-btn small" data-xlsx="t1">Excel</button> <button class="icon-btn small" data-csv="t1">CSV</button></span></h2><div class="table-wrap" tabindex="0" role="region" aria-label="IVA por código"><table id="t1">
         <thead><tr><th>Código</th><th>Descrição</th><th class="num">Taxa</th><th class="num">Base</th><th class="num">IVA liquidado</th><th class="num">IVA dedutível</th></tr></thead>
@@ -32,18 +37,18 @@ export async function render({ view, query, params }) {
         <thead><tr><th>NIF</th><th>Nome</th><th>Tipo</th><th class="num">Base</th><th class="num">IVA</th></tr></thead>
         <tbody>${r.by_party.map((p) => `<tr><td class="mono">${esc(p.nif || '')}</td><td>${esc(p.name)}</td><td>${p.kind === 'liquidado' ? 'Vendas' : 'Compras'}</td><td class="num">${money(p.base)}</td><td class="num">${money(p.vat)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sem dados por terceiro.</td></tr>'}</tbody></table></div></div>
     </div>
-    <div class="alert info">Confirme os valores com a declaração no portal da DNRE antes de submeter. O lançamento de apuramento salda as contas de IVA contra 2436 (a pagar) ou 2437 (a recuperar).</div>`;
+    <div class="alert info">Confirme os valores com a declaração no portal da DNRE antes de submeter. O lançamento de apuramento salda as contas de IVA contra 2436 (a pagar) ou 2437 (a recuperar); o crédito que já estava na 2437 abate primeiro ao imposto a pagar.</div>`;
   view.querySelectorAll('#tb select').forEach((s) => { s.onchange = () => { const f = view.querySelector('[name=from]').value, t = view.querySelector('[name=to]').value; go(cpath(`iva?from=${f}&to=${t}`)); }; });
   view.querySelectorAll('[data-xlsx]').forEach((b) => { b.onclick = () => tableToXlsx(view.querySelector('#' + b.dataset.xlsx), `iva_${b.dataset.xlsx}_${state.year}.xlsx`, { sheet: 'IVA', title: `${state.info.name} · Apuramento do IVA ${state.year}` }); });
   view.querySelectorAll('[data-csv]').forEach((b) => { b.onclick = () => tableToCsv(view.querySelector('#' + b.dataset.csv), `iva_${b.dataset.csv}_${state.year}.csv`); });
   view.querySelector('#post')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Gerar apuramento do IVA', `Será criado e validado um lançamento no último dia de ${MONTHS_FULL[q.to - 1]} com o resultado de ${money(r.resultado)}.`, 'Gerar'))) return;
+    if (!(await confirmDialog('Gerar apuramento do IVA', `Será criado e validado um lançamento no último dia de ${MONTHS_FULL[q.to - 1]} com o resultado de ${money(r.resultado)}${r.credito_anterior && r.resultado > 0 ? `, abatendo ${money(Math.min(r.credito_anterior, r.resultado))} de crédito do período anterior` : ''}.`, 'Gerar'))) return;
     try {
       const e = await api.post('vat.post', { year: state.year, from: q.from, to: q.to });
       toast(`Apuramento lançado: ${e.journal} / ${e.number}`, 'good');
       await refreshInfo();
       go(cpath('lancamento/' + e.id));
-    } catch (err) { toast(err.message, 'bad'); }
+    } catch (err) { toast(err, 'bad'); }
   });
 }
 

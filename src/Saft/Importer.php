@@ -63,11 +63,11 @@ final class Importer
                 $months[(int) substr((string) $t->TransactionDate, 5, 2)] = true;
                 foreach ($t->Lines->DebitLine ?? [] as $l) {
                     $used[(string) $l->AccountID] = true;
-                    $td += Money::toCents((string) $l->DebitAmount);
+                    $td += Money::fromDecimal((string) $l->DebitAmount);
                 }
                 foreach ($t->Lines->CreditLine ?? [] as $l) {
                     $used[(string) $l->AccountID] = true;
-                    $tc += Money::toCents((string) $l->CreditAmount);
+                    $tc += Money::fromDecimal((string) $l->CreditAmount);
                 }
             }
         }
@@ -75,8 +75,8 @@ final class Importer
         foreach (array_keys(self::leafOpenings($fileAccounts)) as $acc) {
             $used[(string) $acc] = true;
         }
-        $declaredD = Money::toCents((string) ($xml->GeneralLedgerEntries->TotalDebit ?? '0'));
-        $declaredC = Money::toCents((string) ($xml->GeneralLedgerEntries->TotalCredit ?? '0'));
+        $declaredD = Money::fromDecimal((string) ($xml->GeneralLedgerEntries->TotalDebit ?? '0'));
+        $declaredC = Money::fromDecimal((string) ($xml->GeneralLedgerEntries->TotalCredit ?? '0'));
 
         // contas: novas (a criar) e conflitos (existem mas têm subcontas no nosso plano => precisam de mapeamento)
         $new = [];
@@ -252,7 +252,7 @@ final class Importer
                     foreach ($t->Lines->children() as $l) {
                         $isDebit = $l->getName() === 'DebitLine';
                         $code = $acc((string) $l->AccountID);
-                        $amount = Money::toCents((string) ($isDebit ? $l->DebitAmount : $l->CreditAmount));
+                        $amount = Money::fromDecimal((string) ($isDebit ? $l->DebitAmount : $l->CreditAmount));
                         $lines[] = [
                             'account' => $code,
                             'debit_cents' => $isDebit ? $amount : 0,
@@ -295,7 +295,7 @@ final class Importer
             $code = (string) $a->AccountID;
             $out[$code] = [
                 'name' => (string) $a->AccountDescription,
-                'open' => Money::toCents((string) ($a->OpeningDebitBalance ?? '0')) - Money::toCents((string) ($a->OpeningCreditBalance ?? '0')),
+                'open' => Money::fromDecimal((string) ($a->OpeningDebitBalance ?? '0')) - Money::fromDecimal((string) ($a->OpeningCreditBalance ?? '0')),
                 'category' => (string) ($a->GroupingCategory ?? ''),
             ];
         }

@@ -207,7 +207,7 @@ return [
     'salários: taxas obrigatórias, processamento, lançamento SAL, pagamento, anulação e recibo' => function () {
         [$db] = salesSetup();
         $a = \Ideia\Payroll::saveEmployee($db, ['name' => 'Ana Lopes', 'nif' => '123456789', 'inps_number' => '1001', 'base' => '60 000', 'allowance' => '5 000', 'irps' => '10']);
-        \Ideia\Payroll::saveEmployee($db, ['name' => 'Rui Tavares', 'base' => '40 000', 'allowance' => '4 000', 'allowance_taxable' => '0']);
+        \Ideia\Payroll::saveEmployee($db, ['name' => 'Rui Tavares', 'base' => '40 000', 'allowance' => '4 000', 'allowance_taxable' => '0', 'irps_mode' => 'taxa']); // v0.10: modo taxa sem taxa = IRPS só indicado à mão
         throws(fn() => \Ideia\Payroll::create($db, 2025, 4), 'Parâmetros fiscais');
         FiscalParams::save($db, ['inps_employee_bp' => '8', 'inps_employer_bp' => '16']);
         $r = \Ideia\Payroll::create($db, 2025, 4);

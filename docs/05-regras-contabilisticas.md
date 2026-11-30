@@ -24,7 +24,17 @@ Este documento descreve **o que o código faz** em termos contabilísticos. Deve
   4. atribui `number = max(number) + 1` no diário e exercício;
   5. atribui `validated_seq`, `prev_hash` e `hash` (cadeia de integridade).
 - **Estorno** (`reverseEntry`): cria e valida um lançamento com as mesmas linhas trocadas (débito ↔ crédito), na data indicada (por omissão **a data do lançamento original**), e liga os dois por `reverses`/`reversed_by`. Um lançamento só pode ser estornado uma vez.
-- **Estorno pedido pelo utilizador** (ecrã de lançamentos, `entries.reverse` → `Ledger::reverseManual`): recusado nos lançamentos gerados por documentos ou operações (vendas, compras, imobilizado, apuramento do CMVMC, fecho e abertura), que se corrigem na origem (`Ledger::originDoc` indica qual). O apuramento do IVA e os lançamentos manuais estornam-se normalmente.
+- **Estorno pedido pelo utilizador** (ecrã de lançamentos, `entries.reverse` → `Ledger::reverseManual`): recusado nos lançamentos gerados por documentos ou operações (vendas, compras, imobilizado, apuramento do CMVMC, fecho e abertura), que se corrigem na origem (`Ledger::originDoc` indica qual). O apuramento do IVA e os lançamentos manuais estornam-se normalmente. Desde a v0.9 também os de salários (`payroll_runs`).
+
+### Lançamentos gerados por outros módulos
+
+Regras para um módulo novo que crie lançamentos (como `Sales`, `Purchases`, `Assets`, `Inventory`, `Payroll`, `Closing`):
+
+1. Crie o lançamento com `Ledger::saveEntry($db, [... 'source' => '<origem>', 'validate' => true, 'lines' => ...])` dentro da mesma transação que grava o documento, e guarde o `entry_id` no registo de origem.
+2. Linhas com IVA levam `vat_code` e `vat_base_cents` (só nas contas 243x), para entrarem no apuramento e nos mapas.
+3. Registe a origem em `Ledger::originDoc()` (procura pelo `entry_id` e devolve `kind`, `label`, `path` do ecrã e `message`). Assim o estorno manual é recusado e o ecrã de lançamentos mostra onde corrigir.
+4. A correção/anulação faz-se no módulo, com `Ledger::reverseEntry` (o estorno interno continua permitido) e as mesmas proteções: período bloqueado ou fechado, IVA do mês já apurado, documentos comunicados à DNRE (ver `Sales::cancelBlock` e `Purchases::cancelBlock`).
+5. As contas configuráveis vêm de `FiscalParams` (com um valor por omissão SNCRF) e são validadas com `Ledger::isMovementAccount`.
 
 ## Integridade
 
@@ -36,6 +46,8 @@ hash = SHA-256( prev_hash | id | exercício | diário | número | data | descri�
 ```
 
 Desde a versão 12 do esquema, os lançamentos validados guardam `hash_v = 2` e o hash inclui também, por linha, o **código de IVA, a base de IVA e a descrição** (antes uma alteração destes campos, que alimentam o mapa do IVA, passava despercebida). Os lançamentos antigos ficam com `hash_v = 1` e continuam a ser verificados com o cálculo antigo; mudar `hash_v` à mão também é detetado.
+
+**Alterar o cálculo do hash** (lançamentos: `Ledger::hashEntry`, documentos de venda: `Sales::docHash`): nunca mude o cálculo de uma versão existente, porque invalidaria os ficheiros já gravados. Crie uma versão nova (`HASH_VERSION + 1`), grave `hash_v` em cada registo novo e mantenha o cálculo antigo para os registos com `hash_v` anterior. Campos novos entram no texto do hash só quando têm valor diferente do padrão, para que registos sem esses dados continuem a dar o mesmo resultado. Acrescente um teste de adulteração do campo novo (ver `CorrectionsTest.php`).
 
 `prev_hash` é o `hash` do lançamento validado anterior (por `validated_seq`); o primeiro tem `prev_hash` vazio. `Ledger::verifyChain` recalcula toda a cadeia e indica o primeiro lançamento quebrado. Assim, qualquer alteração ao ficheiro feita fora da aplicação (ex.: com um editor de SQLite) é detetada no ecrã **Empresa e cópias**. Ver [ADR 0003](adr/0003-imutabilidade-e-cadeia-hash.md).
 
@@ -68,7 +80,7 @@ Base: `Reports::leafBalances()` soma débito − crédito por conta de movimento
 | Estado (passivo) | 24 | folhas credoras |
 | Outras contas a pagar | 21, 23, 27 | folhas credoras |
 
-A classe 2 é repartida por **sinal de cada conta folha**: um cliente com saldo credor (adiantamento) vai para o passivo. O balanço verifica e mostra se ativo = capital próprio + passivo.
+A classe 2 é repartida por **sinal de cada conta folha e terceiro** (v0.11.1): um cliente com saldo credor (adiantamento ou pagamento a mais) vai para o passivo sem abater a dívida dos outros clientes que estão na mesma 211. A classe 1 é repartida por conta: uma caixa ou banco com saldo credor aparece no passivo corrente ("Caixa e bancos com saldo credor") e o painel mostra um alerta, em vez de ficar compensada com os outros meios financeiros. O balanço verifica e mostra se ativo = capital próprio + passivo.
 
 ### Linhas da DR
 
@@ -93,6 +105,7 @@ Rendimentos com sinal positivo e gastos com sinal negativo (`Reports::incomeFrom
 
 - Contas: **2432** IVA dedutível, **2433** IVA liquidado, **2434** regularizações, **2436** IVA a pagar, **2437** IVA a recuperar.
 - `Vat::settlement(ano, de, até)` soma os movimentos dessas contas no período, ignorando lançamentos de apuramento anteriores (descrição começada por "Apuramento de IVA"). Devolve totais, resultado (a pagar / a recuperar), mapa por código de IVA (taxa, base, imposto) e por terceiro (NIF, base, imposto).
+- **Crédito do período anterior** (v0.11.1): `settlement` devolve também `credito_anterior` (saldo devedor da 2437 antes do período, incluindo a abertura), `a_entregar` e `a_reportar` (resultado menos esse crédito), que correspondem ao excesso a reportar da declaração periódica. Quando o período tem imposto a pagar, `postSettlement` credita primeiro a 2437 pelo crédito usado e só o resto vai para a 2436.
 - A **base** vem do campo "Base IVA" das linhas. Linhas sem base aparecem só no total.
 - `Vat::postSettlement` cria e valida no diário `DIV`, no último dia do período, o lançamento que salda 2432/2433/2434 contra 2436 ou 2437. Um período (ou parte dele) já apurado e não estornado não pode ser apurado outra vez: `settlement` devolve `posted` com os períodos já apurados e o ecrã mostra a ligação ao lançamento.
 - Taxa normal de Cabo Verde: 15 %. Outras taxas configuram-se como novos códigos de IVA no ecrã *Códigos de IVA* (v0.9), que também define a % dedutível e a autoliquidação. Retenções, câmbio, adiantamentos, salários e IRPC: ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md).

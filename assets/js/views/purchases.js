@@ -296,7 +296,7 @@ async function renderEditor({ view, query }, doc) {
   const payload = (register) => {
     const h = formData(head);
     const c = supByLabel[h.supplier];
-    if (h.supplier && !c) throw new Error('O fornecedor indicado não existe. Escolha da lista ou crie com "+ Novo".');
+    if (h.supplier && !c) throw Object.assign(new Error('O fornecedor indicado não existe. Escolha da lista ou crie com "+ Novo".'), { user: true }); // aviso ao utilizador, não é erro da aplicação
     return {
       id: doc?.id || null, type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null, supplier_doc: h.supplier_doc,
       payment_method: h.payment_method || '', cash_account: h.cash_account || '', notes: view.querySelector('#notes').value, origin_id: doc?.origin_id || null,
@@ -305,11 +305,11 @@ async function renderEditor({ view, query }, doc) {
     };
   };
   view.querySelector('#save').onclick = async () => {
-    try { const r = await api.post('purchases.save', payload(false)); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('compras/' + r.id)); } catch (e) { toast(e.message, 'bad'); }
+    try { const r = await api.post('purchases.save', payload(false)); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('compras/' + r.id)); } catch (e) { toast(e, 'bad'); }
   };
   view.querySelector('#register').onclick = async () => {
     let p;
-    try { p = payload(true); } catch (e) { return toast(e.message, 'bad'); }
+    try { p = payload(true); } catch (e) { return toast(e, 'bad'); }
     const ok = await confirmDialog(`Registar ${info.name.toLowerCase()}?`,
       `É feito automaticamente o lançamento na contabilidade${type === 'FC' ? ' e a fatura passa a constar das dívidas a fornecedores' : ''}. Depois de registado, o documento só pode ser corrigido com nota de crédito ou anulado.`, 'Registar');
     if (!ok) return;
@@ -317,7 +317,7 @@ async function renderEditor({ view, query }, doc) {
       const r = await api.post('purchases.save', p);
       toast(`${info.name} registada (${r.doc_no}).`, 'good');
       go(cpath('compras/' + r.id));
-    } catch (e) { toast(e.message, 'bad'); }
+    } catch (e) { toast(e, 'bad'); }
   };
   view.querySelector('#delete')?.addEventListener('click', async () => {
     if (!await confirmDialog('Apagar rascunho?', 'O rascunho é apagado.', 'Apagar')) return;
@@ -433,7 +433,7 @@ export async function payDialog(party, docs, done) {
     actions: [{ label: 'Cancelar' }, { label: 'Registar pagamento', primary: true, onClick: async (el) => {
       const f = formData(el.querySelector('.form'));
       const invoices = many ? [...el.querySelectorAll('[data-inv]:checked')].map((c) => Number(c.dataset.inv)) : [docs[0].id];
-      if (!invoices.length) throw new Error('Escolha pelo menos uma fatura.');
+      if (!invoices.length) throw Object.assign(new Error('Escolha pelo menos uma fatura.'), { user: true }); // aviso ao utilizador, não é erro da aplicação
       const r = await api.post('purchases.pay', { invoices, third_party: party, ...f });
       toast(`Pagamento ${r.doc_no} registado: ${money(r.total_cents)}.`, 'good');
       done();

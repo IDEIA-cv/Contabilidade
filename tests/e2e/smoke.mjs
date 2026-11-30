@@ -134,6 +134,7 @@ await page.selectOption('#theme-select', 'auto');
 await visit(`${c}/vendas?pay=aberto`, '18-vendas-por-receber', 'table#list');
 await visit(`${c}/artigos`, '19-artigos', '#rows tr[data-id]');
 await visit(`${c}/dividas`, '19-dividas', 'table#debtors tbody tr');
+await visit(`${c}/avencas`, '19-avencas', 'table#t-rec tbody tr');
 await visit(`${c}/cliente/1`, '19-cliente', '#t-open');
 await visit(`${c}/terceiro/6?tab=extrato`, '19-fornecedor-extrato', '#t-st tbody tr');
 
@@ -279,6 +280,10 @@ console.log('ok', '23-impressao');
   await page.screenshot({ path: `${OUT}26-recibo-pagamento.png`, fullPage: false });
   console.log('ok', '26-recibo-da-lista');
 }
+
+// v0.9: códigos de IVA e pessoal (só abrir: a lógica está coberta por tests/unit/GapsTest.php)
+await visit(`${c}/iva/codigos`, '29-iva-codigos', 'table tbody tr');
+await visit(`${c}/pessoal`, '30-pessoal', '#new-emp');
 
 // imobilizado: criar um bem, ver a ficha, lançar e anular as depreciações do exercício
 {

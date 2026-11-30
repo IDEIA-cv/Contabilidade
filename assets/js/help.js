@@ -142,7 +142,7 @@ const HELP = {
     title: 'Exercícios e fecho',
     what: 'Gere os anos contabilísticos: abrir, bloquear meses, apurar o inventário, fechar o ano e abrir o seguinte com os saldos transportados.',
     steps: [
-      'Ao longo do ano, bloqueie os meses já entregues às Finanças para que ninguém lhes mexa.',
+      'Ao longo do ano, bloqueie os meses já entregues às Finanças para que ninguém mexa neles.',
       'Antes do fecho: valide os rascunhos, lance as depreciações e faça o apuramento do inventário (a conta 31 tem de ficar a zero).',
       'Feche o exercício: os gastos e rendimentos passam para resultados (811 → 818) e o ano fica bloqueado.',
       'Abra o exercício seguinte: os saldos do balanço são transportados e o resultado passa para resultados transitados (56).',
@@ -161,6 +161,46 @@ const HELP = {
       'Para exportar o SAF-T, escolha o exercício e o tipo (C contabilidade, F faturação) e valide antes de enviar.',
     ],
     terms: [['SAF-T CV', 'Ficheiro normalizado (XML) com a contabilidade ou a faturação, exigido pela DNRE.']],
+  },
+  pessoal: {
+    title: 'Pessoal',
+    what: 'Fichas dos trabalhadores, processamento mensal dos salários (INPS, IRPS, recibos), lançamento na contabilidade e entrega ao Estado do INPS e do IRPS até ao dia 15 do mês seguinte.',
+    steps: [
+      'Uma vez: em Empresa e cópias → Parâmetros fiscais, carregue em "Preencher com os valores publicados", confirme com o contabilista e guarde (taxas de INPS, tabela de retenção de IRPS e salário mínimo).',
+      'Registe cada trabalhador com o vencimento base e os abonos fixos (alimentação, transporte…). Os avisos mostram o que falta (NIF, n.º de INPS) ou vencimentos abaixo do salário mínimo.',
+      'Todos os meses: "Novo processamento", acrescente horas extra, subsídios ou faltas, confira e "Lançar na contabilidade".',
+      'Registe o pagamento dos salários e, até ao dia 15 do mês seguinte, o pagamento do INPS e do IRPS no cartão "Obrigações do dia 15".',
+    ],
+    terms: [
+      ['Tabela de retenção', 'Fórmula do IRPS para trabalho dependente: taxa × rendimento mensal − parcela a abater, por escalão.'],
+      ['Retenção autónoma', 'Os subsídios de férias e de Natal e os prémios pagam IRPS à parte, sem se somarem ao salário do mês (o que daria um escalão mais alto).'],
+      ['Base de incidência', 'Parte do ilíquido sobre a qual se calcula o INPS ou o IRPS; depende dos abonos que contam para cada um.'],
+      ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
+    ],
+  },
+  avencas: {
+    title: 'Avenças',
+    what: 'Faturas que se repetem para o mesmo cliente (mensais, trimestrais, semestrais ou anuais): contratos de serviços, rendas, manutenção. O programa avisa no Painel quando há faturas por gerar.',
+    steps: [
+      'Crie uma avença por cliente e serviço: linhas, periodicidade e data da próxima fatura. Use {mes}, {ano} ou {periodo} nas descrições para indicar o período faturado.',
+      'Quando o Painel avisar, carregue em "Gerar faturas": é criado um documento por cada período em atraso, com a data de hoje.',
+      'Os documentos ficam em rascunho. Confira-os e emita-os (todos de uma vez com "Emitir os rascunhos" ou um a um). A emissão é definitiva.',
+      'Para parar uma avença, desmarque "Ativa" ou indique a data de fim; os documentos já gerados mantêm-se.',
+    ],
+    terms: [
+      ['Faturação mensal recorrente', 'Soma das avenças ativas convertida para um valor por mês (uma avença trimestral conta um terço).'],
+    ],
+  },
+  dividas: {
+    title: 'Dívidas de clientes e lembretes',
+    what: 'Faturas emitidas por receber, por cliente e por antiguidade, e lembretes de cobrança aos clientes em atraso.',
+    steps: [
+      'Carregue em "Lembrete" na linha do cliente: a mensagem já traz as faturas vencidas, os valores e o IBAN da empresa.',
+      'O tom sobe com os lembretes já enviados (aviso amigável, segundo aviso, último aviso); pode mudá-lo e alterar o texto.',
+      'Envie por email (guarde a carta em PDF e anexe-a) ou imprima a carta e carregue em "Registar carta entregue".',
+      'A coluna "Último lembrete" mostra quando cada cliente foi lembrado. O Painel avisa dos clientes sem lembrete há mais de 15 dias.',
+    ],
+    terms: [['Antiguidade', 'Dias passados desde a data de vencimento da fatura.']],
   },
   empresa: {
     title: 'Empresa e cópias',

@@ -4,6 +4,8 @@ Software de contabilidade open-source para empresas de Cabo Verde, que funciona 
 
 Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se está a chegar ao projeto.
 
+**Vai programar?** Comece pelo [guia de contribuição](../CONTRIBUTING.md): instalação para desenvolvimento, regras do projeto e onde estão os guias para acrescentar ações, ecrãs, migrações e módulos.
+
 | # | Documento | Para quem |
 |---|-----------|-----------|
 | 1 | [Visão geral](01-visao-geral.md) | Todos: o que o sistema faz e o estado atual |
@@ -23,6 +25,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 16 | [Imobilizado](16-imobilizado.md) | Fichas dos bens, depreciações, abate e venda, mapa |
 | 17 | [Utilizadores e perfis](17-utilizadores.md) | Acessos, perfis contabilista/colaborador/só leitura, autor na auditoria |
 | 18 | [Fiscalidade e pessoal](18-fiscalidade-e-pessoal.md) | Códigos de IVA, retenção, câmbio, adiantamentos, devoluções, salários, estimativa de IRPC, parâmetros fiscais |
+| 19 | [Envio de erros](19-envio-de-erros.md) | IdeiaBugCatcher: fila local, envio quando há internet, o que é (e não é) enviado, chave no pacote portátil |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |
 

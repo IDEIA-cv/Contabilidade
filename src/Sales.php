@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Ideia;
 
 /**
- * Vendas: artigos e documentos comerciais (orçamentos, pro-formas, guias, faturas, faturas-recibo, notas de débito e
+ * Vendas: artigos e documentos comerciais (orçamentos, pró-formas, guias, faturas, faturas-recibo, notas de débito e
  * de crédito, recibos). Numeração automática sem saltos por tipo e série, cadeia de hash por série, e lançamento
  * contabilístico automático dos documentos com efeito nas contas.
  *
@@ -175,7 +175,7 @@ final class Sales
         }
         $family = !empty($d['family_id']) ? $db->one('SELECT * FROM item_families WHERE id = ?', [(int) $d['family_id']]) : null;
         if (!empty($d['family_id']) && !$family) {
-            throw new UserError('Família não encontrada.');
+            throw new UserError('Tipo de artigo não encontrado.');
         }
         // a família sugere tipo, IVA e conta quando o artigo não os indica
         $kind = in_array($d['kind'] ?? '', ['P', 'S'], true) ? $d['kind'] : ($family['kind'] ?? 'P');
@@ -1409,8 +1409,9 @@ final class Sales
         $open = self::openSql();
         return [
             'invoiced' => (int) $db->value("SELECT COALESCE(SUM(CASE WHEN type = 'NC' THEN -total_cents ELSE total_cents END),0) FROM sales_docs WHERE status = 'emitido' AND type IN ('FT','FR','TV','ND','NC') AND substr(date,1,4) = ?", [(string) $year]),
-            'open' => (int) $db->value("SELECT COALESCE(SUM($open),0) FROM sales_docs d WHERE d.status = 'emitido' AND d.type IN ('FT','ND')"),
-            'overdue' => (int) $db->value("SELECT COALESCE(SUM($open),0) FROM sales_docs d WHERE d.status = 'emitido' AND d.type IN ('FT','ND') AND d.due_date < date('now','localtime')"),
+            // só documentos com valor em dívida (um documento pago a mais não abate a dívida dos outros clientes; igual à lista de dívidas)
+            'open' => (int) $db->value("SELECT COALESCE(SUM(MAX(o, 0)),0) FROM (SELECT ($open) AS o FROM sales_docs d WHERE d.status = 'emitido' AND d.type IN ('FT','ND'))"),
+            'overdue' => (int) $db->value("SELECT COALESCE(SUM(MAX(o, 0)),0) FROM (SELECT ($open) AS o FROM sales_docs d WHERE d.status = 'emitido' AND d.type IN ('FT','ND') AND d.due_date < date('now','localtime'))"),
             'drafts' => (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'rascunho'"),
             'quotes_open' => (int) $db->value("SELECT COUNT(*) FROM sales_docs d WHERE d.type = 'OR' AND d.status = 'emitido' AND (d.due_date IS NULL OR d.due_date >= date('now','localtime')) AND NOT EXISTS (SELECT 1 FROM sales_docs x WHERE x.origin_id = d.id AND x.status <> 'anulado')
                 AND NOT EXISTS (SELECT 1 FROM sales_doc_links l JOIN sales_docs x ON x.id = CASE WHEN l.a_id = d.id THEN l.b_id ELSE l.a_id END WHERE d.id IN (l.a_id, l.b_id) AND x.type IN ('FT','FR','TV') AND x.status = 'emitido')"),
