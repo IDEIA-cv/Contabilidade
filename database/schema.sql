@@ -249,6 +249,7 @@ CREATE TABLE IF NOT EXISTS sales_docs (
     total_cents     INTEGER NOT NULL DEFAULT 0,
     entry_id        INTEGER REFERENCES entries(id),    -- lançamento contabilístico gerado
     efatura_status  TEXT,                              -- e-Fatura: pendente / autorizado / rejeitado / erro / excluido
+    recurring_id    INTEGER,                           -- v15: avença que gerou o documento
     iud             TEXT,                              -- e-Fatura (v8): identificador único do DFE (45 caracteres)
     efatura_message TEXT,                              -- última resposta / erro da e-Fatura
     efatura_at      TEXT,                              -- data/hora da última tentativa
@@ -502,3 +503,36 @@ CREATE TABLE IF NOT EXISTS payroll_line_items (
     irps_separate INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS ix_payroll_line_items ON payroll_line_items(line_id);
+
+-- v15: avenças (faturas recorrentes) e lembretes de cobrança
+CREATE TABLE IF NOT EXISTS sales_recurring (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT NOT NULL,                      -- ex.: "Avença de contabilidade"
+    third_party     INTEGER NOT NULL REFERENCES third_parties(id),
+    doc_type        TEXT NOT NULL DEFAULT 'FT',         -- FT ou FR
+    lines           TEXT NOT NULL,                      -- JSON: item_id, description, qty, price, discount, vat_code, exemption, withholding
+    frequency       INTEGER NOT NULL DEFAULT 1,         -- meses entre faturas: 1, 2, 3, 6, 12
+    day             INTEGER NOT NULL DEFAULT 1,         -- dia do mês da fatura (31 = último dia)
+    next_date       TEXT NOT NULL,                      -- próxima fatura (início do período faturado)
+    end_date        TEXT,                               -- última data a faturar (vazio = sem fim)
+    due_days        INTEGER,                            -- prazo de pagamento em dias (vazio = o do tipo de documento)
+    payment_method  TEXT,
+    notes           TEXT,                               -- observações; aceita {mes}, {ano} e {periodo}
+    total_cents     INTEGER NOT NULL DEFAULT 0,         -- total de cada fatura (com IVA), calculado ao gravar
+    active          INTEGER NOT NULL DEFAULT 1,
+    last_doc_id     INTEGER REFERENCES sales_docs(id) ON DELETE SET NULL,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS ix_recurring_next ON sales_recurring(active, next_date);
+CREATE TABLE IF NOT EXISTS sales_reminders (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    third_party     INTEGER NOT NULL REFERENCES third_parties(id),
+    date            TEXT NOT NULL,
+    level           INTEGER NOT NULL DEFAULT 1,         -- 1 aviso amigável, 2 segundo aviso, 3 último aviso
+    channel         TEXT NOT NULL DEFAULT 'email',      -- email ou carta
+    docs            TEXT NOT NULL,                      -- JSON: documentos em atraso nesse dia
+    total_cents     INTEGER NOT NULL DEFAULT 0,
+    user            TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS ix_reminders_party ON sales_reminders(third_party, date);

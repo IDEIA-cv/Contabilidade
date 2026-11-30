@@ -39,6 +39,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
+        'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
     ];
 
     public static function handle(): void
@@ -366,7 +367,37 @@ final class Api
             case 'sales.verify':
                 return Sales::verifyChain($db);
             case 'sales.debtors':
-                return Sales::debtors($db, $in);
+                $r = Sales::debtors($db, $in);
+                $last = Reminders::lastByParty($db);
+                foreach ($r['rows'] as &$row) {
+                    $row['reminder'] = $row['third_party'] ? ($last[(int) $row['third_party']] ?? null) : null;
+                }
+                unset($row);
+                return $r;
+            case 'recurring.list':
+                return ['rows' => Recurring::list($db, ($in['as_of'] ?? '') ?: null), 'summary' => Recurring::summary($db), 'frequencies' => Recurring::FREQUENCIES];
+            case 'recurring.get':
+                return Recurring::get($db, self::int($in, 'id', 0));
+            case 'recurring.summary':
+                return Recurring::summary($db);
+            case 'recurring.save':
+                return Recurring::save($db, $in);
+            case 'recurring.delete':
+                Recurring::delete($db, self::int($in, 'id', 0));
+                return ['ok' => true];
+            case 'recurring.generate':
+                return Recurring::generate($db, $in);
+            case 'recurring.issue':
+                return Recurring::issueDrafts($db, array_map('intval', (array) ($in['ids'] ?? [])));
+            case 'reminders.preview':
+                return Reminders::preview($db, self::int($in, 'party', 0), ($in['date'] ?? '') ?: null, ($in['level'] ?? '') !== '' ? self::int($in, 'level', 1) : null);
+            case 'reminders.record':
+                return Reminders::record($db, $in);
+            case 'reminders.summary':
+                return Reminders::summary($db);
+            case 'reminders.print':
+                return new Download(Reminders::letterHtml($db, self::int($in, 'party', 0), ($in['date'] ?? '') ?: null, ($in['level'] ?? '') !== '' ? self::int($in, 'level', 1) : null,
+                    !empty($in['autoprint']), isset($in['body']) ? (string) $in['body'] : null), 'lembrete.html', 'text/html; charset=utf-8', true);
             case 'sales.customer':
                 return Sales::customer($db, self::int($in, 'id', 0), $year());
             case 'sales.statement':

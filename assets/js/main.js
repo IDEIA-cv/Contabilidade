@@ -17,6 +17,7 @@ import * as purchases from './views/purchases.js';
 import * as efatura from './views/efatura.js';
 import * as imobilizado from './views/assets.js';
 import * as payroll from './views/payroll.js';
+import * as recurring from './views/recurring.js';
 import { attachHelp, helpKey } from './help.js';
 
 export const state = { company: null, info: null, year: null, companies: [] };
@@ -35,7 +36,7 @@ const ICONS = {
 };
 const NAV = [
   { key: 'painel', label: 'Painel', href: 'painel' },
-  { key: 'vendas', label: 'Vendas', items: [['vendas', 'Documentos de venda'], ['dividas', 'Dívidas de clientes'], ['artigos', 'Artigos'], ['artigos?tipos=1', 'Tipos de artigo']] },
+  { key: 'vendas', label: 'Vendas', items: [['vendas', 'Documentos de venda'], ['dividas', 'Dívidas de clientes'], ['avencas', 'Avenças'], ['artigos', 'Artigos'], ['artigos?tipos=1', 'Tipos de artigo']] },
   { key: 'compras', label: 'Compras', items: [['compras', 'Faturas de fornecedores'], ['dividas-fornecedores', 'Dívidas a fornecedores'], ['pagamentos', 'Mapa de pagamentos']] },
   { key: 'efatura', label: 'Fatura eletrónica', items: [['efatura', 'Estado e envio'], ['efatura/recebidos', 'Documentos recebidos'], ['efatura/conferencia', 'Conferência do IVA'], ['efatura/configurar', 'Configuração'], ['efatura/documentacao', 'Documentação oficial']] },
   { key: 'contabilidade', label: 'Contabilidade', items: [['lancamentos', 'Lançamentos'], ['contas', 'Plano de contas'], ['terceiros', 'Clientes e fornecedores'], ['reconciliacao', 'Reconciliação bancária'], ['imobilizado', 'Imobilizado']] },
@@ -57,7 +58,7 @@ function navActive(p, cur, full) {
 
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
-  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll,
+  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring,
 };
 
 export function go(path) {

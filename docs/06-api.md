@@ -181,6 +181,13 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `payroll.post` / `payroll.unpost` / `payroll.delete` | POST | `id` |
 | `payroll.pay` | POST | `id`, `date`, `payment_method`, `cash_account?` |
 | `payroll.payslip` | GET | `line` — recibo de vencimento (HTML) |
+| `recurring.list` / `recurring.get` / `recurring.summary` | GET | `as_of?` / `id` / — avenças, histórico e resumo do Painel |
+| `recurring.save` / `recurring.delete` | POST | `id?`, `name`, `third_party`, `doc_type`, `frequency`, `next_date`, `end_date?`, `due_days?`, `payment_method?`, `notes?`, `active`, `lines` / `id` |
+| `recurring.generate` | POST | `date?` (hoje ou anterior), `ids?`, `issue?` — gera os períodos por faturar; devolve `created` e `errors` |
+| `recurring.issue` | POST | `ids?` — emite os rascunhos gerados por avenças |
+| `reminders.preview` / `reminders.summary` | GET | `party`, `date?`, `level?` — lembrete proposto / clientes por lembrar |
+| `reminders.record` | POST | `third_party`, `level?`, `channel` (`email`/`carta`), `date?` |
+| `reminders.print` | GET | `party`, `level?`, `body?`, `autoprint?` — carta de cobrança (HTML) |
 
 ## Acesso e diagnóstico
 

@@ -819,15 +819,16 @@ async function renderDebtors({ view, query }) {
     </form></div>
     <div class="print-head"><b>${esc(state.info.name)}</b> · Dívidas de clientes em ${fmtDate(r.as_of)}</div>
     <div class="card"><div class="table-wrap"><table id="debtors"><caption class="sr-only">Dívidas por cliente</caption>
-      <thead><tr><th>Cliente</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th class="no-print"></th></tr></thead>
+      <thead><tr><th>Cliente</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th>Último lembrete</th><th class="no-print"></th></tr></thead>
       <tbody>${r.rows.map((x) => `<tr>
         <td>${x.third_party ? `<a href="#/${cpath('cliente/' + x.third_party)}"><b>${esc(x.customer)}</b></a>` : esc(x.customer)}${x.nif ? `<div class="small muted mono">${esc(x.nif)}</div>` : ''}</td>
         <td class="num">${x.docs}</td>
         ${BUCKETS.map(([k]) => `<td class="num ${k !== 'a_vencer' && x[k] ? 'neg' : ''}">${x[k] ? money(x[k]) : ''}</td>`).join('')}
         <td class="num"><b>${money(x.open)}</b></td>
-        <td class="no-print">${x.third_party ? `<a class="btn" href="#/${cpath('cliente/' + x.third_party)}">Ver faturas</a>` : ''}</td></tr>`).join('')
-        || '<tr><td colspan="9" class="empty">Não há dívidas de clientes. 👍</td></tr>'}</tbody>
-      ${r.rows.length ? `<tfoot><tr class="total"><td>Total</td><td></td>${BUCKETS.map(([k]) => `<td class="num">${money(t[k])}</td>`).join('')}<td class="num">${money(t.open)}</td><td class="no-print"></td></tr></tfoot>` : ''}
+        <td>${x.reminder ? `<span class="badge ${x.reminder.level >= 3 ? 'bad' : x.reminder.level === 2 ? 'warn' : ''}" title="${x.reminder.count} lembrete(s) enviado(s)">${fmtDate(x.reminder.date)}</span>` : (x.overdue && x.third_party ? '<span class="muted small">nunca</span>' : '')}</td>
+        <td class="no-print" style="white-space:nowrap">${x.third_party && x.overdue ? `<button data-pay data-remind="${x.third_party}">Lembrete</button> ` : ''}${x.third_party ? `<a class="btn" href="#/${cpath('cliente/' + x.third_party)}">Ver faturas</a>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="10" class="empty">Não há dívidas de clientes. 👍</td></tr>'}</tbody>
+      ${r.rows.length ? `<tfoot><tr class="total"><td>Total</td><td></td>${BUCKETS.map(([k]) => `<td class="num">${money(t[k])}</td>`).join('')}<td class="num">${money(t.open)}</td><td></td><td class="no-print"></td></tr></tfoot>` : ''}
     </table></div></div>`;
   const form = view.querySelector('#filters');
   form.onsubmit = (e) => e.preventDefault();
@@ -835,7 +836,50 @@ async function renderDebtors({ view, query }) {
   form.querySelectorAll('select, input[type=date]').forEach((el) => { el.onchange = apply; });
   form.querySelector('[name=q]').oninput = debounce(apply, 500);
   if (f.q) { const q = form.querySelector('[name=q]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  view.querySelectorAll('[data-remind]').forEach((b) => { b.onclick = () => reminderDialog(Number(b.dataset.remind), null, () => renderDebtors({ view, query })); });
   view.querySelector('#xlsx').onclick = () => tableToXlsx(view.querySelector('#debtors'), `dividas_clientes_${r.as_of}.xlsx`, { sheet: 'Dívidas', title: `Dívidas de clientes em ${fmtDate(r.as_of)} — ${state.info.name}` });
+}
+
+const LEVELS = { 1: 'Aviso amigável', 2: 'Segundo aviso', 3: 'Último aviso' };
+
+/**
+ * Lembrete de cobrança a um cliente com faturas vencidas: email (programa de email do computador) com a carta em PDF,
+ * ou carta impressa. O tom sobe com os lembretes já enviados; cada envio fica registado.
+ */
+export async function reminderDialog(party, level, done) {
+  const p = await api.get('reminders.preview', level ? { party, level } : { party });
+  const letter = (body, autoprint) => window.open(api.href('reminders.print', { party, level: p.level, body, ...(autoprint ? { autoprint: 1 } : {}) }), '_blank', 'noopener');
+  let recorded = false;
+  const record = async (channel) => {
+    if (recorded === channel) return;
+    await api.post('reminders.record', { third_party: party, level: p.level, channel });
+    recorded = channel;
+    toast(channel === 'carta' ? 'Carta registada como enviada.' : 'Lembrete registado.', 'good');
+    done?.();
+  };
+  const intro = `<div class="card" style="margin:0 0 12px;padding:10px 12px">
+      <div class="toolbar" style="justify-content:space-between;align-items:center">
+        <div><b>${esc(p.party.name)}</b> · ${p.docs.length} fatura(s) vencida(s) · <b class="neg">${money(p.total_cents)}</b></div>
+        <label class="small">Tom <select id="rm-level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${Number(k) === p.level ? 'selected' : ''}>${k}. ${v}</option>`).join('')}</select></label></div>
+      <div class="small muted" style="margin-top:4px">${p.docs.map((d) => `${esc(d.doc_no)} (${d.days_overdue} dias, ${money(d.open_cents)})`).join(' · ')}</div>
+      <div class="small muted" style="margin-top:4px">${p.history.length ? `Lembretes anteriores: ${p.history.slice(0, 5).map((h) => `${fmtDate(h.date)} (${h.level}, ${h.channel})`).join(', ')}` : 'Ainda não foi enviado nenhum lembrete a este cliente.'}</div>
+      <div class="toolbar" style="margin-top:6px"><button type="button" id="rm-letter">Imprimir carta</button><button type="button" id="rm-letter-sent">Registar carta entregue</button></div></div>`;
+  const m = sendByEmail({
+    title: `Lembrete de pagamento: ${LEVELS[p.level].toLowerCase()}`,
+    wide: true,
+    to: p.party.email || '',
+    subject: p.subject,
+    body: p.body,
+    intro,
+    placeholder: 'email@cliente.cv',
+    missing: p.party.email ? '' : `Este cliente não tem email na ficha. Pode imprimir a carta ou <a href="#/${cpath('terceiros')}" data-close-link>acrescentar o email na ficha</a>.`,
+    openPdf: (body) => letter(body, true),
+    onSent: () => record('email'),
+  });
+  const body = () => m.el.querySelector('[name=body]').value;
+  m.el.querySelector('#rm-level').onchange = (e) => { m.close(); reminderDialog(party, Number(e.target.value), done); };
+  m.el.querySelector('#rm-letter').onclick = () => letter(body(), false);
+  m.el.querySelector('#rm-letter-sent').onclick = () => record('carta');
 }
 
 // =========================================================================== ficha de cliente / fornecedor
@@ -859,7 +903,7 @@ async function renderCustomer(ctx, id) {
   const balLabel = supplier ? (st.closing >= 0 ? 'a pagar ao fornecedor' : 'a favor da empresa') : (st.closing >= 0 ? 'a receber do cliente' : 'a favor do cliente');
   view.innerHTML = `
     <div class="page-head"><div><h1>${esc(cu.name)}</h1><p class="muted">${supplier ? 'Fornecedor' : cu.kind === 'A' ? 'Cliente e fornecedor' : 'Cliente'}${cu.nif ? ` · NIF <span class="mono">${esc(cu.nif)}</span>` : ''}${[cu.address, cu.city].some(Boolean) ? ' · ' + esc([cu.address, cu.city].filter(Boolean).join(', ')) : ''}${cu.phone ? ' · ' + esc(cu.phone) : ''}${cu.email ? ' · ' + esc(cu.email) : ''}</p></div>
-      <div class="toolbar no-print">${supplier ? `<a class="btn primary" href="#/${cpath('compras/novo?type=FC&party=' + id)}">Registar fatura</a>${c.open_docs.length ? '<button id="pay-all">Pagar faturas</button>' : ''}` : `<a class="btn primary" href="#/${cpath('vendas/novo?type=FT&party=' + id)}">Nova fatura</a>`}
+      <div class="toolbar no-print">${supplier ? `<a class="btn primary" href="#/${cpath('compras/novo?type=FC&party=' + id)}">Registar fatura</a>${c.open_docs.length ? '<button id="pay-all">Pagar faturas</button>' : ''}` : `<a class="btn primary" href="#/${cpath('vendas/novo?type=FT&party=' + id)}">Nova fatura</a>${c.overdue ? '<button data-pay id="remind">Enviar lembrete</button>' : ''}`}
         <button id="print-st">Imprimir extrato${supplier ? '' : ' e dívida'}</button><a class="btn" href="#/${cpath('terceiros')}">Editar dados</a></div></div>
     <div class="kpis">
       <div class="kpi"><div class="label">Saldo em ${fmtDate(to)}</div><div class="value">${money(st.closing)}</div><div class="small muted">${balLabel} (contabilidade)</div></div>
@@ -916,6 +960,7 @@ async function renderCustomer(ctx, id) {
       <tbody>${c.last_docs.map((d) => `<tr><td><a href="#/${cpath(docPath + d.id)}">${esc((supplier && d.supplier_doc) || d.doc_no || T[d.type].name + ' (rascunho)')}</a> <span class="small muted">${esc(T[d.type].name)}</span></td><td>${fmtDate(d.date)}</td><td class="num">${money(d.total_cents)}</td><td><span class="badge ${ST[d.status][1]}">${ST[d.status][0]}</span></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sem documentos.</td></tr>'}</tbody></table></div>
       <p class="small"><a href="#/${cpath((supplier ? 'compras' : 'vendas') + '?q=' + encodeURIComponent(cu.nif || cu.name))}">Ver todos os documentos deste ${supplier ? 'fornecedor na lista de compras' : 'cliente na lista de vendas'}</a></p></div>`;
   }
+  view.querySelector('#remind')?.addEventListener('click', () => reminderDialog(id));
   view.querySelector('#pay-all')?.addEventListener('click', () => payPurchase(id, c.open_docs, () => renderCustomer(ctx, id)));
   view.querySelector('#print-st').onclick = () => window.open(api.href('party.statement_print', { id, year: y, from, to, account }), '_blank', 'noopener');
 }

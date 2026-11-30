@@ -103,6 +103,22 @@ As contas de caixa e banco podem ser mudadas em `meta.sales_cash_account` e `met
 - **Imprimir extrato** (`party.statement_print`) gera uma página A4 para enviar em PDF. No cliente junta a lista de faturas por pagar e o IBAN da empresa.
 - O painel mostra o total por receber e o vencido, com ligação para esta página.
 
+### Lembretes de cobrança (v0.11)
+
+- **Lembrete** em cada cliente com valores vencidos (na lista de dívidas e na ficha): a mensagem traz as faturas vencidas, dias de atraso, valores, total e o IBAN da empresa (`Reminders::preview`).
+- Três tons: aviso amigável, segundo aviso (prazo de 8 dias) e último aviso. O programa propõe o seguinte ao último enviado desde a fatura vencida mais antiga; o utilizador pode mudar o tom e o texto.
+- Envio pelo programa de email do computador (sem SMTP, como os documentos) com a **carta de cobrança** em PDF, ou carta impressa (`reminders.print`) e "Registar carta entregue". Cada envio fica em `sales_reminders` (um por dia e por meio) e no registo de auditoria.
+- A coluna "Último lembrete" mostra a data (cor pelo nível). O Painel avisa dos clientes com valores vencidos sem lembrete há mais de 15 dias.
+
+## Avenças (faturas recorrentes, v0.11)
+
+- Ecrã **Vendas → Avenças** (`#/c/<empresa>/avencas`): cliente, fatura ou fatura-recibo, linhas, periodicidade (mensal, bimestral, trimestral, semestral, anual), próxima fatura, data de fim opcional, prazo de pagamento, meio de pagamento e observações.
+- Nas descrições e observações `{mes}`, `{ano}` e `{periodo}` passam a "novembro", "2026" e "novembro de 2026" (ou "novembro de 2026 a janeiro de 2027" numa trimestral).
+- Ao gravar, as linhas são validadas como numa fatura (ensaio de gravação de um rascunho, desfeito no fim) e o total fica guardado.
+- **Gerar faturas** cria um documento por cada período por faturar até à data escolhida (hoje ou anterior), que é também a data dos documentos; no máximo 12 períodos por avença de cada vez. A próxima data avança na mesma transação: gerar duas vezes, ou dois utilizadores ao mesmo tempo, não duplica.
+- Os documentos ficam em **rascunho** por omissão; "Emitir já" ou "Emitir os rascunhos" emite-os (numeração, e-Fatura, lançamento). Se um falhar (ex.: fatura-recibo sem NIF), fica em rascunho e o erro é indicado; as outras avenças continuam.
+- O Painel avisa das faturas de avenças por gerar e dos rascunhos de avenças por emitir. A lista mostra a faturação mensal recorrente.
+
 ## Artigos
 
 Tabela `items`: código (automático P0001/S0001 se vazio), descrição, tipo (produto/serviço), unidade, preço sem IVA, código de IVA, motivo de isenção, conta de rendimentos (por omissão 711 para produtos e 721 para serviços), código de barras e ativo.

@@ -120,4 +120,5 @@ As classes de domínio são `final` com métodos estáticos que recebem a ligaç
 ## Concorrência e transações
 
 - Cada escrita relevante corre em `Db::transaction()`. A validação de lançamentos atribui número e hash dentro da mesma transação.
+- As transações começam com `BEGIN IMMEDIATE` (desde a v0.11): com vários utilizadores a gravar ao mesmo tempo, quem chega depois espera até 5 s (`busy_timeout`) em vez de falhar. Com `BEGIN` normal, duas transações que já tinham lido e depois tentavam escrever davam "database is locked" de imediato (40 a 70 % de falhas em 4 processos a emitir faturas). `ConcurrencyTest` verifica 4 processos × 25 faturas sem erros nem números repetidos.
 - SQLite em `journal_mode=DELETE` (não WAL) para que a empresa seja sempre **um só ficheiro**, fácil de copiar. Com um utilizador por computador não há perda de desempenho visível.

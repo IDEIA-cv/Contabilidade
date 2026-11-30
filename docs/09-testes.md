@@ -35,7 +35,11 @@ php tests/run.php
 | `PagingTest.php` | Extrato e diário paginados iguais à versão completa |
 | `ImportStatsTest.php` | SAF-T (pré-visualização, conflitos, importação com abertura), CSV (erros e tudo-ou-nada), exportação SAF-T, painel, rácios, orçamento, fórmulas |
 
-Estado atual: **108 testes, todos a passar** (v0.10.0).
+| `RecurringTest.php` | Avenças (datas dos períodos e último dia do mês, textos {mes}/{ano}/{periodo}, validação como numa fatura sem deixar rascunhos, gerar períodos em atraso sem duplicar, emitir, data de fim, erros por avença) e lembretes de cobrança (faturas vencidas, nível que sobe, um registo por dia, carta) |
+
+| `ConcurrencyTest.php` | 4 processos PHP a emitir faturas ao mesmo tempo no mesmo ficheiro: nenhuma falha, numeração seguida e cadeia de integridade válida |
+
+Estado atual: **114 testes, todos a passar** (v0.11.0).
 
 ## Teste no browser (Playwright)
 
@@ -48,6 +52,8 @@ node tests/e2e/smoke.mjs                     # BASE e COMPANY configuráveis por
 O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pessoal da v0.9, o menu e-Fatura com verificação do XML pelo XSD e descarga do manual), cria uma empresa nova, faz e valida um lançamento, anexa-lhe um PDF importa um extrato bancário, cria o lançamento da comissão a partir do extrato e confirma diferença zero na reconciliação, e exporta o balancete para Excel (verifica que o ficheiro é um XLSX). Falha se houver erros na consola do browser, exceções de JavaScript, respostas 5xx da API ou alertas de erro no ecrã. Guarda capturas em `tests/e2e/output/` (ignorado pelo Git).
 
 `node tests/e2e/payroll.mjs` (mesma configuração, empresa de demonstração acabada de criar) testa o Pessoal de ponta a ponta: preencher os Parâmetros fiscais com os valores publicados, trabalhadores com abonos e avisos, processamento com IRPS pela tabela, subsídio de férias com retenção autónoma, IRPS manual, FOS e mapa em Excel, lançamento, pagamento dos salários, do INPS e do IRPS, envio do recibo por email, todos os recibos, transferências (CSV e Excel), cartão das obrigações, recibo e ajuda.
+
+`node tests/e2e/recurring.mjs` testa as avenças e os lembretes: criar uma avença com fim, aviso no Painel, gerar os rascunhos de dois meses com data escolhida, emitir os rascunhos, lembrete a partir das dívidas de clientes (mudar o tom, carta em PDF, registar a carta), lembrete na ficha do cliente e ecrã de telemóvel.
 
 Requer Node.js e o pacote `playwright` com Chromium disponível.
 

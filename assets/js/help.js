@@ -178,6 +178,30 @@ const HELP = {
       ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
     ],
   },
+  avencas: {
+    title: 'Avenças',
+    what: 'Faturas que se repetem para o mesmo cliente (mensais, trimestrais, semestrais ou anuais): contratos de serviços, rendas, manutenção. O programa avisa no Painel quando há faturas por gerar.',
+    steps: [
+      'Crie uma avença por cliente e serviço: linhas, periodicidade e data da próxima fatura. Use {mes}, {ano} ou {periodo} nas descrições para indicar o período faturado.',
+      'Quando o Painel avisar, carregue em "Gerar faturas": é criado um documento por cada período em atraso, com a data de hoje.',
+      'Os documentos ficam em rascunho. Confira-os e emita-os (todos de uma vez com "Emitir os rascunhos" ou um a um). A emissão é definitiva.',
+      'Para parar uma avença, desmarque "Ativa" ou indique a data de fim; os documentos já gerados mantêm-se.',
+    ],
+    terms: [
+      ['Faturação mensal recorrente', 'Soma das avenças ativas convertida para um valor por mês (uma avença trimestral conta um terço).'],
+    ],
+  },
+  dividas: {
+    title: 'Dívidas de clientes e lembretes',
+    what: 'Faturas emitidas por receber, por cliente e por antiguidade, e lembretes de cobrança aos clientes em atraso.',
+    steps: [
+      'Carregue em "Lembrete" na linha do cliente: a mensagem já traz as faturas vencidas, os valores e o IBAN da empresa.',
+      'O tom sobe com os lembretes já enviados (aviso amigável, segundo aviso, último aviso); pode mudá-lo e alterar o texto.',
+      'Envie por email (guarde a carta em PDF e anexe-a) ou imprima a carta e carregue em "Registar carta entregue".',
+      'A coluna "Último lembrete" mostra quando cada cliente foi lembrado. O Painel avisa dos clientes sem lembrete há mais de 15 dias.',
+    ],
+    terms: [['Antiguidade', 'Dias passados desde a data de vencimento da fatura.']],
+  },
   empresa: {
     title: 'Empresa e cópias',
     what: 'Dados da empresa que aparecem nos documentos, cópias de segurança, utilizadores e verificação da integridade.',
