@@ -195,19 +195,30 @@ final class Db
         return (int) $this->pdo->lastInsertId();
     }
 
-    /** @template T @param callable():T $fn @return T */
+    /** Profundidade das transações (as interiores juntam-se à exterior). */
+    private int $depth = 0;
+
+    /**
+     * Transação com reserva de escrita logo no início (BEGIN IMMEDIATE): com vários utilizadores a gravar ao mesmo tempo,
+     * quem chega depois espera pela vez (busy_timeout) em vez de falhar com "database is locked", o que acontecia
+     * com BEGIN normal quando duas transações que já tinham lido tentavam escrever.
+     * @template T @param callable():T $fn @return T
+     */
     public function transaction(callable $fn): mixed
     {
-        if ($this->pdo->inTransaction()) {
+        if ($this->depth > 0) {
             return $fn();
         }
-        $this->pdo->beginTransaction();
+        $this->pdo->exec('BEGIN IMMEDIATE');
+        $this->depth++;
         try {
             $r = $fn();
-            $this->pdo->commit();
+            $this->depth--;
+            $this->pdo->exec('COMMIT');
             return $r;
         } catch (\Throwable $e) {
-            $this->pdo->rollBack();
+            $this->depth = 0;
+            $this->pdo->exec('ROLLBACK');
             throw $e;
         }
     }

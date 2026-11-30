@@ -37,7 +37,9 @@ php tests/run.php
 
 | `RecurringTest.php` | Avenças (datas dos períodos e último dia do mês, textos {mes}/{ano}/{periodo}, validação como numa fatura sem deixar rascunhos, gerar períodos em atraso sem duplicar, emitir, data de fim, erros por avença) e lembretes de cobrança (faturas vencidas, nível que sobe, um registo por dia, carta) |
 
-Estado atual: **113 testes, todos a passar** (v0.11.0).
+| `ConcurrencyTest.php` | 4 processos PHP a emitir faturas ao mesmo tempo no mesmo ficheiro: nenhuma falha, numeração seguida e cadeia de integridade válida |
+
+Estado atual: **114 testes, todos a passar** (v0.11.0).
 
 ## Teste no browser (Playwright)
 
