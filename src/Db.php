@@ -119,7 +119,7 @@ final class Db
                     }
                 }
             };
-            $add('employees', ['irps_mode' => "TEXT NOT NULL DEFAULT 'tabela'"]);
+            $add('employees', ['irps_mode' => "TEXT NOT NULL DEFAULT 'tabela'", 'email' => 'TEXT']);
             $add('payroll_runs', ['irps_table' => 'TEXT', 'inps_payment_entry_id' => 'INTEGER REFERENCES entries(id)', 'irps_payment_entry_id' => 'INTEGER REFERENCES entries(id)']);
             $add('payroll_lines', ['inps_base_cents' => 'INTEGER NOT NULL DEFAULT 0', 'irps_base_cents' => 'INTEGER NOT NULL DEFAULT 0', 'irps_separate_base_cents' => 'INTEGER NOT NULL DEFAULT 0']);
             Payroll::seedItems($this);

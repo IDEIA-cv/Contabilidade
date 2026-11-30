@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
 import { esc, money, today, fmtDate, toast, modal, confirmDialog, formData, cashSelect, bindCashSelect, MONTHS_FULL } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
+import { sendByEmail } from '../email.js';
 
 export async function render(ctx) {
   if (ctx.params?.[0] === 'processamento' && ctx.params[1]) return renderRun(ctx, Number(ctx.params[1]));
@@ -141,7 +142,8 @@ async function renderHome({ view }) {
         <label data-rate ${mode === 'taxa' ? '' : 'hidden'}>Taxa de IRPS (%)<input name="irps" class="num" inputmode="decimal" value="${Number(e.irps_bp) ? String(e.irps_bp / 100).replace('.', ',') : ''}" placeholder="0 = indicar no mês"></label>
         <label>Admissão<input type="date" name="start_date" value="${esc(e.start_date || '')}"></label>
         <label>Saída<input type="date" name="end_date" value="${esc(e.end_date || '')}"></label>
-        <label class="wide">IBAN<input name="iban" class="mono" value="${esc(e.iban || '')}"></label>
+        <label>Email<input name="email" type="email" value="${esc(e.email || '')}" placeholder="para enviar o recibo"></label>
+        <label>IBAN ou NIB<input name="iban" class="mono" value="${esc(e.iban ? e.iban.replace(/(.{4})/g, '$1 ').trim() : '')}" placeholder="CV64 …"></label>
         <label class="check"><input type="checkbox" name="active" ${e.id && !Number(e.active) ? '' : 'checked'}> Ativo</label></div>
         <h3 style="margin-top:12px">Abonos fixos mensais</h3><div id="ei"></div>
         <p class="small muted">Os abonos fixos entram em cada processamento; no mês pode acrescentar outros (horas extra, subsídio de férias…).</p>`,
@@ -207,7 +209,7 @@ async function renderRun({ view }, id) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge">Pago</span>' : ''}
       <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
-      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button>
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button><button id="slips">Recibos (todos)</button><button id="transfers">Transferências bancárias</button>
         ${draft ? '<button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
         ${!draft && !r.payment_entry ? '<button id="unpost" class="danger" data-undo>Anular lançamento</button><button class="primary" id="pay" data-pay>Registar pagamento</button>' : ''}</div></div>
     ${warned.length ? `<div class="alert warn" id="warnings"><b>${r.warnings_count} aviso${r.warnings_count > 1 ? 's' : ''}</b> (não impedem o lançamento):<br>${warned.map((l) => `${esc(l.name)}: ${l.warnings.map(esc).join(' ')}`).join('<br>')}</div>` : ''}
@@ -215,13 +217,13 @@ async function renderRun({ view }, id) {
     <div class="card"><div class="table-wrap"><table id="tbl">
       <thead><tr><th>Trabalhador</th><th class="num">Base</th><th class="num">Abonos</th><th class="num">Faltas</th><th class="num">Ilíquido</th>
         <th class="num">Base INPS</th><th class="num">INPS trab.</th><th class="num">IRPS</th><th class="num">Outros desc.</th><th class="num">Líquido</th><th class="num">INPS entidade</th><th></th></tr></thead>
-      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}<div class="small muted mono">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
+      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}<div class="small muted mono" style="white-space:nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
         <td class="num">${cell(l, 'base')}</td>
         <td class="num" title="${esc(l.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(l.allowance_cents + Number(l.other_cents || 0))}<div class="small">${draft ? `<button class="link-btn" data-items="${l.id}" aria-label="Abonos de ${esc(l.name)}">${l.items.length ? `${l.items.length} abono${l.items.length > 1 ? 's' : ''}` : 'acrescentar'}</button>` : (l.items.length ? `<span class="muted">${l.items.length} abono${l.items.length > 1 ? 's' : ''}</span>` : '')}</div></td>
         <td class="num">${cell(l, 'absence')}</td>
         <td class="num">${money(l.gross_cents)}</td><td class="num">${money(l.inps_base_cents)}</td><td class="num">${money(l.inps_employee_cents)}</td><td class="num">${cell(l, 'irps')}</td><td class="num">${cell(l, 'other_deductions')}</td>
         <td class="num"><b>${money(l.net_cents)}</b></td><td class="num">${money(l.inps_employer_cents)}</td>
-        <td><a href="${api.href('payroll.payslip', { line: l.id })}" target="_blank" rel="noopener">recibo</a></td></tr>`).join('')}</tbody>
+        <td style="white-space:nowrap"><a href="${api.href('payroll.payslip', { line: l.id })}" target="_blank" rel="noopener">recibo</a>${draft ? '' : ` · <button class="link-btn" data-email="${l.id}" aria-label="Enviar o recibo de ${esc(l.name)} por email">email</button>`}</td></tr>`).join('')}</tbody>
       <tfoot><tr class="total"><td colspan="4">Totais</td><td class="num">${money(r.totals.gross)}</td><td class="num">${money(r.totals.inps_base)}</td><td class="num">${money(r.totals.inps_employee)}</td><td class="num">${money(r.totals.irps)}</td>
         <td class="num">${money(r.totals.other_deductions)}</td><td class="num">${money(r.totals.net)}</td><td class="num">${money(r.totals.inps_employer)}</td><td></td></tr></tfoot></table></div>
       ${draft ? '<p class="small muted">Altere os valores e saia do campo para recalcular. O IRPS em branco é calculado (tabela de retenção ou taxa da ficha); os abonos com retenção autónoma são retidos à parte.</p>' : ''}
@@ -266,6 +268,43 @@ async function renderRun({ view }, id) {
     r.lines.map((l) => [l.inps_number || '', l.name, l.nif || '', +l.inps_base_cents, +l.inps_employee_cents, +l.inps_employer_cents, +l.inps_employee_cents + +l.inps_employer_cents]),
     ['Totais', '', '', r.totals.inps_base, r.totals.inps_employee, r.totals.inps_employer, r.totals.inps_employee + r.totals.inps_employer],
   ), `fos_${r.year}_${String(r.month).padStart(2, '0')}.xlsx`, { sheet: 'FOS', title: `${state.info.name} · Folha de remunerações de ${label} (mapa de apoio; confirme o formato pedido pelo INPS)` });
+  view.querySelector('#slips').onclick = () => window.open(api.href('payroll.payslips', { id }), '_blank', 'noopener');
+  view.querySelectorAll('[data-email]').forEach((b) => {
+    const l = r.lines.find((x) => String(x.id) === b.dataset.email);
+    b.onclick = () => sendByEmail({
+      title: `Enviar o recibo de ${l.name}`,
+      to: l.email || '',
+      subject: `Recibo de vencimento de ${label} · ${state.info.name}`,
+      body: `Bom dia ${l.name.split(' ')[0]},\n\nSegue em anexo o seu recibo de vencimento de ${label}.\n\nCom os melhores cumprimentos,\n${[state.info.name, state.info.phone].filter(Boolean).join('\n')}`,
+      placeholder: 'email@trabalhador.cv',
+      missing: l.email ? '' : 'Este trabalhador não tem email na ficha (Pessoal → Trabalhadores → Alterar).',
+      openPdf: () => window.open(api.href('payroll.payslip', { line: l.id, autoprint: 1 }), '_blank', 'noopener'),
+    });
+  });
+  view.querySelector('#transfers').onclick = async () => {
+    const t = await api.get('payroll.transfers', { id });
+    const fmt = (v) => v.replace(/(.{4})/g, '$1 ').trim();
+    const m = modal({
+      title: `Transferências dos salários de ${label}`,
+      wide: true,
+      body: `<p class="small muted" style="margin-top:0">Lista para pagar os salários líquidos de uma vez no homebanking. Cada banco tem o seu formato de pagamentos em lote: o ficheiro CSV (separado por ";") abre no Excel e pode ser adaptado ou copiado.${t.company_iban ? ` Conta de origem: <span class="mono">${esc(t.company_iban)}</span>.` : ''}</p>
+        ${t.transfers.length ? `<div class="table-wrap"><table id="tr-tbl"><thead><tr><th>Nome</th><th>NIF</th><th>IBAN/NIB</th><th class="num">Valor</th></tr></thead>
+          <tbody>${t.transfers.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${esc(x.nif || '')}</td><td class="mono">${esc(fmt(x.iban))}</td><td class="num">${money(x.amount)}</td></tr>`).join('')}</tbody>
+          <tfoot><tr class="total"><td colspan="3">${t.count} transferência${t.count > 1 ? 's' : ''} · descritivo "${esc(t.reference)}"</td><td class="num">${money(t.total)}</td></tr></tfoot></table></div>` : '<p>Nenhum trabalhador tem IBAN/NIB na ficha.</p>'}
+        ${t.missing.length ? `<div class="alert warn small" id="tr-missing">Sem IBAN/NIB na ficha (pagar por outro meio ou acrescentar o IBAN): ${t.missing.map((x) => `${esc(x.name)} (${money(x.amount)})`).join(', ')}.</div>` : ''}
+        ${!draft ? '' : '<div class="alert info small">O processamento ainda está em rascunho: confirme os valores antes de pagar.</div>'}`,
+      actions: [{ label: 'Fechar' }],
+    });
+    if (t.transfers.length) {
+      const bar = document.createElement('div');
+      bar.className = 'toolbar';
+      bar.style.marginTop = '8px';
+      bar.innerHTML = `<a class="btn primary" id="tr-csv" href="${api.href('payroll.transfers_csv', { id })}">Descarregar CSV</a><button id="tr-xlsx">Excel</button>`;
+      m.el.querySelector('.body').appendChild(bar);
+      bar.querySelector('#tr-xlsx').onclick = () => tableToXlsx(dataTable(['Nome', 'NIF', 'IBAN/NIB', 'Valor', 'Descritivo'], t.transfers.map((x) => [x.name, x.nif || '', fmt(x.iban), +x.amount, t.reference]), [`Total (${t.count})`, '', '', t.total, '']),
+        `transferencias_${r.year}_${String(r.month).padStart(2, '0')}.xlsx`, { sheet: 'Transferências', title: `${state.info.name} · Transferências dos salários de ${label}` });
+    }
+  };
   view.querySelector('#refresh')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Atualizar taxas', 'As taxas de INPS e a tabela de IRPS dos Parâmetros fiscais são copiadas de novo para este processamento e os valores recalculados. O IRPS indicado à mão mantém-se.', 'Atualizar'))) return;
     try { await api.post('payroll.refresh', { id }); toast('Taxas atualizadas.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }

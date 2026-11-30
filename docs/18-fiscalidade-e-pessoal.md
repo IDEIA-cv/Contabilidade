@@ -72,6 +72,8 @@ Desde a v0.10 (esquema v14). Regras legais usadas e fontes: [20-pessoal-v0.10-pl
 - **Obrigações do dia 15**: INPS (trabalhador + entidade) e IRPS retido de cada processamento lançado, com data-limite no dia 15 do mês seguinte (sábado, domingo e 15 de agosto passam para o dia útil seguinte; outros feriados não são considerados) e estado *por pagar*, *em atraso* ou *pago* (com "fora do prazo" se pago depois). O pagamento cria D 245 (ou D 242) / C caixa-banco.
 - Depois de pagos os salários, o INPS ou o IRPS, o processamento já não se anula.
 - **Recibo de vencimento** (cada abono, modo de IRPS e bases), **mapa INPS/IRPS** e **folha de remunerações (FOS)** em Excel. A FOS é um mapa de apoio: o formato oficial do ficheiro do INPS não foi confirmado.
+- **Recibos e entrega** (v0.10): email e IBAN/NIB na ficha (o IBAN é verificado pelos dígitos de controlo; o NIB de 21 algarismos é aceite sem verificação). Em cada linha de um processamento lançado, *email* abre a mesma janela do envio das vendas (sem SMTP): 1. guardar o recibo em PDF, 2. abrir o programa de email com o endereço, o assunto e a mensagem preenchidos (ou copiar a mensagem para o webmail). *Recibos (todos)* abre os recibos de todos os trabalhadores, um por página, para imprimir ou guardar num só PDF.
+- **Transferências bancárias**: lista dos líquidos a pagar por trabalhador com IBAN/NIB, com total e descritivo "Salario MM/AAAA"; os que não têm IBAN ficam indicados à parte. Descarrega em CSV (separador ";", decimais com vírgula, UTF-8) ou Excel. Cada banco tem o seu formato de pagamentos em lote: confirmar com o banco da empresa se aceita este ficheiro ou se é preciso adaptá-lo.
 - O estorno manual do lançamento de salários é recusado: anula-se no processamento.
 
 ## Estimativa de IRPC (*Exercícios e fecho*)
@@ -86,5 +88,6 @@ O lançamento (DIV, 31/12) é D 812 / C conta de imposto, uma vez por exercício
 - Incidência de INPS/IRPS de cada tipo de abono e limites de isenção (subsídios de refeição e transporte).
 - Fórmula de retenção do IRPS, mínimo de 100 CVE e método da retenção autónoma (a aplicação usa a mesma fórmula sobre o valor isolado).
 - Prazo do dia 15 e feriados; formato oficial da FOS.
+- Formato do ficheiro de pagamentos em lote do banco da empresa (BCA, CECV, BAI, Ecobank…).
 - Contas de diferenças de câmbio 698/788 e de imposto 241.
 - Simplificações da estimativa de IRPC acima.

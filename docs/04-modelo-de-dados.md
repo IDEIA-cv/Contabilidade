@@ -36,7 +36,7 @@ Diários. Por omissão: `ABE` abertura, `DIV` diversos, `VEN` vendas, `COM` comp
 
 ### `payroll_items`, `employee_items`, `payroll_line_items` (v14)
 
-Tipos de abono (`inps`, `irps`, `irps_separate` = retenção autónoma, `active`; não se apagam), abonos fixos da ficha e abonos de cada linha do processamento (com cópia do nome e das marcas). Colunas novas: `employees.irps_mode` (`tabela`/`taxa`), `payroll_runs.irps_table` (cópia JSON da tabela de retenção), `inps_payment_entry_id`, `irps_payment_entry_id`, e `payroll_lines.inps_base_cents`, `irps_base_cents`, `irps_separate_base_cents`. `employees.allowance_cents` passa a ser o total dos abonos fixos e `allowance_taxable` deixa de ser usado.
+Tipos de abono (`inps`, `irps`, `irps_separate` = retenção autónoma, `active`; não se apagam), abonos fixos da ficha e abonos de cada linha do processamento (com cópia do nome e das marcas). Colunas novas: `employees.irps_mode` (`tabela`/`taxa`), `employees.email`, `payroll_runs.irps_table` (cópia JSON da tabela de retenção), `inps_payment_entry_id`, `irps_payment_entry_id`, e `payroll_lines.inps_base_cents`, `irps_base_cents`, `irps_separate_base_cents`. `employees.allowance_cents` passa a ser o total dos abonos fixos e `allowance_taxable` deixa de ser usado.
 
 ### `employees`, `payroll_runs`, `payroll_lines` (v13)
 Trabalhadores e processamentos de salários (um por `year`+`month`, `status` `rascunho`/`lancado`, taxas de INPS copiadas, `entry_id` e `payment_entry_id`). Ver [fiscalidade e pessoal](18-fiscalidade-e-pessoal.md#salários-módulo-pessoal).

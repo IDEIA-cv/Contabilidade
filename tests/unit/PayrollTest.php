@@ -259,4 +259,46 @@ return [
         same(670000, (int) lineOf($d, 'Ana')['irps_cents']);
         check(Ledger::verifyChain($db2)['ok']);
     },
+    'recibos e entrega: email e IBAN/NIB na ficha, todos os recibos, transferências em CSV' => function () {
+        $db = payrollSetup();
+        same(null, Payroll::normalizeIban(''));
+        same('CV64000300004547069110176', Payroll::normalizeIban('cv64 0003 0000 4547 0691 1017 6'), 'IBAN CV válido');
+        same('000300004547069110176', Payroll::normalizeIban('0003 0000 4547 0691 1017 6'), 'NIB de 21 algarismos');
+        same('PT50000201231234567890154', Payroll::normalizeIban('PT50 0002 0123 1234 5678 9015 4'), 'IBAN estrangeiro');
+        throws(fn() => Payroll::normalizeIban('CV65 0003 0000 4547 0691 1017 6'), 'dígitos de controlo');
+        throws(fn() => Payroll::normalizeIban('CV64 0003 0000 4547'), '25 caracteres');
+        throws(fn() => Payroll::normalizeIban('12345'), 'não parece válido');
+        throws(fn() => Payroll::saveEmployee($db, ['name' => 'X', 'email' => 'sem-arroba']), 'email');
+        $a = Payroll::saveEmployee($db, ['name' => 'Ana Lopes', 'nif' => '123456789', 'inps_number' => '1001', 'base' => '100 000', 'email' => 'ana@exemplo.cv', 'iban' => 'CV64 0003 0000 4547 0691 1017 6']);
+        same('ana@exemplo.cv', $a['email']);
+        same('CV64000300004547069110176', $a['iban']);
+        same('CV64 0003 0000 4547 0691 1017 6', Payroll::formatIban($a['iban']));
+        Payroll::saveEmployee($db, ['name' => 'Rui "Tó" Tavares', 'nif' => '223456789', 'inps_number' => '1002', 'base' => '50 000', 'iban' => '000300004547069110176']);
+        Payroll::saveEmployee($db, ['name' => 'Zé Sem Conta', 'nif' => '323456789', 'inps_number' => '1003', 'base' => '30 000']);
+        $r = Payroll::create($db, 2025, 9);
+        same('ana@exemplo.cv', lineOf($r, 'Ana Lopes')['email'], 'email da ficha no processamento');
+        $t = Payroll::transfers($db, (int) $r['id']);
+        same(2, $t['count']);
+        same(['Ana Lopes', 'Rui "Tó" Tavares'], array_column($t['transfers'], 'name'));
+        same([['name' => 'Zé Sem Conta', 'amount' => (int) lineOf($r, 'Zé Sem Conta')['net_cents']]], $t['missing'], 'sem IBAN fica de fora e é indicado');
+        same((int) lineOf($r, 'Ana Lopes')['net_cents'] + (int) lineOf($r, 'Rui "Tó" Tavares')['net_cents'], $t['total']);
+        same('Salario 09/2025', $t['reference']);
+        $csv = Payroll::transfersCsv($db, (int) $r['id']);
+        check(str_starts_with($csv, "\u{FEFF}Nome;NIF;IBAN/NIB;Valor;Descritivo\r\n"), 'cabeçalho com BOM');
+        $ana = lineOf($r, 'Ana Lopes');
+        check(str_contains($csv, '"Ana Lopes";"123456789";"CV64000300004547069110176";' . number_format($ana['net_cents'] / 100, 2, ',', '') . ';"Salario 09/2025"'), 'linha da Ana');
+        check(str_contains($csv, '"Rui ""Tó"" Tavares"'), 'aspas escapadas');
+        check(!str_contains($csv, 'Zé Sem Conta'), 'sem IBAN não entra no ficheiro');
+        same(4, substr_count($csv, "\r\n"), 'cabeçalho + 2 transferências + total');
+        $html = Payroll::payslipsHtml($db, (int) $r['id']);
+        same(3, substr_count($html, '<section class="slip">'), 'um recibo por trabalhador');
+        check(str_contains($html, 'break-before:page') && !str_contains($html, 'window.print()'), 'quebra de página, sem impressão automática');
+        check(str_contains(Payroll::payslipsHtml($db, (int) $r['id'], true), 'window.print()'), 'impressão automática pedida');
+        $one = Payroll::payslipHtml($db, (int) $ana['id'], true);
+        check(str_contains($one, 'IBAN/NIB CV64 0003') && str_contains($one, 'window.print()') && str_contains($one, '<title>Recibo de vencimento Ana Lopes 09/2025</title>'), 'recibo com IBAN e impressão automática');
+        check(str_contains(Payroll::payslipHtml($db, (int) lineOf($r, 'Rui "Tó" Tavares')['id']), 'Rui &quot;Tó&quot; Tavares'), 'nome escapado no recibo');
+        $db->run('UPDATE employees SET iban = NULL');
+        throws(fn() => Payroll::transfersCsv($db, (int) $r['id']), 'IBAN/NIB');
+        throws(fn() => Payroll::payslipsHtml($db, 999999), 'não encontrado');
+    },
 ];

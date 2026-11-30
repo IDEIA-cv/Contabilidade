@@ -38,7 +38,7 @@ final class Api
         'assets.meta', 'assets.list', 'assets.get', 'assets.preview', 'inventory.status', 'inventory.preview',
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
-        'payroll.items', 'payroll.obligations', 'fiscal.published',
+        'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
     ];
 
     public static function handle(): void
@@ -605,7 +605,14 @@ final class Api
             case 'payroll.pay_obligation':
                 return Payroll::payObligation($db, self::int($in, 'id', 0), (string) ($in['kind'] ?? ''), $in);
             case 'payroll.payslip':
-                return new Download(Payroll::payslipHtml($db, self::int($in, 'line', 0)), 'recibo-vencimento.html', 'text/html; charset=utf-8', true);
+                return new Download(Payroll::payslipHtml($db, self::int($in, 'line', 0), !empty($in['autoprint'])), 'recibo-vencimento.html', 'text/html; charset=utf-8', true);
+            case 'payroll.payslips':
+                return new Download(Payroll::payslipsHtml($db, self::int($in, 'id', 0), !empty($in['autoprint'])), 'recibos-vencimento.html', 'text/html; charset=utf-8', true);
+            case 'payroll.transfers':
+                return Payroll::transfers($db, self::int($in, 'id', 0));
+            case 'payroll.transfers_csv':
+                $t = Payroll::transfers($db, self::int($in, 'id', 0));
+                return new Download(Payroll::transfersCsv($db, self::int($in, 'id', 0)), sprintf('transferencias-salarios-%d-%02d.csv', $t['year'], $t['month']), 'text/csv; charset=utf-8');
             case 'vat.codes':
                 return Vat::codes($db);
             case 'vat.code_save':

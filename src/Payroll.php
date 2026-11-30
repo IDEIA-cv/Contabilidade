@@ -110,6 +110,45 @@ final class Payroll
 
     // ------------------------------------------------------------------ trabalhadores
 
+    /**
+     * IBAN (ex.: CV64 0003 …, com verificação dos dígitos de controlo, ISO 13616) ou NIB nacional de 21 algarismos (sem verificação:
+     * o algoritmo do NIB cabo-verdiano não foi confirmado). Devolve o valor sem espaços, ou null se vazio.
+     */
+    public static function normalizeIban(string $raw): ?string
+    {
+        $v = strtoupper(preg_replace('/[\s.-]/', '', $raw) ?? '');
+        if ($v === '') {
+            return null;
+        }
+        if (preg_match('/^\d{21}$/', $v)) {
+            return $v;
+        }
+        if (!preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/', $v)) {
+            throw new UserError('O IBAN/NIB não parece válido: indique o IBAN (ex.: CV64 0003 0000 1234 5678 9012 3) ou o NIB de 21 algarismos.');
+        }
+        if ($v[0] . $v[1] === 'CV' && strlen($v) !== 25) {
+            throw new UserError('O IBAN cabo-verdiano tem 25 caracteres (CV + 2 dígitos de controlo + NIB de 21 algarismos).');
+        }
+        $num = '';
+        foreach (str_split(substr($v, 4) . substr($v, 0, 4)) as $ch) {
+            $num .= ctype_alpha($ch) ? (string) (ord($ch) - 55) : $ch;
+        }
+        $mod = 0;
+        foreach (str_split($num, 7) as $part) {
+            $mod = (int) (($mod . $part)) % 97;
+        }
+        if ($mod !== 1) {
+            throw new UserError('O IBAN tem um erro (os dígitos de controlo não conferem). Confirme-o com o trabalhador.');
+        }
+        return $v;
+    }
+
+    /** IBAN/NIB formatado em grupos de 4 para leitura. */
+    public static function formatIban(?string $v): string
+    {
+        return $v ? trim(chunk_split($v, 4, ' ')) : '';
+    }
+
     public static function employees(Db $db, bool $all = true): array
     {
         $rows = $db->all('SELECT * FROM employees' . ($all ? '' : ' WHERE active = 1') . ' ORDER BY active DESC, name');
@@ -232,13 +271,18 @@ final class Payroll
             $db->run('INSERT OR IGNORE INTO payroll_items (code, name, inps, irps, irps_separate, sort) VALUES (?, ?, ?, ?, 0, 50)', [$code, $label, $taxable, $taxable]);
             $items = $amount > 0 ? [(int) $db->value('SELECT id FROM payroll_items WHERE code = ?', [$code]) => $amount] : [];
         }
+        $email = trim((string) ($d['email'] ?? ''));
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new UserError('O email do trabalhador não parece válido.');
+        }
+        $iban = self::normalizeIban((string) ($d['iban'] ?? ''));
         $flag = static fn(string $k, int $def) => isset($d[$k]) ? (in_array($d[$k], [false, 0, '0', 'false'], true) ? 0 : 1) : $def;
         $row = [
             'name' => mb_substr($name, 0, 120), 'nif' => $nif, 'inps_number' => trim((string) ($d['inps_number'] ?? '')) ?: null,
             'role' => trim((string) ($d['role'] ?? '')) ?: null, 'base_cents' => $base,
             'irps_mode' => $mode, 'irps_bp' => $mode === 'taxa' ? $irps : 0,
             'start_date' => ($d['start_date'] ?? '') ?: null, 'end_date' => ($d['end_date'] ?? '') ?: null,
-            'iban' => trim((string) ($d['iban'] ?? '')) ?: null, 'active' => $flag('active', 1), 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
+            'iban' => $iban, 'email' => $email ?: null, 'active' => $flag('active', 1), 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
         ];
         return $db->transaction(static function () use ($db, $id, $row, $items) {
             if ($id) {
@@ -281,7 +325,7 @@ final class Payroll
             throw new UserError('Processamento não encontrado.');
         }
         $r['irps_table'] = $r['irps_table'] ? json_decode((string) $r['irps_table'], true) : null;
-        $r['lines'] = $db->all('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.iban, e.base_cents AS contract_base_cents, e.irps_mode, e.irps_bp
+        $r['lines'] = $db->all('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.iban, e.email, e.base_cents AS contract_base_cents, e.irps_mode, e.irps_bp
             FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.run_id = ? ORDER BY e.name', [$id]);
         $items = [];
         foreach ($db->all('SELECT li.* FROM payroll_line_items li JOIN payroll_lines l ON l.id = li.line_id WHERE l.run_id = ? ORDER BY li.id', [$id]) as $it) {
@@ -694,14 +738,47 @@ final class Payroll
         $db->run('DELETE FROM payroll_runs WHERE id = ?', [$id]);
     }
 
-    /** Recibo de vencimento (página A4). */
-    public static function payslipHtml(Db $db, int $lineId): string
+    /** Recibo de vencimento (página A4). Com $autoprint abre logo a janela de impressão (guardar como PDF). */
+    public static function payslipHtml(Db $db, int $lineId, bool $autoprint = false): string
     {
-        $l = $db->one('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.irps_mode, e.irps_bp, r.year, r.month, r.date FROM payroll_lines l JOIN employees e ON e.id = l.employee_id JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
+        $l = $db->one('SELECT l.id, r.year, r.month FROM payroll_lines l JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
         if (!$l) {
             throw new UserError('Linha não encontrada.');
         }
-        $e = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+        return self::page('Recibo de vencimento ' . self::esc((string) $db->value('SELECT e.name FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.id = ?', [$lineId])) . sprintf(' %02d/%d', $l['month'], $l['year']),
+            self::payslipBody($db, $lineId), $autoprint);
+    }
+
+    /** Recibos de todos os trabalhadores de um processamento, um por página (para imprimir ou guardar num só PDF). */
+    public static function payslipsHtml(Db $db, int $runId, bool $autoprint = false): string
+    {
+        $r = $db->one('SELECT * FROM payroll_runs WHERE id = ?', [$runId]);
+        if (!$r) {
+            throw new UserError('Processamento não encontrado.');
+        }
+        $ids = array_column($db->all('SELECT l.id FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.run_id = ? ORDER BY e.name', [$runId]), 'id');
+        $pages = array_map(static fn($id) => '<section class="slip">' . self::payslipBody($db, (int) $id) . '</section>', $ids);
+        return self::page(sprintf('Recibos de vencimento %02d/%d', $r['month'], $r['year']), implode("\n", $pages), $autoprint);
+    }
+
+    private static function esc(mixed $v): string
+    {
+        return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+    }
+
+    private static function page(string $title, string $body, bool $autoprint): string
+    {
+        return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>' . $title . '</title>
+<style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:720px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}.slip+.slip{break-before:page;margin-top:48px}@media print{.np{display:none}}</style></head><body>
+<p class="np"><button onclick="print()">Imprimir / guardar PDF</button></p>
+' . $body . ($autoprint ? "\n<script>addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" : '') . '</body></html>';
+    }
+
+    /** Conteúdo de um recibo de vencimento. */
+    private static function payslipBody(Db $db, int $lineId): string
+    {
+        $l = $db->one('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.irps_mode, e.irps_bp, e.iban, r.year, r.month, r.date FROM payroll_lines l JOIN employees e ON e.id = l.employee_id JOIN payroll_runs r ON r.id = l.run_id WHERE l.id = ?', [$lineId]);
+        $e = static fn($v) => self::esc($v);
         $m = static fn($c) => Money::format((int) $c);
         $row = static fn($label, $v, $neg = false) => (int) $v ? "<tr><td>{$label}</td><td class=num>" . ($neg ? '−' : '') . $m($v) . '</td></tr>' : '';
         $items = self::lineItems($db, $lineId);
@@ -714,23 +791,65 @@ final class Payroll
             $itemRows = $row('Subsídios', $l['allowance_cents']) . $row('Outros abonos', $l['other_cents']);
         }
         $irpsHow = (int) $l['irps_manual'] ? 'indicado' : ($l['irps_mode'] === 'tabela' ? 'tabela de retenção' : 'taxa de ' . str_replace('.', ',', (string) ((int) $l['irps_bp'] / 100)) . '%');
-        $company = $e($db->meta('company_name'));
         $period = sprintf('%02d/%d', $l['month'], $l['year']);
         $bases = (int) $l['inps_base_cents'] || (int) $l['irps_base_cents']
             ? '<p class="muted">Base de incidência do INPS: ' . $m($l['inps_base_cents']) . ' · base do IRPS: ' . $m($l['irps_base_cents'])
                 . ((int) $l['irps_separate_base_cents'] ? ' · com retenção autónoma: ' . $m($l['irps_separate_base_cents']) : '') . '.</p>'
             : '';
-        return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Recibo de vencimento ' . $e($l['name']) . ' ' . $period . '</title>
-<style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:720px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}@media print{.np{display:none}}</style></head><body>
-<p class="np"><button onclick="print()">Imprimir / guardar PDF</button></p>
-<h1>Recibo de vencimento · ' . $period . '</h1>
-<p><b>' . $company . '</b> · NIF ' . $e($db->meta('company_nif')) . '</p>
-<p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—') . '</p>
+        return '<h1>Recibo de vencimento · ' . $period . '</h1>
+<p><b>' . $e($db->meta('company_name')) . '</b> · NIF ' . $e($db->meta('company_nif')) . '</p>
+<p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—')
+            . ($l['iban'] ? '<br>IBAN/NIB ' . $e(self::formatIban($l['iban'])) : '') . '</p>
 <table><tr><td colspan=2><b>Abonos</b></td></tr>' . $row('Vencimento base', $l['base_cents']) . $itemRows
             . $row('Faltas', $l['absence_cents'], true) . '<tr class=tot><td>Total ilíquido</td><td class=num>' . $m($l['gross_cents']) . '</td></tr>
 <tr><td colspan=2><b>Descontos</b></td></tr>' . $row('INPS', $l['inps_employee_cents'], true) . $row('IRPS (' . $irpsHow . ')', $l['irps_cents'], true) . $row('Outros descontos', $l['other_deductions_cents'], true)
             . '<tr class=tot><td>Líquido a receber</td><td class=num>' . $m($l['net_cents']) . ' ECV</td></tr></table>
 ' . $bases . '<p class="muted">Encargo da entidade com o INPS: ' . $m($l['inps_employer_cents']) . '. Processado por IDEIA Contabilidade em ' . $e(date('d/m/Y', strtotime($l['date']))) . '.</p>
-<p style="margin-top:48px">Recebi,&nbsp;&nbsp;________________________________</p></body></html>';
+<p style="margin-top:48px">Recebi,&nbsp;&nbsp;________________________________</p>';
+    }
+
+    // ------------------------------------------------------------------ transferências bancárias
+
+    /**
+     * Lista das transferências dos salários líquidos de um processamento: uma por trabalhador com líquido > 0.
+     * Os que não têm IBAN/NIB ficam de fora (a pagar por outro meio) e são indicados à parte.
+     */
+    public static function transfers(Db $db, int $runId): array
+    {
+        $r = self::get($db, $runId);
+        $ok = [];
+        $missing = [];
+        foreach ($r['lines'] as $l) {
+            if ((int) $l['net_cents'] <= 0) {
+                continue;
+            }
+            if (!$l['iban']) {
+                $missing[] = ['name' => $l['name'], 'amount' => (int) $l['net_cents']];
+                continue;
+            }
+            $ok[] = ['name' => $l['name'], 'nif' => $l['nif'], 'iban' => $l['iban'], 'amount' => (int) $l['net_cents']];
+        }
+        return ['year' => (int) $r['year'], 'month' => (int) $r['month'], 'reference' => sprintf('Salario %02d/%d', $r['month'], $r['year']),
+            'company_iban' => (string) ($db->meta('company_bank') ?? ''), 'transfers' => $ok, 'missing' => $missing,
+            'total' => array_sum(array_column($ok, 'amount')), 'count' => count($ok)];
+    }
+
+    /**
+     * Ficheiro CSV das transferências (separador ";", decimais com vírgula, UTF-8 com BOM, abre no Excel).
+     * Cada banco tem o seu formato de ficheiro de pagamentos em lote: este é um formato simples para importar ou copiar no homebanking.
+     */
+    public static function transfersCsv(Db $db, int $runId): string
+    {
+        $t = self::transfers($db, $runId);
+        if (!$t['transfers']) {
+            throw new UserError('Nenhum trabalhador deste processamento tem IBAN/NIB na ficha.');
+        }
+        $q = static fn(string $v) => '"' . str_replace('"', '""', $v) . '"';
+        $lines = ['Nome;NIF;IBAN/NIB;Valor;Descritivo'];
+        foreach ($t['transfers'] as $x) {
+            $lines[] = implode(';', [$q($x['name']), $q((string) $x['nif']), $q($x['iban']), number_format($x['amount'] / 100, 2, ',', ''), $q($t['reference'])]);
+        }
+        $lines[] = implode(';', [$q('Total (' . $t['count'] . ')'), '', '', number_format($t['total'] / 100, 2, ',', ''), '']);
+        return "\u{FEFF}" . implode("\r\n", $lines) . "\r\n";
     }
 }

@@ -74,6 +74,7 @@ Ver [plano e regras](20-pessoal-v0.10-plano.md) e [fiscalidade e pessoal](18-fis
 - Obrigações do dia 15 (INPS e IRPS) com data-limite, estado e pagamento ligado (D 245 / D 242); folha de remunerações (FOS) de apoio em Excel.
 - Avisos: vencimento abaixo do salário mínimo, NIF e n.º de INPS em falta.
 - Botão "Preencher com os valores publicados" nos Parâmetros fiscais (nunca grava sozinho).
+- Recibos e entrega: recibo por email (como nas vendas, sem SMTP), todos os recibos num só PDF, ficheiro das transferências bancárias (CSV/Excel), email e IBAN/NIB verificado na ficha.
 
 ## Próximo — validação (antes de qualquer cliente real)
 

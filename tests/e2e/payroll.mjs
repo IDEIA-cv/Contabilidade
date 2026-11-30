@@ -60,6 +60,8 @@ await page.fill('.modal [name=name]', 'Ana E2E');
 await page.fill('.modal [name=nif]', '123456789');
 await page.fill('.modal [name=inps_number]', '9001');
 await page.fill('.modal [name=base]', '100 000');
+await page.fill('.modal [name=email]', 'ana@exemplo.cv');
+await page.fill('.modal [name=iban]', 'CV64 0003 0000 4547 0691 1017 6');
 await page.click('.modal [data-add]');
 await page.selectOption('.modal #ei tbody tr:last-child select', { label: 'Subsídio de transporte' });
 await page.fill('.modal #ei tbody tr:last-child input', '3 000');
@@ -151,6 +153,38 @@ run = (await api('payroll.get', { id: runId })).data;
 check(run.inps_payment_entry_id && run.irps_payment_entry_id && run.payment_entry_id, 'lançamentos de pagamento ligados');
 check(!(await page.$('#unpost')), 'sem "Anular lançamento" depois dos pagamentos');
 await shot('obrigacoes-pagas');
+
+// 7b. Recibos e entrega: email do recibo, todos os recibos, transferências
+await page.click('[data-email]');
+await page.waitForSelector('.modal [name=to]');
+check(await page.inputValue('.modal [name=to]') === 'ana@exemplo.cv', 'email do recibo com o endereço da ficha');
+check((await page.inputValue('.modal [name=body]')).includes('Bom dia Ana') && (await page.inputValue('.modal [name=subject]')).includes('Recibo de vencimento de Março 2025'), 'mensagem do recibo preenchida');
+const [slipPdf] = await Promise.all([page.waitForEvent('popup'), page.click('.modal #em-pdf')]);
+await slipPdf.waitForLoadState();
+check(slipPdf.url().includes('autoprint=1') && (await slipPdf.innerText('body')).includes('Ana E2E'), 'recibo aberto para guardar em PDF');
+await slipPdf.close();
+await shot('email-recibo');
+await page.click('.modal footer button');
+const betoEmail = page.locator('tr[data-line]', { hasText: 'Beto E2E' }).locator('[data-email]');
+await betoEmail.click();
+check((await text('.modal .body')).includes('não tem email na ficha'), 'aviso de trabalhador sem email');
+await page.click('.modal footer button');
+const [all] = await Promise.all([page.waitForEvent('popup'), page.click('#slips')]);
+await all.waitForLoadState();
+check(await all.locator('section.slip').count() === 2, 'todos os recibos numa página (2)');
+await all.close();
+await page.click('#transfers');
+await page.waitForSelector('.modal #tr-tbl');
+check((await text('.modal #tr-tbl')).includes('CV64 0003 0000 4547 0691 1017 6') && (await text('.modal #tr-missing')).includes('Beto E2E'), 'transferências: Ana com IBAN, Beto sem IBAN indicado');
+await shot('transferencias');
+const [csv] = await Promise.all([page.waitForEvent('download'), page.click('.modal #tr-csv')]);
+const csvPath = `${OUT}transferencias.csv`;
+await csv.saveAs(csvPath);
+const csvText = readFileSync(csvPath, 'utf8');
+check(csvText.includes('"Ana E2E";"123456789";"CV64000300004547069110176";164565,00;"Salario 03/2025"') && !csvText.includes('Beto'), 'CSV das transferências');
+const [trx] = await Promise.all([page.waitForEvent('download'), page.click('.modal #tr-xlsx')]);
+check(trx.suggestedFilename() === 'transferencias_2025_03.xlsx', 'Excel das transferências');
+await page.click('.modal footer button');
 
 // 8. Cartão das obrigações no Pessoal e recibo
 await goto(`${c}/pessoal`, '#obligations');

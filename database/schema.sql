@@ -431,6 +431,7 @@ CREATE TABLE IF NOT EXISTS employees (
     start_date    TEXT,
     end_date      TEXT,
     iban          TEXT,
+    email         TEXT,                               -- v14: para enviar o recibo
     active        INTEGER NOT NULL DEFAULT 1,
     notes         TEXT
 );
