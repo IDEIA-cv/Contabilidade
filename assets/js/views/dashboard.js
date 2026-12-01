@@ -4,6 +4,21 @@ import { state, go, cpath, setCrumbs } from '../main.js';
 import { barChart, hbars, pieChart } from '../charts.js';
 import { esc, money, MONTHS, pct, signClass } from '../util.js';
 
+/** Aviso sobre o uso por várias pessoas (pasta partilhada, rede local, gravações em simultâneo); fecha-se uma vez por browser. */
+const NOTICE_KEY = 'ideia.aviso-uso-partilhado.v1';
+function noticeDismissed() { try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } }
+function dismissNotice() { try { localStorage.setItem(NOTICE_KEY, '1'); } catch { /* sem armazenamento: volta a aparecer */ } }
+const sharedNotice = (remote) => `<div class="alert info" id="shared-notice" role="note">
+    <b>Uso por várias pessoas: o que deve saber</b>
+    <ul style="margin:6px 0 8px;padding-left:20px">
+      <li><b>Não abra os dados numa pasta partilhada</b> (unidade de rede, Dropbox, OneDrive, Google Drive). Se dois computadores abrirem a mesma empresa ao mesmo tempo, o ficheiro pode estragar-se. Guarde cópias de segurança nessas pastas, mas trabalhe numa pasta deste computador.</li>
+      ${remote
+        ? '<li><b>Acesso pela rede ligado.</b> Outros computadores podem entrar neste programa. Use-o só numa rede de confiança e com utilizadores e palavras-passe ativos.</li>'
+        : '<li><b>Só este computador.</b> A versão para PC não aceita ligações de outros computadores da rede. Quem precisar de trabalhar noutro PC deve usar uma cópia de segurança, não o mesmo ficheiro em simultâneo.</li>'}
+      <li><b>Várias janelas ou utilizadores ao mesmo tempo</b> neste programa: as gravações são feitas uma de cada vez, sem perder dados. Mas se duas pessoas alterarem o mesmo rascunho, fica a última gravação; combinem quem edita cada documento.</li>
+    </ul>
+    <button type="button" id="shared-notice-ok">Percebi, não mostrar mais</button></div>`;
+
 const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: 'relatorios/dr', rl: 'relatorios/dr', mfl: 'relatorios/razao?account=1', iva: 'iva' };
 
 export async function render({ view }) {
@@ -33,6 +48,7 @@ export async function render({ view }) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Painel ${y}</h1><p class="muted">Acumulado de janeiro a ${MONTHS[d.to - 1].toLowerCase()}${d.has_previous ? `, comparado com o mesmo período de ${y - 1}` : ''}.</p></div>
       <div class="toolbar"><a class="btn primary" href="#/${cpath('vendas/novo?type=FT')}">Nova fatura</a><a class="btn" href="#/${cpath('vendas/novo?type=OR')}">Novo orçamento</a><a class="btn" href="#/${cpath('lancamento/novo')}">Novo lançamento</a></div></div>
+    ${noticeDismissed() ? '' : sharedNotice(Boolean(info.allow_remote))}
     ${pending.length ? `<div class="card"><h2>Primeiros passos</h2><ol class="steps">${steps.map(([done, label, href]) => `<li class="${done ? 'done' : ''}">${done ? '✓ ' : ''}<a href="#/${cpath(href)}">${esc(label)}</a></li>`).join('')}</ol></div>` : ''}
     ${sales.open ? `<div class="alert ${sales.overdue ? 'warn' : 'info'}">Tem ${money(sales.open)} por receber de clientes${sales.overdue ? `, dos quais <b>${money(sales.overdue)} vencidos</b>` : ''}. <a href="#/${cpath('dividas')}">Ver dívidas de clientes</a></div>` : ''}
     ${rec.periods ? `<div class="alert warn">Há <b>${rec.periods} fatura(s) de avenças</b> por gerar (${rec.due} avença(s)). <a href="#/${cpath('avencas')}">Gerar as faturas das avenças</a></div>` : ''}
@@ -66,6 +82,7 @@ export async function render({ view }) {
     </div></div>` : ''}
     <div class="card small muted">Margem bruta: <b>${pct(d.margin_pct)}</b> · Margem líquida: <b>${pct(d.net_margin_pct)}</b> · Indicadores calculados neste computador a partir dos lançamentos validados.</div>`;
 
+  view.querySelector('#shared-notice-ok')?.addEventListener('click', () => { dismissNotice(); view.querySelector('#shared-notice').remove(); });
   view.querySelectorAll('.kpi[data-href]').forEach((k) => { if (k.dataset.href) k.onclick = () => go(cpath(k.dataset.href)); });
   const cut = (arr) => arr.map((v, i) => (i < d.to ? v : null));
   const series = [

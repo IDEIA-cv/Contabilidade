@@ -32,3 +32,11 @@ Entradas, saídas, tentativas falhadas, entradas recusadas, bloqueios, ativar/de
 `<pasta de dados>/acesso.json` (fechado ao browser pelo `.htaccess`): `{users: [{username, name, role, hash, active, created_at, last_login, failures, locked_until}]}`. O formato antigo (`{hash}`, só palavra-passe) é lido como o utilizador `admin`, contabilista.
 
 Os utilizadores são da instalação (todas as empresas da pasta de dados), não de cada empresa.
+
+## Aviso no Painel sobre o uso partilhado
+
+Na primeira vez que abre o Painel, cada browser mostra um aviso (fecha-se com "Percebi, não mostrar mais", guardado no browser):
+
+- não abrir os dados numa pasta partilhada (unidade de rede, Dropbox, OneDrive, Google Drive), porque dois computadores a abrir o mesmo ficheiro ao mesmo tempo podem estragá-lo;
+- a versão para PC só aceita ligações do próprio computador (com `allow_remote` ligado, o aviso diz que a rede está aberta e pede utilizadores com palavra-passe);
+- as gravações em simultâneo são feitas uma de cada vez (v0.11), mas duas pessoas no mesmo rascunho ficam com a última gravação.

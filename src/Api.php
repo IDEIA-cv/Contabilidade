@@ -229,6 +229,7 @@ final class Api
                     'city' => $db->meta('company_city'),
                     'regime' => $db->meta('tax_regime'),
                     'path' => $db->path,
+                    'allow_remote' => (bool) Config::get('allow_remote', false),
                     'years' => Ledger::fiscalYears($db),
                     'journals' => Ledger::journals($db),
                     'vat_codes' => Ledger::vatCodes($db),
