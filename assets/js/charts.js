@@ -79,3 +79,55 @@ export function hbars(el, items, { onClick } = {}) {
       <div class="num">${money(it.value)}${it.sub ? ` <span class="muted small">${esc(it.sub)}</span>` : ''}</div></div>`).join('') || '<div class="empty">Sem dados</div>';
   if (onClick) el.querySelectorAll('.hbar').forEach((r) => { r.style.cursor = 'pointer'; r.onclick = () => onClick(items[Number(r.dataset.i)]); });
 }
+
+/**
+ * Gráfico circular (anel) com legenda que serve de tabela: nome, valor e percentagem.
+ * items: [{label, value, color, sub?}] com valores positivos (centavos). opts: { title, total, onClick(item) }
+ */
+export function pieChart(el, items, opts = {}) {
+  const data = items.filter((it) => it.value > 0);
+  const total = data.reduce((s, it) => s + it.value, 0);
+  if (!total) { el.innerHTML = '<div class="empty">Sem dados</div>'; return; }
+  const S = 200, C = S / 2, R = 92, r = 56;
+  const pt = (a, rad) => `${(C + rad * Math.sin(a)).toFixed(2)},${(C - rad * Math.cos(a)).toFixed(2)}`;
+  let a0 = 0;
+  const arcs = data.map((it, i) => {
+    const frac = it.value / total;
+    const a1 = a0 + frac * Math.PI * 2;
+    let d;
+    if (frac >= 0.9999) {
+      // fatia única: dois semicírculos (um arco de 360° não se desenha)
+      d = `M${pt(0, R)}A${R},${R} 0 1 1 ${pt(Math.PI, R)}A${R},${R} 0 1 1 ${pt(0, R)}M${pt(0, r)}A${r},${r} 0 1 0 ${pt(Math.PI, r)}A${r},${r} 0 1 0 ${pt(0, r)}Z`;
+    } else {
+      const big = a1 - a0 > Math.PI ? 1 : 0;
+      d = `M${pt(a0, R)}A${R},${R} 0 ${big} 1 ${pt(a1, R)}L${pt(a1, r)}A${r},${r} 0 ${big} 0 ${pt(a0, r)}Z`;
+    }
+    a0 = a1;
+    return `<path class="bar slice" data-i="${i}" d="${d}" fill="${it.color}" stroke="var(--surface)" stroke-width="2" stroke-linejoin="round"/>`;
+  }).join('');
+  const pctOf = (v) => (v / total * 100).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + '%';
+  const center = `<text x="${C}" y="${C - 4}" text-anchor="middle" class="pie-total">${esc(compact(opts.total ?? total))}</text>
+    <text x="${C}" y="${C + 14}" text-anchor="middle" class="lbl">${esc(opts.centerLabel || 'total')}</text>`;
+  el.innerHTML = `<div class="pie">
+      <div class="chart pie-chart"><svg viewBox="0 0 ${S} ${S}" role="img" aria-label="${esc(opts.title || 'Gráfico circular')}">${arcs}${center}</svg></div>
+      <table class="pie-legend"><tbody>${data.map((it, i) => `<tr data-i="${i}" class="${opts.onClick && it.clickable !== false ? 'clickable' : ''}">
+        <td><i style="background:${it.color}"></i></td>
+        <td class="name" title="${esc(it.label)}">${esc(it.label)}${it.sub ? ` <span class="muted small">${esc(it.sub)}</span>` : ''}</td>
+        <td class="num">${money(it.value)}</td><td class="num muted">${pctOf(it.value)}</td></tr>`).join('')}</tbody></table>
+    </div>`;
+  const rows = el.querySelectorAll('.pie-legend tr');
+  const slices = el.querySelectorAll('.slice');
+  const focus = (i) => { slices.forEach((s, j) => s.classList.toggle('dim', i !== null && j !== i)); rows.forEach((t, j) => t.classList.toggle('hl', j === i)); };
+  slices.forEach((s) => {
+    const i = Number(s.dataset.i), it = data[i];
+    s.addEventListener('mousemove', (e) => { focus(i); tooltip(e, `<b>${esc(it.label)}</b>: ${money(it.value)} (${pctOf(it.value)})`); });
+    s.addEventListener('mouseleave', (e) => { focus(null); tooltip(e, null); });
+    if (opts.onClick && it.clickable !== false) s.addEventListener('click', () => { tooltip(null, null); opts.onClick(it); });
+  });
+  rows.forEach((t) => {
+    const i = Number(t.dataset.i), it = data[i];
+    t.addEventListener('mouseenter', () => focus(i));
+    t.addEventListener('mouseleave', () => focus(null));
+    if (opts.onClick && it.clickable !== false) t.addEventListener('click', () => opts.onClick(it));
+  });
+}

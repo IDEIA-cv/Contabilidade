@@ -36,6 +36,22 @@ return [
         same(200000, BusinessStats::sales($db, 2025, 1, 12, ['family' => '0'])['totals']['net'], 'sem família');
         same(850000 + 200000, BusinessStats::sales($db, 2025, 3, 3)['totals']['net'], 'só março');
     },
+    'painel: dívida atual de clientes (21) e a fornecedores (22) pelos lançamentos, com pagamentos parciais' => function () {
+        [$db, $cli, $prod] = salesSetup();
+        $ft = Sales::save($db, ['type' => 'FT', 'date' => '2025-05-01', 'due_date' => '2025-05-31', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '10']]]);
+        $total = (int) Sales::get($db, (int) $ft['id'])['total_cents'];
+        Sales::pay($db, (int) $ft['id'], ['date' => '2025-05-21', 'amount_cents' => 100000, 'payment_method' => 'NU']);
+        $before = Stats::debts($db, 2025)['suppliers']['owed']; // o cenário base já tem fornecedores em dívida
+        $sup = Ledger::saveThirdParty($db, ['name' => 'Fornecedor Dívida', 'nif' => '200000077', 'kind' => 'F', 'account' => '221']);
+        Purchases::save($db, ['type' => 'FC', 'date' => '2025-05-10', 'due_date' => '2025-06-09', 'third_party' => $sup['id'], 'supplier_doc' => 'D1', 'register' => true,
+            'lines' => [['description' => 'Renda', 'price' => '3.000,00', 'account' => '6261', 'vat_code' => 'ISE']]]);
+        $d = Stats::debts($db, 2025);
+        same($total - 100000, $d['clients']['owed'], 'fatura menos o recebido');
+        same(1, $d['clients']['parties']);
+        same($before + 300000, $d['suppliers']['owed']);
+        same($d['clients']['owed'] - $before - 300000, $d['net']);
+        same(0, $d['clients']['advances']);
+    },
     'estatísticas de compras e prazos reais de recebimento e pagamento (também nos rácios)' => function () {
         [$db, $cli, $prod] = salesSetup();
         $ft = Sales::save($db, ['type' => 'FT', 'date' => '2025-05-01', 'due_date' => '2025-05-31', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '10']]]);

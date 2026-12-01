@@ -221,6 +221,35 @@ final class Stats
         return ['total' => $total, 'rows' => $rows, 'concentration_top3' => $total ? round(array_sum(array_column(array_slice($rows, 0, 3), 'value')) / $total * 100, 1) : 0];
     }
 
+    /**
+     * Dívida atual de clientes (21) e a fornecedores (22) no exercício, a partir dos lançamentos validados
+     * (as faturas emitidas e as compras registadas no programa já estão lá). O valor em dívida soma só os terceiros
+     * com saldo a favor (cliente devedor / fornecedor credor); os saldos ao contrário são adiantamentos.
+     */
+    public static function debts(Db $db, int $year): array
+    {
+        $out = [];
+        foreach (['clients' => ['21', 'm.debit_cents - m.credit_cents'], 'suppliers' => ['22', 'm.credit_cents - m.debit_cents']] as $k => [$prefix, $sign]) {
+            $rows = $db->all(
+                "SELECT m.third_party, SUM($sign) AS b FROM v_movements m WHERE m.fiscal_year = ? AND m.account LIKE ? GROUP BY m.third_party",
+                [$year, $prefix . '%']
+            );
+            $owed = $advances = $parties = 0;
+            foreach ($rows as $r) {
+                $b = (int) $r['b'];
+                if ($b > 0) {
+                    $owed += $b;
+                    $parties += $r['third_party'] !== null ? 1 : 0;
+                } else {
+                    $advances -= $b;
+                }
+            }
+            $out[$k] = ['owed' => $owed, 'advances' => $advances, 'parties' => $parties];
+        }
+        $out['net'] = $out['clients']['owed'] - $out['suppliers']['owed'];
+        return $out;
+    }
+
     /** Saldos em aberto de clientes (21) e fornecedores (22) por terceiro, com a data do movimento mais antigo em aberto (FIFO). */
     public static function openBalances(Db $db, int $year, string $kind = 'C'): array
     {
