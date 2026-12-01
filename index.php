@@ -35,6 +35,7 @@ header('Referrer-Policy: no-referrer');
         <div class="crumbs" id="crumbs"></div>
         <div class="topbar-right" id="topbar-right"></div>
       </header>
+      <nav class="ctx-nav no-print" id="ctx-nav" aria-label="Menu da secção" hidden></nav>
       <section class="content" id="view" tabindex="-1"></section>
     </main>
   </div>
