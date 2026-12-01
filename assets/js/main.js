@@ -89,13 +89,20 @@ function renderChrome(route = '') {
   const sw = document.getElementById('company-switch');
   const right = document.getElementById('topbar-right');
   if (!state.company) {
+    renderCtxNav(null);
     nav.innerHTML = '<a href="#/" class="active">Empresas</a>';
     sw.innerHTML = '';
     right.innerHTML = '';
     return;
   }
-  const cur = route || parseHash().parts.slice(2).join('/');
-  const full = location.hash.replace(/^#\/c\/[^/]+\//, '');
+  let cur = route || parseHash().parts.slice(2).join('/');
+  let full = location.hash.replace(/^#\/c\/[^/]+\//, '');
+  // endereço só com a secção (ex.: "estatisticas"): o ecrã aberto é o primeiro submenu dessa secção
+  const items = NAV.flatMap((g) => g.items || []);
+  if (cur && !items.some(([p]) => navActive(p, cur, full))) {
+    const first = items.find(([p]) => p.startsWith(cur + '/'));
+    if (first) { cur = first[0]; full = first[0]; }
+  }
   const opened = openGroups();
   nav.innerHTML = NAV.map((g) => {
     if (!g.items) return `<a href="#/${cpath(g.href)}" class="nav-top ${navActive(g.href, cur, full) ? 'active' : ''}">${icon(g.key)}<span>${g.label}</span></a>`;
@@ -105,6 +112,7 @@ function renderChrome(route = '') {
       <button type="button" class="nav-top" data-group="${g.key}" aria-expanded="${open}" aria-controls="nav-${g.key}">${icon(g.key)}<span>${g.label}</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <div class="nav-sub" id="nav-${g.key}" ${open ? '' : 'hidden'}>${g.items.map(([p, label]) => `<a href="#/${cpath(p)}" class="${navActive(p, cur, full) ? 'active' : ''}" ${navActive(p, cur, full) ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div></div>`;
   }).join('');
+  renderCtxNav(NAV.find((g) => g.items?.some(([p]) => navActive(p, cur, full))), cur, full);
   nav.querySelectorAll('[data-group]').forEach((b) => {
     b.onclick = () => {
       const open = b.getAttribute('aria-expanded') !== 'true';
@@ -128,6 +136,21 @@ function renderChrome(route = '') {
       route_();
     };
   }
+}
+
+/** Menu de contexto no topo do conteúdo: os submenus da secção atual, com o ecrã aberto realçado. */
+function renderCtxNav(group, cur, full) {
+  const el = document.getElementById('ctx-nav');
+  if (!group) { el.hidden = true; el.innerHTML = ''; return; }
+  el.setAttribute('aria-label', `Menu de ${group.label}`);
+  el.innerHTML = `<div class="ctx-nav-in">${group.items.map(([p, label]) => {
+    const on = navActive(p, cur, full);
+    return `<a href="#/${cpath(p)}" class="${on ? 'active' : ''}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
+  }).join('')}</div>`;
+  el.hidden = false;
+  // no telemóvel o menu desliza na horizontal: mostra o separador atual
+  const on = el.querySelector('a.active');
+  if (on && el.scrollWidth > el.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 export function setCrumbs(...items) {

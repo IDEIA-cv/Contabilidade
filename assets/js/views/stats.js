@@ -11,7 +11,6 @@ export async function render({ view, params, query = {} }) {
   const tab = params[0] || 'racios';
   setCrumbs('Estatísticas', TABS.find((t) => t[0] === tab)?.[1] || '');
   view.innerHTML = `<div class="page-head"><div><h1>Estatísticas ${state.year}</h1><p class="muted">Calculadas neste computador a partir dos lançamentos validados${['vendas', 'compras', 'prazos'].includes(tab) ? ' e dos documentos de venda e de compra' : ''}.</p></div></div>
-    <div class="tabs no-print">${TABS.map(([k, l]) => `<a href="#/${cpath('estatisticas/' + k)}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</div>
     <div id="tab"><div class="loading">A calcular…</div></div>`;
   const el = view.querySelector('#tab');
   const fn = { racios, vendas, compras, prazos, gastos, terceiros, orcamento, previsao, indicadores, relatorio }[tab];

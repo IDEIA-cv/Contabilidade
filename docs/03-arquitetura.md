@@ -21,7 +21,7 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 
 | Pasta / ficheiro | Conteúdo |
 |------------------|----------|
-| `index.php` | Página única: barra lateral, barra superior, área `#view`, modal e toasts |
+| `index.php` | Página única: barra lateral, barra superior, menu de contexto `#ctx-nav` (submenus da secção atual, desenhado por `main.js` a partir de `NAV`), área `#view`, modal e toasts |
 | `api.php` | Ponto de entrada da API (uma linha: `Api::handle()`) |
 | `src/` | Domínio em PHP, namespace `Ideia\` (autoload PSR-4 em `src/bootstrap.php`) |
 | `src/Saft/` | `Exporter` e `Importer` do SAF-T |
