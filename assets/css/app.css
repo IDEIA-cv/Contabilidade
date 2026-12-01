@@ -192,6 +192,32 @@ td.indent-1 { padding-left: 22px; } td.indent-2 { padding-left: 34px; } td.inden
 .hbar { display: grid; grid-template-columns: minmax(120px, 1.4fr) 3fr auto; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
 .hbar .track { background: var(--surface-2); border-radius: 4px; height: 12px; overflow: hidden; }
 .hbar .fill { background: var(--series-1); height: 100%; }
+/* gráfico circular (paleta categórica validada para daltonismo; "Outros" em cinzento) */
+:root { --pie-1: #257de0; --pie-2: #f47230; --pie-3: #00b894; --pie-4: #f2a600; --pie-5: #ee7fac; --pie-6: #008a17; --pie-other: #9aa5b1; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pie-1: #338ced; --pie-2: #e76624; --pie-3: #00a888; --pie-4: #d28e05; --pie-5: #e24d8b; --pie-6: #0aac23; --pie-other: #5f6e7e; } }
+:root[data-theme="dark"] { --pie-1: #338ced; --pie-2: #e76624; --pie-3: #00a888; --pie-4: #d28e05; --pie-5: #e24d8b; --pie-6: #0aac23; --pie-other: #5f6e7e; }
+.pie { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 18px; align-items: center; }
+.pie-chart svg { max-width: 210px; margin: 0 auto; }
+.pie .slice { transition: opacity .15s; }
+.pie .slice.dim { opacity: .35; }
+.pie-total { fill: var(--text); font-size: 20px; font-weight: 600; }
+.pie-legend { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.pie-legend td { padding: 5px 4px; border-bottom: 1px solid var(--border); }
+.pie-legend tr:last-child td { border-bottom: 0; }
+.pie-legend td:first-child { width: 18px; }
+.pie-legend td.num { width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pie-legend td.num.muted { width: 4.2em; }
+.pie-legend td.name { overflow-wrap: anywhere; line-height: 1.3; }
+.pie-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+.pie-legend tr.clickable { cursor: pointer; }
+.pie-legend tr.hl td { background: var(--surface-2); }
+@media (max-width: 640px) { .pie { grid-template-columns: 1fr; } }
+/* painel: dívidas em aberto */
+.debts { display: flex; flex-direction: column; gap: 10px; }
+.debt-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: inherit; text-decoration: none; background: var(--surface); }
+.debt-row:hover { border-color: var(--primary); }
+.debt-row .value { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.debt-row:last-child { background: var(--surface-2); }
 
 /* modal e avisos */
 .modal-back { position: fixed; inset: 0; background: rgba(10, 20, 30, .45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 40; overflow-y: auto; }
