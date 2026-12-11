@@ -17,7 +17,8 @@ As permissões são verificadas no servidor (`Api::authorize`) antes de abrir a 
 - Utilizador e palavra-passe (o browser lembra o último utilizador). Com um só utilizador, o nome pode ficar vazio.
 - Palavra-passe com pelo menos 8 caracteres, diferente do nome de utilizador, sem sequências (12345678, abcdefgh), caracteres repetidos nem palavras-passe comuns (v0.11.1). As palavras-passe antigas continuam a funcionar; a regra aplica-se ao criar ou mudar.
 - Palavras-passe com hash (`password_hash`), sessão HttpOnly/SameSite, fecho após 4 h sem uso, bloqueio de 5 minutos após 5 tentativas falhadas.
-- Cada utilizador pode mudar a sua palavra-passe. O contabilista cria, altera (perfil, nome, ativo, nova palavra-passe) e apaga utilizadores, e pode **desligar os acessos** (apaga todos os utilizadores e volta a abrir sem palavra-passe).
+- Cada utilizador pode mudar a sua palavra-passe. O contabilista cria, altera (perfil, nome, ativo, nova palavra-passe) e apaga utilizadores, e pode **desligar os acessos** (apaga todos os utilizadores e volta a abrir sem palavra-passe). No modo servidor não pode (v0.12).
+- O registo de acessos guarda o IP do cliente; atrás de um proxy configurado em `IDEIA_TRUSTED_PROXY`, o IP real de `X-Forwarded-For` (v0.12).
 
 ## Registo de autor
 

@@ -67,7 +67,7 @@ Orçamento mensal por conta (qualquer nível: `62` orçamenta todos os FSE). Val
 Documentos anexos aos lançamentos (PDF, imagens, XML, Excel, Word; até 10 MB cada). O conteúdo fica **dentro do ficheiro `.ideia`** (BLOB), por isso viaja com as cópias. Guarda nome, tipo, tamanho e SHA-256 (impede anexar o mesmo ficheiro duas vezes). Num lançamento validado podem acrescentar-se anexos mas não retirá-los; os anexos não entram no hash do lançamento.
 
 ### `audit_log`
-Registo de operações (`empresa.criada`, `conta.criada`, `lancamento.validado`, `lancamento.apagado`, `exercicio.fechado`, `periodo.bloqueado`, `importacao.saft`, `importacao.csv`, `saft.exportado`, `copia.seguranca`…), com detalhes em JSON e o autor em `user` (utilizador com sessão; vazio sem acessos ativos).
+Registo de operações (`empresa.criada`, `conta.criada`, `lancamento.validado`, `lancamento.apagado`, `exercicio.fechado`, `periodo.bloqueado`, `importacao.saft`, `importacao.csv`, `saft.exportado`, `copia.seguranca`, `registo.gravado` (v0.12: `{tabela, id}` em cada gravação de rascunho, usado no aviso de conflito de edição)…), com detalhes em JSON e o autor em `user` (utilizador com sessão; vazio sem acessos ativos).
 
 ### `import_log`
 Histórico de importações com o ficheiro original comprimido (gzip) em `content`, para auditoria.

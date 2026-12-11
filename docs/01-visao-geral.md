@@ -4,14 +4,14 @@
 
 Dar às micro, pequenas e médias empresas de Cabo Verde (e aos gabinetes de contabilidade) uma contabilidade completa em SNCRF que:
 
-- funciona sem internet, no próprio computador;
+- funciona sem internet, no próprio computador, ou (desde a v0.12) num servidor próprio, com HTTPS e utilizadores obrigatórios ([21-servidor](21-servidor.md));
 - guarda cada empresa num único ficheiro (`.ideia`) que se copia para outro PC ou Mac;
 - importa o histórico de outros programas (SAF-T do Primavera, PHC, Sage, Vendus; folhas Excel);
 - exporta o SAF-T CV de contabilidade e, numa fase seguinte, liga-se ao e-Fatura.
 
 ## Funcionalidades da versão 0.1
 
-> Esta secção descreve a primeira versão. Desde então foram acrescentados vendas, compras, e-Fatura, imobilizado, utilizadores, fiscalidade e pessoal (v0.9): ver o [README](../README.md#funcionalidades-v09) e o [roadmap](10-roadmap.md).
+> Esta secção descreve a primeira versão. Desde então foram acrescentados vendas, compras, e-Fatura, imobilizado, utilizadores, fiscalidade e pessoal (v0.9), avenças e cobranças (v0.11) e o modo servidor (v0.12): ver o [README](../README.md#funcionalidades-v012) e o [roadmap](10-roadmap.md).
 
 | Área | O que existe |
 |------|--------------|

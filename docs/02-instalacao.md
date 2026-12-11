@@ -38,7 +38,7 @@ Como funciona (`tools/portable/`):
 - Só escuta em `127.0.0.1`. No Mac e no Linux usa 4 processos (`PHP_CLI_SERVER_WORKERS`).
 - PHP incluído: Windows, a versão oficial de windows.php.net (8.3 NTS x64) com o runtime do Visual C++ ao lado; Mac e Linux, os binários estáticos do projeto static-php-cli (extensões "common").
 
-Os zips são montados pelo GitHub Actions (`.github/workflows/portatil.yml`): descarrega o PHP, verifica as extensões, corre os testes com esse PHP e testa o lançador. Localmente: `tools/portable/build.sh <pasta-php> dist`.
+Os zips são montados pelo GitHub Actions (`.github/workflows/portatil.yml`): descarrega o PHP, verifica as extensões, corre os testes com esse PHP e testa o lançador. Localmente: `tools/portable/build.sh <pasta-php> dist`. O mesmo script monta `IDEIA-Contabilidade-<versão>-servidor.zip` (só a aplicação, sem PHP nem lançadores) para instalar num servidor ([21-servidor](21-servidor.md)).
 
 Para usar o lançador com o PHP do sistema, a partir do repositório: `php tools/portable/launcher.php` (usa a pasta de dados do `config.php`).
 
