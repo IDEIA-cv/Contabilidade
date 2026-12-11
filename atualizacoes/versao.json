@@ -1,14 +1,11 @@
 {
-  "versao": "0.14.0",
+  "versao": "0.14.1",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Regras fiscais com data de vigência: cada taxa vale a partir de uma data e os documentos e salários usam a regra do seu período.",
+  "resumo": "Correções na atualização dentro da aplicação no Windows e nos testes do pacote portátil.",
   "novidades": [
-    "Taxas de INPS, IRPC, tabela de IRPS e salário mínimo com data de início e histórico",
-    "Salários calculados com as taxas do mês processado; IRPC com a taxa em vigor no fim do exercício",
-    "Códigos de IVA com vigência e botão 'Nova taxa a partir de…' para mudanças da lei",
-    "Novas regras publicadas aparecem no sino para o contabilista confirmar ou ignorar",
-    "Teste automático: empresas criadas pelas últimas 10 versões abrem sem perder dados"
+    "No Windows, a atualização dentro da aplicação já consegue trocar a pasta do programa (o lançador corre a partir de uma cópia)",
+    "Testes do pacote portátil no Mac e no Windows corrigidos"
   ],
   "minima_correta": {},
   "etapas_dias": 3
