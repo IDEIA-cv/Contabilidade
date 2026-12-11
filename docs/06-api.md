@@ -199,6 +199,7 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `auth.logout` | POST | — |
 | `auth.setup` | POST | `username`, `name`, `password`, `code` (modo servidor: código de instalação) — ativa os acessos com o primeiro contabilista; no modo local só no próprio computador |
 | `auth.password` | POST | `current`, `password` — muda a palavra-passe do próprio |
+| `auth.profile` | POST | `name` — muda o nome do próprio (menu do avatar → A minha conta; v0.12.1). Devolve o utilizador. O perfil e o estado não mudam por aqui |
 | `auth.users` | GET | — lista de utilizadores (contabilista) |
 | `auth.log` | GET | — últimos 300 registos de acesso, do mais recente (contabilista) |
 | `auth.user_save` | POST | `username`, `name`, `role`, `password?`, `active?`, `existing?` (contabilista) |
@@ -268,7 +269,7 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `ADMIN` | Reservadas ao **contabilista** (utilizadores, empresa, plano, exercícios, apuramentos, lançamentos de fecho, códigos de IVA, parâmetros fiscais, IRPC…) |
 | `GLOBAL` | Não precisam de empresa aberta (`c`) |
 | `PUBLIC` | Disponíveis sem sessão (estado e entrada) |
-| `READONLY_EXTRA` | Escritas permitidas ao só leitura (sair, mudar a própria palavra-passe) |
+| `READONLY_EXTRA` | Escritas permitidas ao só leitura (sair, mudar a própria palavra-passe e o próprio nome) |
 
 O **colaborador** pode tudo o que não está em `ADMIN`. Sem utilizadores configurados não há verificação de perfil (uso individual).
 

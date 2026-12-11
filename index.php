@@ -41,13 +41,16 @@ $server = Server::isServer();
       <div class="company-switch" id="company-switch"></div>
       <nav id="nav"></nav>
       <div class="sidebar-foot"><label class="theme-pick">Tema <select id="theme-select"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
-        v<?= $v ?> · <?= $server ? 'dados guardados no servidor' : 'dados guardados neste computador' ?> <span id="who"></span> <button id="logout" class="link-btn" hidden>Sair</button></div>
+        v<?= $v ?> · <?= $server ? 'dados guardados no servidor' : 'dados guardados neste computador' ?></div>
     </aside>
     <main class="main">
       <header class="topbar">
         <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">☰</button>
         <div class="crumbs" id="crumbs"></div>
         <div class="topbar-right" id="topbar-right"></div>
+        <!-- lugar reservado ao sino das notificações (à esquerda do avatar) -->
+        <div class="topbar-bell" id="topbar-bell" hidden></div>
+        <div class="user-menu" id="user-menu"></div>
       </header>
       <nav class="ctx-nav no-print" id="ctx-nav" aria-label="Menu da secção" hidden></nav>
       <section class="content" id="view" tabindex="-1"></section>

@@ -1,4 +1,5 @@
 // Arranque da interface: rotas (hash), barra lateral, seletor de empresa e de exercício.
+import { renderUserMenu } from './usermenu.js';
 import { api } from './api.js';
 import { esc, toast } from './util.js';
 import * as home from './views/home.js';
@@ -312,7 +313,7 @@ function showBlocked() {
 }
 // 401 da API: volta a ler o estado para mostrar o ecrã certo (entrar, criar o primeiro contabilista ou sem acesso)
 window.addEventListener('ideia:auth', () => { applyAuth(true).catch(showLogin); });
-export async function logout() { await api.post('auth.logout'); showLogin(); }
+export async function logout() { await api.post('auth.logout'); renderUserMenu(null); showLogin(); }
 
 // impressão sem atributos onclick (a política de segurança de conteúdos bloqueia scripts em linha)
 document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });
@@ -321,15 +322,11 @@ window.addEventListener('hashchange', route_);
 document.getElementById('menu-btn').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 // (o registo para o IdeiaBugCatcher é feito por assets/js/bugcatcher.js)
 window.addEventListener('unhandledrejection', (e) => { if (!e.reason?.auth) toast(e.reason?.message || String(e.reason), 'bad'); });
-/** Mostra quem está ligado (rodapé do menu) e o perfil (atributo data-role no <body>). Devolve o estado. */
+/** Mostra quem está ligado (avatar no canto superior direito) e o perfil (atributo data-role no <body>). Devolve o estado. */
 export async function applyAuth(rerouteIfLocked = true) {
   const a = await api.get('auth.status');
   state.auth = a;
-  const btn = document.getElementById('logout');
-  btn.hidden = !a.enabled;
-  btn.onclick = logout;
-  const who = document.getElementById('who');
-  if (who) who.innerHTML = a.user ? `<b>${esc(a.user.name)}</b> · ${esc(a.user.role_name)}` : '';
+  renderUserMenu(a, { logout, refresh: () => applyAuth(false) });
   document.body.dataset.role = a.role || 'admin';
   document.body.dataset.mode = a.mode || 'local';
   if (rerouteIfLocked && !a.logged) {

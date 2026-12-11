@@ -117,7 +117,25 @@ const notes = await a.evaluate(async ([cc, id]) => (await (await fetch(`api.php?
 if (notes !== 'Gravado no separador A') fail(`ficou "${notes}" em vez do texto do separador A`);
 ok('conflito de edição avisado e alteração do outro separador preservada');
 
-// sair e voltar a entrar
+// avatar (v0.12.1): iniciais, menu com teclado, a minha conta muda o nome
+const initials = (await a.textContent('#avatar-btn .avatar') || '').trim();
+if (!/^[A-ZÀ-Ý]{1,2}$/u.test(initials)) fail(`avatar sem iniciais ("${initials}")`);
+await a.click('#avatar-btn');
+await a.waitForSelector('#user-pop:not([hidden])');
+if (!(await a.locator('#user-pop [data-act=access]').count())) fail('contabilista sem "Utilizadores e acessos" no menu do avatar');
+await a.keyboard.press('Escape');
+if (!(await a.isHidden('#user-pop')) || (await a.evaluate(() => document.activeElement?.id)) !== 'avatar-btn') fail('Escape não fecha o menu ou não devolve o foco ao avatar');
+await a.click('#avatar-btn');
+await a.click('#user-pop [data-act=account]');
+await a.waitForSelector('#acc-name');
+await a.fill('#acc-name [name=name]', 'Rita Contabilista');
+await a.click('.modal footer button.primary');
+await a.waitForFunction(() => document.querySelector('#avatar-btn .avatar')?.textContent.trim() === 'RC');
+await a.screenshot({ path: `${OUT}servidor-avatar.png` });
+ok('avatar com menu e mudança do próprio nome');
+
+// sair (menu do avatar) e voltar a entrar
+await a.click('#avatar-btn');
 await a.click('#logout');
 await a.waitForSelector('#login-pw');
 await a.fill('#login-user', 'contabilista');

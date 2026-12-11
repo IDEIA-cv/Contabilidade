@@ -13,7 +13,7 @@ use Ideia\Saft\Importer;
 final class Api
 {
     /** Ações que não precisam de empresa aberta. */
-    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
+    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.profile', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
 
     /** Ações disponíveis sem sessão iniciada (quando há palavra-passe). */
     private const PUBLIC = ['ping', 'auth.status', 'auth.login', 'bugs.report', 'bugs.flush'];
@@ -32,7 +32,7 @@ final class Api
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
-    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.login', 'backup.encrypted'];
+    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted'];
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
@@ -255,6 +255,8 @@ final class Api
                 return true;
             case 'auth.disable':
                 return Auth::disable((string) ($in['password'] ?? ''));
+            case 'auth.profile':
+                return Auth::updateProfile((string) ($in['name'] ?? ''));
             case 'auth.password':
                 Auth::changePassword((string) ($in['current'] ?? ''), (string) ($in['password'] ?? ''));
                 return true;
