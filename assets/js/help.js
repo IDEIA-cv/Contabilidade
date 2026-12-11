@@ -186,6 +186,8 @@ const HELP = {
       'Ao longo do mês: registe as ausências e as horas extra em "Faltas e horas extra". Entram sozinhas no processamento, pelo valor-hora (art. 210.º do Código Laboral).',
       'Todos os meses: "Novo processamento", acrescente subsídios ou outros abonos, confira e "Lançar na contabilidade". Uma falta registada depois de lançar entra no mês seguinte como acerto.',
       'Registe o pagamento dos salários e, até ao dia 15 do mês seguinte, o pagamento do INPS e do IRPS no cartão "Obrigações do dia 15".',
+      'Férias: em "Férias e 13.º mês" marque as férias de cada um e veja o saldo e o mapa do ano. Numa empresa que já existia, comece pelo "Saldo inicial" de cada trabalhador (ou importe-o com "Importar").',
+      'Em dezembro (se a empresa paga o 13.º mês) e no mês em que alguém sai, use "Propor 13.º mês" e "Propor férias da saída" no processamento em rascunho.',
     ],
     terms: [
       ['Tabela de retenção', 'Fórmula do IRPS para trabalho dependente: taxa × rendimento mensal − parcela a abater, por escalão.'],
@@ -194,6 +196,9 @@ const HELP = {
       ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
       ['Valor-hora', 'Retribuição mensal (base e abonos regulares) × 12 ÷ (52 × horas semanais). Serve para as faltas e as horas extra.'],
       ['Feriados', 'Gravados em Calendário → Feriados e dias de trabalho. Contam para os prazos legais e para os dias de falta; alterar um feriado não muda o que já foi lançado.'],
+      ['Saldo de férias', 'Transitado do ano anterior + direito do ano (22 dias úteis, vencidos a 1 de janeiro; regras próprias no ano de admissão) + acertos − gozado − marcado − faltas trocadas − dias pagos em dinheiro. Máximo de 44 dias acumulados (art. 56.º).'],
+      ['Trocar por férias', 'A pedido do trabalhador, uma falta que desconta passa a dias de férias e deixa de descontar, até 1/3 das férias do ano (art. 191.º).'],
+      ['13.º mês', 'Não é obrigatório. Se a empresa o paga, depende das faltas nos 12 meses: até 3 100%, 4 a 6 75%, 7 a 10 50%, mais de 10 nada; injustificadas contam a dobrar (art. 206.º).'],
     ],
   },
   painel: {

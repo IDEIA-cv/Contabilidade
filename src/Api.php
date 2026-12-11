@@ -30,7 +30,7 @@ final class Api
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'regime.change', 'regime.undo', 'teu.ficha', 'teu.post', 'teu.declare', 'accounts.save',
         'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'partners.save', 'partners.delete', 'capital.operation', 'capital.sync', 'profits.post', 'profits.undo', 'contas.save', 'company.managers', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
-        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
+        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save', 'payroll.import_preview', 'payroll.import',
         // operações fiscais irreversíveis (relatório de testes, N10)
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
         // atualizações e cópias externas (v0.13)
@@ -54,7 +54,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
-        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'payroll.leave', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -878,6 +878,25 @@ final class Api
                 return Attendance::delete($db, 'absence', self::int($in, 'id', 0));
             case 'payroll.overtime_delete':
                 return Attendance::delete($db, 'overtime', self::int($in, 'id', 0));
+            case 'payroll.leave':
+                return Leave::overview($db, self::int($in, 'year', (int) date('Y')));
+            case 'payroll.leave_adjust':
+                return Leave::saveAdjustment($db, $in);
+            case 'payroll.leave_adjust_delete':
+                Leave::deleteAdjustment($db, self::int($in, 'id', 0));
+                return ['ok' => true];
+            case 'payroll.absence_swap':
+                return Leave::swap($db, self::int($in, 'id', 0), !empty($in['swap']) && !in_array($in['swap'], ['0', 'false'], true));
+            case 'payroll.christmas':
+                return Leave::proposeChristmas($db, self::int($in, 'id', 0));
+            case 'payroll.import_preview':
+            case 'payroll.import':
+                [, $name, $content] = self::upload();
+                $map = $in['map'] ?? null;
+                $map = is_string($map) ? (json_decode($map, true) ?: null) : (is_array($map) ? $map : null);
+                return PayrollImport::run($db, $content, $name, $map, self::int($in, 'year', (int) date('Y')), $action === 'payroll.import');
+            case 'payroll.exit_leave':
+                return Leave::proposeExit($db, self::int($in, 'id', 0));
             case 'payroll.sync':
                 Attendance::syncRun($db, self::int($in, 'id', 0));
                 return Payroll::get($db, self::int($in, 'id', 0));

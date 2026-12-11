@@ -46,6 +46,7 @@ export function fillPublished(form, pub) {
   // v0.20: Código Laboral (horas semanais e acréscimos das horas extra)
   ['overtime_bp', 'overtime_rest_bp', 'night_bp'].forEach((k) => { if (pub[k] !== undefined) fill(k, String(pub[k] / 100).replace('.', ',')); });
   if (pub.work_week_hours !== undefined) fill('work_week_hours', String(pub.work_week_hours));
+  ['leave_days', 'leave_max_days'].forEach((k) => { if (pub[k] !== undefined) fill(k, String(pub[k])); });
   const rows = form.querySelectorAll('[data-irps-row]');
   if (pub.irps_table && rows.length && ![...rows].some((tr) => [...tr.querySelectorAll('input')].some((i) => i.value.trim()))) {
     pub.irps_table.brackets.forEach((b, n) => {

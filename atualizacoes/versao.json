@@ -1,15 +1,19 @@
 {
-  "versao": "0.21.0",
+  "versao": "0.22.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Prestação de contas: Balanço com o ano anterior, Anexo, relatório de gestão e modelo de ata, prontos a imprimir e assinar.",
+  "resumo": "Pessoal: saldo de férias, mapa de férias do ano, 13.º mês pela assiduidade, férias da saída e importação de trabalhadores de Excel.",
   "novidades": [
-    "Balanço com a coluna do ano anterior (N-1) quando esse exercício existe",
-    "Novo ecrã \"Prestação de contas\" (Dados e configuração, ou \"Preparar\" na lista de exercícios): gerência ou administração com cargos e datas, textos do Anexo e do relatório de gestão",
-    "Pacote de contas para imprimir: capa, Balanço, Demonstração de Resultados, Anexo com notas preenchidas pelo programa, relatório de gestão com os pontos do art. 72.º, data e assinaturas",
-    "Modelo de ata de aprovação das contas e da aplicação de resultados, ou decisão do sócio único nas sociedades unipessoais",
-    "Remuneração dos membros da gerência no Anexo, ligada à ficha do trabalhador (só para quem tem acesso aos salários)",
-    "O antigo relatório de gestão passa a chamar-se \"Relatório de atividade (indicadores)\""
+    "Novo ecrã \"Férias e 13.º mês\" no Pessoal: direito do ano (22 dias úteis; regras do ano de admissão e dos contratos de menos de 1 ano, art. 53.º), transitado, gozado, marcado e saldo de cada trabalhador",
+    "Marcar férias como ausência do tipo \"Férias\" (dias de trabalho da empresa, sem desconto); mapa das férias do ano com Excel e impressão",
+    "Acertos do saldo: saldo inicial, dias pagos em dinheiro (art. 54.º) e outros, com notas",
+    "Trocar uma falta que desconta por dias de férias, a pedido do trabalhador, até 1/3 das férias do ano (art. 191.º): deixa de descontar no processamento",
+    "Doença de mais de 5 dias com atestado durante as férias devolve esses dias ao saldo (art. 61.º)",
+    "Avisos: férias acima do saldo, mais de 44 dias acumulados (art. 56.º), dias do ano anterior por marcar, trocas acima de 1/3 e dinheiro acima de metade",
+    "Botão \"Propor 13.º mês\" no processamento em rascunho: valor pela assiduidade dos 12 meses (art. 206.º: até 3 faltas 100%, 4 a 6 75%, 7 a 10 50%), injustificadas a dobrar",
+    "Botão \"Propor férias da saída\" no processamento do mês em que alguém sai: férias vencidas por gozar e proporcionais do ano (art. 62.º)",
+    "Parâmetros fiscais: dias de férias por ano e máximo acumulado (também no assistente do Pessoal)",
+    "Importar trabalhadores e saldos de férias de Excel (.xlsx) ou CSV, com escolha das colunas e pré-visualização antes de gravar (só administrador)"
   ],
   "minima_correta": {},
   "etapas_dias": 0

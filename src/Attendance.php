@@ -27,6 +27,8 @@ final class Attendance
      */
     public const ABSENCE_KINDS = [
         'injustificada' => ['label' => 'Falta injustificada', 'article' => 'art. 190.º', 'pay' => 'desconta', 'partial' => true],
+        // v0.22: férias gozadas ou marcadas (contam para o saldo, Leave)
+        'ferias' => ['label' => 'Férias', 'article' => 'arts. 52.º a 56.º', 'pay' => 'paga'],
         'casamento' => ['label' => 'Casamento', 'article' => 'art. 186.º (DL 1/2016)', 'pay' => 'paga', 'limit' => 6, 'unit' => 'uteis'],
         'falecimento' => ['label' => 'Falecimento de cônjuge, pais, filhos ou afins do 1.º grau', 'article' => 'art. 186.º (DL 1/2016)', 'pay' => 'paga', 'limit' => 8, 'unit' => 'uteis'],
         'falecimento_outro' => ['label' => 'Falecimento de outro parente (avós, netos, irmãos, cunhados)', 'article' => 'art. 186.º (DL 1/2016)', 'pay' => 'paga', 'limit' => 3, 'unit' => 'uteis'],
@@ -227,6 +229,8 @@ final class Attendance
         $base = ['employee_id' => (int) $e['id'], 'kind' => $kind, 'minutes' => $minutes,
             'certificate' => !empty($d['certificate']) && !in_array($d['certificate'], ['0', 'false'], true) ? 1 : 0,
             'inps_subsidy_cents' => in_array($k['pay'], ['doenca', 'licenca'], true) ? $subsidy : null,
+            // a troca por férias (art. 191.º) mantém-se ao corrigir o registo, se continuar a ser uma falta de dias que desconta
+            'leave_swap' => $old && (int) ($old['leave_swap'] ?? 0) && $k['pay'] === 'desconta' && $minutes === null ? 1 : 0,
             'notes' => trim((string) ($d['notes'] ?? '')) ? mb_substr(trim((string) $d['notes']), 0, 300) : null, 'created_by' => Auth::author()];
         // um registo por mês
         $parts = [];
@@ -340,6 +344,12 @@ final class Attendance
             throw new UserError(sprintf('Este registo já entrou no processamento lançado de %02d/%d: anule esse lançamento para o alterar, ou registe a correção num registo novo.', $r['month'], $r['year']));
         }
         return $r;
+    }
+
+    /** Atualiza o processamento em rascunho de um registo depois de uma alteração feita fora deste módulo (ex.: troca por férias). */
+    public static function resync(Db $db, int $employeeId, string $date, ?int $lineId): array
+    {
+        return self::syncAfterChange($db, $employeeId, [$date], $lineId ? [$lineId] : []);
     }
 
     /**
@@ -471,7 +481,8 @@ final class Attendance
             $deducted = 0;
             switch ($k['pay']) {
                 case 'desconta':
-                    $deducted = $total;
+                    // v0.22: trocada por dias de férias a pedido do trabalhador (art. 191.º): não desconta
+                    $deducted = (int) ($a['leave_swap'] ?? 0) ? 0 : $total;
                     break;
                 case 'doenca':
                     if ($a['minutes'] !== null) {

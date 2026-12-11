@@ -688,6 +688,7 @@ CREATE TABLE IF NOT EXISTS employee_absences (
     excluded      TEXT,                               -- JSON: datas do intervalo que não contaram (descanso, feriado)
     total_minutes INTEGER NOT NULL DEFAULT 0,         -- minutos de trabalho em falta
     certificate   INTEGER NOT NULL DEFAULT 0,         -- doença: com atestado ou declaração
+    leave_swap    INTEGER NOT NULL DEFAULT 0,         -- v21: falta trocada por dias de férias a pedido do trabalhador (art. 191.º): não desconta
     inps_subsidy_cents INTEGER,                       -- baixa/maternidade: subsídio do INPS indicado (para o complemento)
     notes         TEXT,
     line_id       INTEGER REFERENCES payroll_lines(id) ON DELETE SET NULL, -- linha do processamento onde entrou
@@ -708,3 +709,17 @@ CREATE TABLE IF NOT EXISTS employee_overtime (
     created_by    TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_overtime_employee ON employee_overtime(employee_id, date);
+
+-- v21: Pessoal, fase B2. Acertos do saldo de férias de cada trabalhador e ano: saldo inicial (antes de usar o programa),
+-- dias pagos em dinheiro (art. 54.º) e outros acertos. O direito, o gozado e o transitado são calculados (Leave).
+CREATE TABLE IF NOT EXISTS leave_adjustments (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id   INTEGER NOT NULL REFERENCES employees(id),
+    year          INTEGER NOT NULL,
+    kind          TEXT NOT NULL,                      -- inicial | dinheiro | ajuste
+    days          INTEGER NOT NULL,                   -- dias úteis (+ acrescenta ao saldo; dinheiro e ajustes negativos tiram)
+    notes         TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_leave_adj ON leave_adjustments(employee_id, year);

@@ -225,3 +225,12 @@ Fase 3 da [análise do CC e do CSC](25-codigo-comercial-sociedades.md) (pontos 1
 - Ecrã "Prestação de contas" (Dados e configuração e "Preparar" em Exercícios). O antigo relatório de gestão chama-se agora "Relatório de atividade (indicadores)".
 - Modelo das notas do Anexo a validar com contabilista certificado.
 - Próximo: fase 4 (arquivo do ano, revisão legal de contas nas Lda, subcontas a confirmar).
+
+## Feito — versão 0.22.0 (Pessoal e Código Laboral, fase B2: férias, 13.º mês e importação)
+
+Fase B2 e pontos 2 e 7 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md), esquema v21. Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-b2-do-código-laboral-v022-esquema-v21-férias-13º-mês-e-importação).
+- Saldo de férias por trabalhador e ano (arts. 52.º a 56.º): direito com as regras do ano de admissão e dos contratos curtos, transitado, gozado, marcado, acertos, faltas trocadas por férias (art. 191.º), dias em dinheiro (art. 54.º) e dias devolvidos por doença (art. 61.º), com avisos.
+- Ecrã "Férias e 13.º mês" com o mapa de férias do ano, Excel e impressão.
+- 13.º mês proposto no processamento pela assiduidade (art. 206.º) e férias da saída propostas no último processamento (art. 62.º).
+- Importar trabalhadores e saldos de férias de Excel ou CSV, com correspondência de colunas guardada e pré-visualização.
+- Próximo no Pessoal: fase C (mapa anual por trabalhador e fecho do mês).
