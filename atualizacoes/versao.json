@@ -2,7 +2,7 @@
   "versao": "0.17.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Importante para empresas no REMPE: rEMPE (micro e pequenas empresas), fase 1: as empresas no REMPE passam a faturar sem IVA, com a menção \"Tributo Especial Unificado\", e deixam de deduzir IVA e de pagar INPS da entidade.",
+  "resumo": "Importante para empresas no REMPE (micro e pequenas empresas): passam a faturar sem IVA, com a menção \"Tributo Especial Unificado\", e deixam de deduzir IVA e de pagar INPS da entidade.",
   "novidades": [
     "Regime fiscal com data: mudar entre contabilidade organizada e REMPE a partir de um dia, sem alterar o que já foi feito (Empresa e cópias → Mudar de regime)",
     "No REMPE as faturas não levam IVA: o programa propõe o código TEU com o motivo 20 (Tributo Especial Unificado) e recusa faturas com IVA, também na e-Fatura",
