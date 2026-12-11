@@ -16,6 +16,8 @@ namespace Ideia;
  *   n.º 5, e 448.º, n.º 1, do Código das Sociedades Comerciais) e, nas sociedades, depositá-las na conservatória depois de
  *   aprovadas (art. 76.º; prazo da lei do registo, ainda sem data). Saem quando a aprovação/depósito são registados em
  *   Exercícios e fecho (Company::saveAnnualAccounts).
+ * - Dividendos (v0.19): deliberados na aplicação de resultados e ainda com saldo em 264, a pagar 30 dias depois da
+ *   deliberação (arts. 183.º, n.º 2, e 252.º, n.º 2; Profits::unpaidDividends).
  * - TEU (v0.18, empresas no REMPE): cada trimestre terminado por lançar ou por pagar, até ao último dia útil de abril,
  *   julho, outubro e janeiro, e a declaração anual da micro isenta em janeiro (Teu::calendarItems).
  */
@@ -79,6 +81,16 @@ final class Calendar
             } elseif ($society && empty($a['deposited'])) {
                 $out[] = ['kind' => 'contas_deposito', 'group' => 'contas', 'label' => "Contas de {$y}: depositar na conservatória do registo comercial", 'period' => (string) $y,
                     'amount' => null, 'due' => null, 'status' => 'sem_prazo', 'link' => 'exercicios', 'run_id' => null];
+            }
+        }
+        // v0.19: dividendos deliberados e ainda por pagar (vencem 30 dias depois da deliberação, arts. 183.º e 252.º)
+        if ($society) {
+            foreach (Profits::unpaidDividends($db) as $d) {
+                if ($d['due'] !== null && $d['due'] > $until) {
+                    continue;
+                }
+                $out[] = ['kind' => 'dividendos', 'group' => 'contas', 'label' => "Dividendos de {$d['year']}: pagar aos sócios", 'period' => (string) $d['year'],
+                    'amount' => $d['amount'], 'due' => $d['due'], 'status' => $d['due'] !== null ? $status($d['due']) : 'sem_prazo', 'link' => 'socios', 'run_id' => null];
             }
         }
         return $out;

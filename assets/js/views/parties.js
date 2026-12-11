@@ -45,7 +45,8 @@ export async function render({ view }) {
         <label class="wide">Morada<input name="address" value="${esc(r.address || '')}"></label>
         <label>Cidade<input name="city" value="${esc(r.city || '')}"></label>
         <label>Email<input name="email" type="email" value="${esc(r.email || '')}"></label>
-        <label>Telefone<input name="phone" value="${esc(r.phone || '')}"></label></div>`,
+        <label>Telefone<input name="phone" value="${esc(r.phone || '')}"></label>
+        <label class="wide" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="related" ${Number(r.related) ? 'checked' : ''}> Sócio ou parte relacionada <span class="small muted">(os movimentos aparecem em Sócios, capital e lucros e no relatório de gestão)</span></label></div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
         await api.post('thirdparties.save', { ...formData(el), id: r.id || null });
         rows = await api.get('thirdparties.list');

@@ -419,3 +419,10 @@ dl.kv dd { margin: 0; }
 
 /* o atributo hidden vence regras de display (ex.: botões com display:inline-flex) */
 [hidden] { display: none !important; }
+
+/* v0.19: Sócios, capital e lucros */
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.card-head h2 { margin: 0; }
+.card .big { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+label.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
+table.kv { width: auto; min-width: min(100%, 520px); margin-bottom: 12px; }

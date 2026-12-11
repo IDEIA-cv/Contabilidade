@@ -17,6 +17,9 @@ final class FiscalParams
     public const RULE_KEYS = ['irpc_rate_bp', 'inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents',
         // v0.16: limites do Código das Sociedades Comerciais (DL 2/2019), usados nos avisos legais (Company)
         'audit_turnover_cents', 'audit_employees', 'legal_reserve_min_lda_cents', 'legal_reserve_min_sa_cents',
+        // v0.19: reserva legal, dividendos e entradas de capital (Profits, Partners)
+        'legal_reserve_capital_bp', 'legal_reserve_profit_bp', 'dividend_min_bp', 'dividend_due_days', 'quota_min_cents', 'share_min_cents',
+        'deferral_max_lda_bp', 'deferral_max_sa_bp', 'deferral_years_lda',
         // v0.18: TEU das empresas no REMPE (Lei n.º 70/VIII/2014), usados em Teu
         'teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp', 'teu_pos_min_share_bp'];
 
@@ -41,6 +44,15 @@ final class FiscalParams
         'audit_employees' => ['Revisão legal de contas (Lda sem fiscal): trabalhadores acima de', 'count', null],
         'legal_reserve_min_lda_cents' => ['Reserva legal mínima das sociedades por quotas', 'money', null],
         'legal_reserve_min_sa_cents' => ['Reserva legal mínima das sociedades anónimas', 'money', null],
+        'legal_reserve_capital_bp' => ['Reserva legal: parte do capital social a atingir', 'rate', null],
+        'legal_reserve_profit_bp' => ['Reserva legal: parte do lucro a afetar por ano até a atingir', 'rate', null],
+        'dividend_min_bp' => ['Dividendo mínimo (parte do lucro distribuível, salvo cláusula ou maioria de 3/4)', 'rate', null],
+        'dividend_due_days' => ['Dias para pagar os dividendos depois da deliberação', 'count', null],
+        'quota_min_cents' => ['Valor nominal mínimo de uma quota', 'money', null],
+        'share_min_cents' => ['Valor nominal mínimo de uma ação', 'money', null],
+        'deferral_max_lda_bp' => ['Sociedade por quotas: parte máxima das entradas em dinheiro que pode ser diferida', 'rate', null],
+        'deferral_max_sa_bp' => ['Sociedade anónima: parte máxima do valor das ações que pode ser diferida', 'rate', null],
+        'deferral_years_lda' => ['Sociedade por quotas: prazo máximo das entradas diferidas (anos)', 'count', null],
         'teu_rate_bp' => ['REMPE: taxa do Tributo Especial Unificado (TEU)', 'rate', null],
         'teu_micro_exempt_cents' => ['REMPE: micro empresa isenta de TEU com volume de negócios anual até', 'money', null],
         'teu_start_reduction_bp' => ['REMPE: redução do TEU no início de atividade (1.º ano; 2.º ano da micro)', 'rate', null],

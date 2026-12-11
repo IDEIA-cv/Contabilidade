@@ -29,7 +29,7 @@ final class Api
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'regime.change', 'regime.undo', 'teu.ficha', 'teu.post', 'teu.declare', 'accounts.save',
-        'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
+        'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'partners.save', 'partners.delete', 'capital.operation', 'capital.sync', 'profits.post', 'profits.undo', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
         // operações fiscais irreversíveis (relatório de testes, N10)
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
@@ -52,7 +52,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
-        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'teu.year',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'teu.year', 'partners.list', 'partners.related', 'profits.preview',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -675,6 +675,35 @@ final class Api
                 return Closing::openNextYear($db, $year());
             case 'years.accounts':
                 return Company::saveAnnualAccounts($db, $year(), $in);
+
+            // ---------------------------------------------------------------- sócios, capital e aplicação de resultados (v0.19)
+            case 'partners.list':
+                return ['partners' => Partners::list($db), 'warnings' => Partners::warnings($db), 'capital' => Partners::ledgerCapital($db, $year()),
+                    'allocations' => Profits::list($db), 'unpaid_dividends' => Profits::unpaidDividends($db)];
+            case 'partners.save':
+                return Partners::save($db, $in);
+            case 'partners.delete':
+                Partners::delete($db, self::int($in, 'id', 0));
+                return true;
+            case 'partners.related':
+                return Partners::relatedMovements($db, $year());
+            case 'capital.operation':
+                return Partners::capitalOperation($db, $in);
+            case 'capital.sync':
+                // capital social e realizado dos dados legais = os da contabilidade (51; 261 + 262)
+                $c = Partners::ledgerCapital($db, $year());
+                if ($c['subscribed'] <= 0) {
+                    throw new UserError('A conta 51 não tem capital lançado neste exercício.');
+                }
+                $w = Company::saveLegal($db, ['capital' => Money::format($c['subscribed']), 'capital_paid' => $c['paid'] !== $c['subscribed'] ? Money::format($c['paid']) : '']);
+                $db->audit('capital.sincronizado', ['capital' => $c['subscribed'], 'realizado' => $c['paid']]);
+                return ['ok' => true, 'warnings' => $w];
+            case 'profits.preview':
+                return Profits::preview($db, $year());
+            case 'profits.post':
+                return Profits::post($db, $year(), $in);
+            case 'profits.undo':
+                return Profits::undo($db, $year(), ($in['date'] ?? '') !== '' ? (string) $in['date'] : null);
 
             // ---------------------------------------------------------------- lançamentos
             case 'entries.list':

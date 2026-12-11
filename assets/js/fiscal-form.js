@@ -36,6 +36,10 @@ export function fillPublished(form, pub) {
   // v0.16: limites do Código das Sociedades Comerciais
   ['audit_turnover_cents', 'legal_reserve_min_lda_cents', 'legal_reserve_min_sa_cents'].forEach((k) => { if (pub[k] !== undefined) fill(k, money(pub[k])); });
   if (pub.audit_employees !== undefined) fill('audit_employees', String(pub.audit_employees));
+  // v0.19: reserva legal, dividendos e entradas de capital
+  ['legal_reserve_capital_bp', 'legal_reserve_profit_bp', 'dividend_min_bp', 'deferral_max_lda_bp', 'deferral_max_sa_bp'].forEach((k) => { if (pub[k] !== undefined) fill(k, String(pub[k] / 100).replace('.', ',')); });
+  ['quota_min_cents', 'share_min_cents'].forEach((k) => { if (pub[k] !== undefined) fill(k, money(pub[k])); });
+  ['dividend_due_days', 'deferral_years_lda'].forEach((k) => { if (pub[k] !== undefined) fill(k, String(pub[k])); });
   // v0.18: TEU (REMPE); os campos só existem nas empresas que estão ou estiveram no REMPE
   ['teu_rate_bp', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp', 'teu_pos_min_share_bp'].forEach((k) => { if (pub[k] !== undefined) fill(k, String(pub[k] / 100).replace('.', ',')); });
   if (pub.teu_micro_exempt_cents !== undefined) fill('teu_micro_exempt_cents', money(pub.teu_micro_exempt_cents));

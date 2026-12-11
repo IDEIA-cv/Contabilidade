@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 18;
+    public const SCHEMA_VERSION = 19;
 
     public PDO $pdo;
     public string $path;
@@ -239,6 +239,17 @@ final class Db
             $add('payroll_items', ['prorate' => 'INTEGER NOT NULL DEFAULT 1', 'min_base_bp' => 'INTEGER']);
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             Payroll::migrateV18($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 19) {
+            // v19: sócios e capital, aplicação de resultados, marca de parte relacionada nos terceiros e as subcontas de
+            // sócios do SNCRF que faltavam (253, 262, 263, 265; só acrescenta, não mexe nas existentes).
+            $have = array_column($this->all('PRAGMA table_info(third_parties)'), 'name');
+            if (!in_array('related', $have, true)) {
+                $this->pdo->exec('ALTER TABLE third_parties ADD COLUMN related INTEGER NOT NULL DEFAULT 0');
+            }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            Partners::migrateV19($this);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

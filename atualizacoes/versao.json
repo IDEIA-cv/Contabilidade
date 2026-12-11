@@ -1,13 +1,14 @@
 {
-  "versao": "0.18.0",
+  "versao": "0.19.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Importante para empresas no REMPE (micro e pequenas empresas): o programa passa a calcular, lançar e lembrar o Tributo Especial Unificado (TEU) de cada trimestre.",
+  "resumo": "Para sociedades (Lda, unipessoal, S.A.): registo de sócios, capital e aplicação de resultados com a reserva legal e os dividendos, conforme o Código das Sociedades Comerciais.",
   "novidades": [
-    "Novo ecrã \"Apuramento do TEU\" (Relatórios): 4% do volume de negócios de cada trimestre, sem deduzir descontos, com as notas de crédito, o incentivo POS, a redução dos 2 primeiros anos e a isenção da micro empresa",
-    "Lançar e pagar o TEU (contas 681 e 2441); se o valor mudar depois do lançamento, o programa avisa e corrige com estorno",
-    "Prazos do TEU no Calendário (último dia útil de abril, julho, outubro e janeiro) e a declaração anual da micro isenta em janeiro",
-    "No Painel, o indicador \"TEU do trimestre\" substitui o do IVA nas empresas no REMPE; dados do REMPE (certidão da Pró-Empresa, constituição, POS) no ecrã do TEU"
+    "Novo ecrã \"Sócios, capital e lucros\" (Contabilidade): sócios com quotas ou ações e avisos dos mínimos legais (quota de 100$, ação de 1.000$, entradas por realizar)",
+    "Capital subscrito e realizado calculado pela contabilidade (51, 261, 262) e operações de capital: subscrição, realização de entradas e incorporação de reservas",
+    "Aplicação de resultados depois de fechar o exercício: cobre prejuízos, calcula a reserva legal (1/20 do lucro até 1/5 do capital), não deixa distribuir abaixo dos limites (arts. 40.º e 254.º) e propõe metade do lucro em dividendos, divididos por sócio",
+    "Dividendos por pagar no Calendário (30 dias depois da deliberação); movimentos com sócios e partes relacionadas, com o documento escrito em falta nas sociedades unipessoais",
+    "Plano de contas: 253 Suprimentos, 262 Quotas não liberadas, 263 Adiantamentos por conta de lucros e 265 Lucros disponíveis (a confirmar com o contabilista)"
   ],
   "minima_correta": {},
   "etapas_dias": 0

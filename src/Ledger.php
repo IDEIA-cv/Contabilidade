@@ -222,6 +222,9 @@ final class Ledger
             'phone' => $d['phone'] ?? null,
             'account' => ($d['account'] ?? '') !== '' ? $d['account'] : null,
         ];
+        if (array_key_exists('related', $d)) {
+            $row['related'] = in_array($d['related'], [true, 1, '1', 'true', 'on'], true) ? 1 : 0; // v19: sócio / parte relacionada
+        }
         $selfId = !empty($d['id']) ? (int) $d['id'] : 0;
         if ($selfId && !$db->value('SELECT 1 FROM third_parties WHERE id = ?', [$selfId])) {
             throw new UserError('Terceiro não encontrado.');
@@ -319,6 +322,10 @@ final class Ledger
         if ($source === 'cmvmc') {
             return ['kind' => 'inventario', 'label' => 'Apuramento do CMVMC', 'path' => 'exercicios',
                 'message' => 'Este lançamento é um apuramento do custo das mercadorias vendidas. Anule-o em Exercícios e fecho → Inventário.'];
+        }
+        if ($source === 'resultados') {
+            return ['kind' => 'resultados', 'label' => 'Aplicação de resultados', 'path' => 'socios',
+                'message' => 'Este lançamento é a aplicação de resultados deliberada em assembleia. Anule-a em Sócios, capital e lucros → Aplicação de resultados.'];
         }
         if (in_array($source, ['fecho', 'abertura'], true)) {
             return ['kind' => $source, 'label' => $source === 'fecho' ? 'Fecho do exercício' : 'Abertura do exercício', 'path' => 'exercicios',
