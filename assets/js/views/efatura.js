@@ -17,7 +17,6 @@ export async function render(ctx) {
     <div class="page-head"><div><h1>Fatura eletrónica (e-Fatura)</h1>
       <p class="muted">Comunicação dos documentos de venda à DNRE pela plataforma e-Fatura de Cabo Verde, segundo o manual técnico v11.0 e o XSD oficial.</p></div>
       <div class="toolbar">${ov.enabled ? `<span class="badge good">Ativa · ${esc(ov.repositories[ov.settings.repo])}</span>` : '<span class="badge warn">Não ativa</span>'}</div></div>
-    <nav class="tabs" aria-label="Secções da e-Fatura">${TABS.map(([k, l]) => `<a href="#/${cpath('efatura' + (k ? '/' + k : ''))}" class="${k === tab ? 'active' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
     <div id="tab"></div>`;
   const box = ctx.view.querySelector('#tab');
   if (tab === 'configurar') return renderSettings(box, ov, ctx);
