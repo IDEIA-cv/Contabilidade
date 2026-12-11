@@ -92,6 +92,9 @@ final class Stats
             $kpi('mfl', 'Meios financeiros líquidos', $cur['tesouraria'][$to - 1], $prev ? $prev['tesouraria'][$to - 1] : null, 'Classe 1 no fim do período'),
             $kpi('iva', 'IVA apurado no período', $vat['resultado'], null, $vat['resultado'] >= 0 ? 'A pagar' : 'A recuperar'),
         ];
+        if (Regime::isRempe($db, date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $to))))) {
+            $kpis = array_values(array_filter($kpis, static fn($k) => $k['key'] !== 'iva')); // v0.17: no REMPE não há IVA a apurar
+        }
         return [
             'year' => $year, 'to' => $to, 'has_previous' => $hasPrev,
             'kpis' => $kpis,

@@ -144,6 +144,13 @@ Fase 1 da [análise do Código Comercial e do Código das Sociedades Comerciais]
 - Limites do CSC como regras com data (pacote `cv-sociedades-2019`, por confirmar pelo contabilista); novo tipo de parâmetro "número inteiro".
 - Próximo: fase 2 (aplicação de resultados, reserva legal, sócios, subcontas 26/25), com esquema novo combinado com a fase B1 do Pessoal.
 
+## Feito — versão 0.17.0 (REMPE, fase 1: faturar certo)
+
+Fase 1 do plano do REMPE ([docs/26](26-rempe.md)), sem mudar o esquema (v18).
+- Regime fiscal com data (`src/Regime.php`): mudar de regime a partir de uma data, com verificação dos documentos já emitidos e desfazer.
+- No REMPE: faturas sem IVA com o motivo 20 "Tributo Especial Unificado" (bloqueio na emissão e na e-Fatura), código TEU proposto, IVA das compras para o gasto, salários sem INPS da entidade, sem aviso de IVA, sem IRPC e sem indicador de IVA no Painel.
+- Próximo: v0.18.0, cálculo, lançamento e prazos do TEU.
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

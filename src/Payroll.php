@@ -528,7 +528,7 @@ final class Payroll
         }
         // regras em vigor no último dia do mês processado (e não na data de hoje): dezembro processado em janeiro usa as de dezembro
         $emp = FiscalParams::rate($db, 'inps_employee_bp', $last);
-        $er = FiscalParams::rate($db, 'inps_employer_bp', $last);
+        $er = self::employerRate($db, $last);
         $staff = $db->all('SELECT * FROM employees WHERE active = 1 AND (start_date IS NULL OR start_date <= ?) AND (end_date IS NULL OR end_date >= ?) ORDER BY name', [$last, $first]);
         if (!$staff) {
             throw new UserError('Não há trabalhadores ativos neste mês. Registe-os primeiro em Pessoal → Trabalhadores.');
@@ -782,12 +782,22 @@ final class Payroll
      * Estado do assistente dos Parâmetros fiscais do Pessoal: o que falta (taxas de INPS, tabela de IRPS, salário mínimo),
      * se o utilizador escolheu "Fazer mais tarde" nesta empresa (não volta a abrir sozinho) e se pode gravar (administrador).
      */
+    /**
+     * Taxa de INPS da entidade empregadora em vigor numa data. No REMPE é 0: essa contribuição está incluída no Tributo
+     * Especial Unificado (art. 24.º, n.º 3 da Lei n.º 70/VIII/2014); a do trabalhador e o IRPS continuam.
+     */
+    public static function employerRate(Db $db, string $date): int
+    {
+        return Regime::isRempe($db, $date) ? 0 : FiscalParams::rate($db, 'inps_employer_bp', $date);
+    }
+
     public static function setupStatus(Db $db): array
     {
         $fp = FiscalParams::all($db);
-        $missing = array_values(array_filter(['inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents'], static fn($k) => $fp[$k]['value'] === null));
+        $keys = Regime::isRempe($db) ? ['inps_employee_bp', 'irps_table', 'min_wage_cents'] : ['inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents'];
+        $missing = array_values(array_filter($keys, static fn($k) => $fp[$k]['value'] === null));
         return ['missing' => $missing, 'needed' => (bool) array_intersect($missing, ['inps_employee_bp', 'inps_employer_bp', 'irps_table']),
-            'later' => $db->meta('payroll_setup_later') !== null, 'can_save' => !Auth::enabled() || Auth::role() === 'admin'];
+            'later' => $db->meta('payroll_setup_later') !== null, 'can_save' => !Auth::enabled() || Auth::role() === 'admin', 'rempe' => Regime::isRempe($db)];
     }
 
     // ------------------------------------------------------------------ simulador
@@ -815,7 +825,7 @@ final class Payroll
         if ($mode === 'taxa' && ($rate === '' || !is_numeric($rate) || (float) $rate < 0 || (float) $rate > 100)) {
             throw new UserError('Indique a taxa de IRPS (entre 0 e 100%).');
         }
-        $run = ['inps_employee_bp' => FiscalParams::rate($db, 'inps_employee_bp', $date), 'inps_employer_bp' => FiscalParams::rate($db, 'inps_employer_bp', $date),
+        $run = ['inps_employee_bp' => FiscalParams::rate($db, 'inps_employee_bp', $date), 'inps_employer_bp' => self::employerRate($db, $date),
             'irps_table' => $mode === 'tabela' ? FiscalParams::irpsTable($db, $date) : null];
         $e = ['name' => 'a simulação', 'irps_mode' => $mode, 'irps_bp' => $mode === 'taxa' ? (int) round((float) $rate * 100) : 0];
         $items = [];
@@ -897,7 +907,7 @@ final class Payroll
         }
         $last = date('Y-m-t', strtotime(sprintf('%04d-%02d-01', (int) $r['year'], (int) $r['month'])));
         $emp = FiscalParams::rate($db, 'inps_employee_bp', $last);
-        $er = FiscalParams::rate($db, 'inps_employer_bp', $last);
+        $er = self::employerRate($db, $last);
         $needsTable = (bool) array_filter($r['lines'], static fn($l) => $l['irps_mode'] === 'tabela' && !(int) $l['irps_manual']);
         $table = $needsTable ? FiscalParams::irpsTable($db, $last) : FiscalParams::get($db, 'irps_table', $last);
         return $db->transaction(static function () use ($db, $id, $r, $emp, $er, $table) {

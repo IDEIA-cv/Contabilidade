@@ -212,7 +212,9 @@ async function renderEditor({ view, query }, doc) {
   const isNote = type === 'NC' || type === 'ND';
   const curCust = custs.find((c) => String(c.id) === String(d.third_party ?? query.party));
   const vats = saleVats();
-  const defVat = vats.find((v) => Number(v.rate_bp) > 0)?.code || vats[0]?.code;
+  // v0.17: empresa no REMPE: as linhas propõem "TEU" (sem IVA, motivo 20) em vez da taxa normal
+  const rempe = state.info?.regime === 'rempe' && vats.some((v) => v.code === 'TEU');
+  const defVat = rempe ? 'TEU' : (vats.find((v) => Number(v.rate_bp) > 0)?.code || vats[0]?.code);
   const isGuide = type === 'GE' || type === 'GT';
 
   view.innerHTML = `
@@ -305,7 +307,7 @@ async function renderEditor({ view, query }, doc) {
     tr.innerHTML = `
       <td data-label="Artigo">${l.line_type === 'D' ? '<span class="badge warn">Dedução de adiantamento</span><input name="item" type="hidden" value="">' : `<input name="item" list="dl-items" aria-label="Artigo" value="${esc(item ? `${item.code} — ${item.name}` : (l.code || ''))}" placeholder="Pesquisar artigo" autocomplete="off">`}</td>
       <td data-label="Descrição"><input name="description" aria-label="Descrição" value="${esc(l.description || '')}">
-        <select name="exemption" aria-label="Motivo de isenção" class="exempt">${exemptOpts(l.exemption)}</select></td>
+        <select name="exemption" aria-label="Motivo de isenção" class="exempt">${exemptOpts(l.exemption || ((l.vat_code || defVat) === 'TEU' ? '20' : ''))}</select></td>
       <td data-label="Qtd."><input name="qty" aria-label="Quantidade" class="num" inputmode="decimal" value="${esc(l.qty_milli ? qtyText(l.qty_milli) : '1')}"></td>
       <td data-label="Preço s/ IVA"><input name="price" aria-label="Preço sem IVA" class="num" inputmode="decimal" value="${l.price_cents !== undefined ? money(l.price_cents) : ''}"></td>
       <td data-label="Desc. %"><input name="discount" aria-label="Desconto em percentagem" class="num" inputmode="decimal" value="${l.discount_bp ? (l.discount_bp / 100).toString().replace('.', ',') : ''}"></td>
@@ -319,11 +321,14 @@ async function renderEditor({ view, query }, doc) {
       tr.dataset.itemId = it.id; tr.dataset.account = it.account || ''; tr.dataset.unit = it.unit;
       q('description').value = it.name;
       q('price').value = money(it.price_cents);
-      q('vat_code').value = it.vat_code || defVat;
-      q('exemption').value = it.exemption || '';
+      const itRate = Number(vats.find((v) => v.code === it.vat_code)?.rate_bp || 0);
+      const useTeu = rempe && (!it.vat_code || itRate > 0);
+      q('vat_code').value = useTeu ? 'TEU' : (it.vat_code || defVat);
+      q('exemption').value = useTeu ? '20' : (it.exemption || '');
       recalc();
       q('qty').select();
     });
+    q('vat_code').addEventListener('change', () => { if (q('vat_code').value === 'TEU' && !q('exemption').value) q('exemption').value = '20'; });
     q('price').addEventListener('blur', () => { const c = toCents(q('price').value); if (!Number.isNaN(c) && q('price').value) q('price').value = money(c); });
     tr.querySelectorAll('input, select').forEach((i) => i.addEventListener('input', recalc));
     tr.querySelector('[data-del]').onclick = () => { tr.remove(); if (!tbody.children.length) addLine(); recalc(); };

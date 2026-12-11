@@ -365,6 +365,9 @@ final class Efatura
             }
             $lineData[] = [$l, $unit, $exCode];
         }
+        foreach (Regime::saleProblems($db, $d) as $p) {
+            $missing[] = "Empresa no REMPE: {$p} (as faturas não levam IVA e usam o motivo 20, Tributo Especial Unificado).";
+        }
         if (in_array($d['type'], ['NC', 'ND'], true)) {
             if (!isset(self::ISSUE_REASONS[(string) $d['issue_reason']])) {
                 $missing[] = 'Motivo de emissão da nota (artigo 65.º do CIVA) — escolha-o no documento.';

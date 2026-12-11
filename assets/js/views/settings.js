@@ -114,7 +114,8 @@ async function company({ view }) {
       <div class="card"><h2>Dados da empresa</h2><div class="form" id="f">
         <label class="wide">Nome<input name="name" value="${esc(info.name || '')}"></label>
         <label>NIF<input name="nif" class="mono" maxlength="9" value="${esc(info.nif || '')}"></label>
-        <label>Regime<select name="regime"><option value="contabilidade_organizada" ${info.regime === 'contabilidade_organizada' ? 'selected' : ''}>Contabilidade organizada</option><option value="rempe" ${info.regime === 'rempe' ? 'selected' : ''}>REMPE</option></select></label>
+        <div><span class="small muted">Regime fiscal</span><div><b>${esc(info.regime_info?.name || '')}</b>${info.regime_info?.category ? ` · ${esc(info.regime_info.categories[info.regime_info.category])}` : ''}${info.regime_info?.since ? ` <span class="small muted">desde ${fmtDate(info.regime_info.since)}</span>` : ''}</div>
+          <button type="button" class="link-btn" id="regime-btn" data-admin>Mudar de regime</button></div>
         <label class="wide">Morada<input name="address" value="${esc(info.address || '')}"></label>
         <label>Cidade<input name="city" value="${esc(info.city || '')}"></label>
         <label>Telefone<input name="phone" value="${esc(info.phone || '')}"></label>
@@ -175,6 +176,7 @@ async function company({ view }) {
       company({ view });
     } catch (err) { toast(err, 'bad'); }
   };
+  view.querySelector('#regime-btn').onclick = () => regimeDialog(info.regime_info, () => company({ view }));
   view.querySelector('#fp-save').onclick = async () => {
     try { await api.post('fiscal.save', fiscalFormData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); company({ view }); } catch (err) { toast(err, 'bad'); }
   };
@@ -315,6 +317,10 @@ async function irpcCard(box, fy, q = {}) {
   let p;
   try { p = await api.get('irpc.preview', { year: y, ...q }); } catch (err) { window.IdeiaBug?.notify(err); box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
   const open = fy && fy.status === 'aberto';
+  if (p.rempe) {
+    box.innerHTML = `<h2>Estimativa de IRPC · ${y}</h2><p class="muted">Em ${y} a empresa está no REMPE: não há IRPC. O Tributo Especial Unificado substitui o IRPC, o IVA e o INPS da entidade (art. 24.º da Lei n.º 70/VIII/2014).</p>`;
+    return;
+  }
   box.innerHTML = `<h2>Estimativa de IRPC · ${y}</h2>
     <p class="small muted">Resultado antes de impostos, mais acréscimos e menos deduções fiscais que indicar, multiplicado pela taxa definida em Parâmetros fiscais. Não calcula derrama, tributações autónomas, benefícios nem reporte de prejuízos: confirme com o contabilista.</p>
     ${p.posted ? `<div class="alert good">Estimativa lançada: <a href="#/${cpath('lancamento/' + p.posted.id)}">${esc(p.posted.journal)}/${p.posted.number}</a>. Para a refazer, estorne esse lançamento.</div>` : ''}
@@ -410,3 +416,54 @@ async function fiscalRulesCard(box, reload) {
   });
 }
 
+
+
+/** Mudar de regime fiscal a partir de uma data (v0.17): contabilidade organizada ou REMPE. */
+function regimeDialog(ri, done) {
+  const hist = ri.history || [];
+  const exclusions = [
+    'capital do Estado ou de outras entidades públicas',
+    'capital de empresas que não são micro ou pequenas empresas, ou participação no capital dessas empresas',
+    'filial ou sucursal de empresa com sede no estrangeiro',
+    'atividade financeira, bancária ou parabancária',
+    'sócio com mais de 10% de outra empresa fora do REMPE, ou administrador de outra empresa com fins lucrativos',
+    'cooperativa, ou empresa licenciada no Centro Internacional de Negócios',
+  ];
+  const { el } = modal({
+    title: 'Regime fiscal',
+    body: `<p class="small muted">Os documentos, salários e apuramentos de cada data usam o regime em vigor nessa data. Mudar de regime não altera nada do que já foi feito.</p>
+      ${hist.length ? `<table class="small"><thead><tr><th>Desde</th><th>Regime</th></tr></thead><tbody>${hist.map((h) => `<tr><td>${h.since ? fmtDate(h.since) : 'o início'}</td><td>${esc(h.name)}${h.category ? ' · ' + esc(ri.categories[h.category]) : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="form" style="margin-top:10px">
+        <label>Novo regime<select name="regime">${Object.entries(ri.names).map(([k, v]) => `<option value="${k}" ${k !== ri.regime ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <label>A partir de<input type="date" name="from" value="${new Date().getFullYear()}-01-01"></label>
+        <label class="rempe-only">Categoria<select name="category">${Object.entries(ri.categories).map(([k, v]) => `<option value="${k}" ${k === ri.category ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <div class="wide rempe-only small"><p>No REMPE (Lei n.º 70/VIII/2014) as faturas não levam IVA e indicam "Tributo Especial Unificado", o IVA das compras não é dedutível e os salários não calculam o INPS da entidade. A empresa tem de estar certificada pela Pró-Empresa.</p>
+          <p class="muted">Ficam de fora do REMPE (art. 2.º, n.º 2) as empresas com:</p><ul>${exclusions.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+          <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="confirm" value="1"> Confirmo que nenhuma destas situações se aplica à empresa</label></div>
+        <p class="wide small muted organizada-only">Ao sair do REMPE a empresa fica pelo menos 5 anos em contabilidade organizada (art. 34.º). Reveja os códigos de IVA dos artigos e as taxas de INPS da entidade em Parâmetros fiscais.</p>
+      </div>`,
+    actions: [
+      { label: 'Cancelar' },
+      ...(hist.length > 1 ? [{ label: 'Desfazer a última mudança', onClick: async () => {
+        if (!(await confirmDialog('Desfazer a última mudança de regime?', 'A empresa volta ao regime anterior a partir dessa data.', 'Desfazer'))) return false;
+        await api.post('regime.undo', {}); toast('Mudança desfeita.', 'good'); await refreshInfo(); done();
+      } }] : []),
+      { label: 'Mudar de regime', primary: true, onClick: async (box) => {
+        const f = formData(box);
+        if (f.regime === 'rempe' && !f.confirm) throw new Error('Confirme que nenhuma das exclusões do REMPE se aplica à empresa.');
+        await api.post('regime.change', f);
+        resetSalesMeta(); resetPurchasesMeta();
+        toast('Regime alterado.', 'good');
+        await refreshInfo();
+        done();
+      } },
+    ],
+  });
+  const sel = el.querySelector('[name=regime]');
+  const show = () => {
+    el.querySelectorAll('.rempe-only').forEach((x) => { x.hidden = sel.value !== 'rempe'; });
+    el.querySelectorAll('.organizada-only').forEach((x) => { x.hidden = sel.value === 'rempe'; });
+  };
+  sel.onchange = show;
+  show();
+}

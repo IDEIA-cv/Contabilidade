@@ -151,7 +151,8 @@ final class Calendar
                     $done[$m] = true;
                 }
             }
-            $open = array_values(array_filter($moved, static fn($m) => !isset($done[$m])));
+            // v0.17: meses em que a empresa estava no REMPE não têm apuramento de IVA (o TEU substitui o IVA)
+            $open = array_values(array_filter($moved, static fn($m) => !isset($done[$m]) && !Regime::isRempe($db, date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $m))))));
             sort($open);
             // períodos seguidos: 1,2,3 → "01 a 03/2026"
             $groups = [];
