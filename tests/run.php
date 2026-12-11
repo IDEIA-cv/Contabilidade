@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+// só pela linha de comandos: num servidor web (ex.: XAMPP) este ficheiro não pode ser chamado pelo browser
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * Executor de testes sem dependências: php tests/run.php [filtro]
  * Cada ficheiro tests/unit/*Test.php devolve um array ['nome do teste' => callable].

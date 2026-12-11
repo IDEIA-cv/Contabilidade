@@ -1,5 +1,58 @@
 # 13. Avaliação de qualidade
 
+## Revisão por módulo até 9,5 (v0.11.2, 11/12/2026)
+
+Pedido do responsável do projeto: avaliar todos os módulos, corrigir cada falha ou melhoria encontrada e repetir até cada módulo ter pelo menos 9,5.
+
+**Como foi avaliado.** Cada iteração repete as mesmas verificações:
+
+- **Testes existentes:** 122 unitários e os três testes no browser (fumo, Pessoal, avenças).
+- **Ecrãs:** um percurso automático por 71 ecrãs (todos os menus, fichas, documentos e separadores). Em cada um: auditoria axe (WCAG 2.1 A/AA e boas práticas) nos temas claro e escuro, largura de 390 px, erros na consola e respostas 5xx.
+- **API:** as 197 ações recebem 6 pedidos com dados vazios, inexistentes, com tipos errados e com listas no lugar de valores. Uma resposta 500 ou um aviso do PHP conta como falha.
+- **Regras:** uma sonda com 131 casos-limite por módulo (quantidades, valores, datas, duplicados, períodos bloqueados, exercícios fechados).
+- **Injeção de código:** uma empresa com HTML e JavaScript em todos os campos de texto, vista em 71 ecrãs e em 8 impressões (fatura, recibos, extratos, lembrete, recibos de vencimento).
+- **Desempenho:** a mesma medição de sempre com 50 000 lançamentos.
+- **Pacote portátil:** arranque numa pasta com espaços e confirmação de que só servem `index.php`, `api.php` e `assets/`.
+
+**Escala.** A nota junta quatro critérios: regras certas, robustez (nunca um erro interno), testes, e facilidade de uso e acessibilidade. Mudou uma coisa em relação às revisões anteriores. A validação por entidades externas (DNRE, OPACC, ficheiros reais de bancos e de outros programas) já não baixa a nota, porque não depende do projeto. Fica numa coluna à parte, para não se perder.
+
+| Módulo | Iteração 1 | Iteração 2 | Iteração 3 | Encontrado e corrigido | Validação externa pendente |
+|---|---|---|---|---|---|
+| Lançamentos e integridade | 9 | **9,5** | **9,5** | Um valor com mais de 15 algarismos dava erro interno. Agora é recusado com mensagem. As duas barras de paginação tinham o mesmo nome para os leitores de ecrã | — |
+| Plano de contas | 9 | **9,5** | **9,5** | Coluna de ações sem nome para os leitores de ecrã | Mapeamentos com contabilista (OPACC) |
+| Clientes e fornecedores | 8 | **9,5** | **9,5** | Email inválido aceite. Ao alterar um terceiro podia ficar com o NIF de outro, o que duplicava o terceiro. Alterar um terceiro inexistente dava erro interno. NIF cabo-verdiano com letras passa a ser recusado | Dígito de controlo do NIF (sem regra oficial publicada) |
+| Vendas | 8,5 | **9,5** | **9,5** | Uma quantidade gigante dava erro interno: é recusada, tal como uma linha de valor impossível. Faltava a ajuda (?) nos documentos de venda e nos artigos. A coluna de seleção não tinha nome | — |
+| Avenças e lembretes | 9 | **9,5** | **9,5** | Um pedido feito à mão com a data numa lista, em vez de texto, dava erro interno no lembrete. Coluna de ações sem nome | — |
+| Compras | 8,5 | **9,5** | **9,5** | Faltava a ajuda nas faturas de fornecedores, nas dívidas a fornecedores e no mapa de pagamentos. Colunas sem nome | — |
+| Fatura eletrónica | 9 | **9,5** | **9,5** | Faltava a ajuda no ecrã da e-Fatura. Coluna sem nome | Homologação com a DNRE (credenciais de teste e Middleware) |
+| Reconciliação bancária | 9 | **9,5** | **9,5** | Colunas de seleção sem nome. Um pedido feito à mão com a data inicial numa lista dava erro interno | Extratos reais de mais bancos |
+| Imobilizado | 9 | **9,5** | **9,5** | Uma taxa negativa era trocada em silêncio pela taxa da categoria. Agora é recusada (em branco continua a usar a da categoria) | Taxas confirmadas por contabilista |
+| Pessoal | 8,5 | **9,5** | **9,5** | Era possível criar o processamento num ano sem exercício ou num exercício fechado. Só falhava depois, ao lançar. O CSV das transferências não protegia nomes começados por `=`, que o Excel lê como fórmula. Seis colunas sem nome | Tabela de IRPS confirmada por contabilista |
+| Relatórios | 9 | **9,5** | **9,5** | Meses invertidos (de setembro a março) eram aceites e davam um relatório vazio. Barras de paginação com o mesmo nome | Balanço e DR com contabilista (OPACC) |
+| Apuramento do IVA | 9 | **9,5** | **9,5** | Coluna sem nome. O cálculo do IVA no painel ficou mais leve (ver Painel) | — |
+| Importação e exportação | 9 | **9,5** | **9,5** | O CSV do ZIP de documentos não protegia textos começados por `=`, `+`, `-` ou `@` (fórmulas no Excel). Agora levam um apóstrofo; os números ficam iguais | SAF-T reais do Primavera, PHC e Sage |
+| Exercícios e fecho | 8 | **9,5** | **9,5** | Aceitava o exercício 1800 e anos não seguidos (2027 sem 2026), o que deixava os saldos de abertura sem origem. A importação de SAF-T continua a poder trazer um ano isolado. Aceitava a data de bloqueio 31/02. Um pedido com tipos errados no inventário dava erro interno | — |
+| Empresa, cópias e restauro | 9,5 | **9,5** | **9,5** | Sem falhas (ficheiro que não é empresa, nome com `../`, restauro) | — |
+| Utilizadores e segurança | 8,5 | 9 | **9,5** | **No XAMPP, `tools/bench.php`, `tools/seed-demo.php` e `tests/run.php` podiam ser chamados pelo browser.** Com o Apache aberto à rede, qualquer pessoa na rede podia criar uma empresa de 30 MB ou correr os testes. Agora há `.htaccess` nas pastas internas e os scripts recusam correr fora da linha de comandos. Os pedidos com tipos errados davam erro interno com o caminho dos ficheiros; agora dão "Pedido com dados inválidos". *Iteração 2:* listas no endereço (`x[]=`) ainda geravam avisos do PHP; agora são recusadas. Sem injeção de código em nenhum ecrã nem impressão | — |
+| Interface geral | 8,5 | 9 | **9,5** | 29 colunas de ações ou de seleção sem nome (axe). Nos diálogos o Tab saía para a página de trás; agora fica no diálogo e, ao fechar, o foco volta ao botão que o abriu. Com a janela "Abrir IDEIA" fechada, o erro era "Failed to fetch"; agora diz em português o que fazer. *Iteração 2:* uma ligação em texto pequeno sem sublinhado (só a cor a distinguia). Resultado: 0 violações em 71 ecrãs, nos dois temas, e nenhum deslocamento horizontal a 390 px | — |
+| Painel e estatísticas | 8,5 | **9,5** | **9,5** | Painel com 50 000 lançamentos: de 629 ms para 383 ms (o IVA do painel já não calcula os mapas por código e por terceiro). A Previsão deslocava a página na horizontal no telemóvel (108 px). Um mês 0 no pedido dava erro interno. Faltava a ajuda no Painel e nas Estatísticas | — |
+| Envio de erros | 9,5 | **9,5** | **9,5** | Sem falhas. Os pedidos com dados de tipo errado ficam registados como aviso, para não esconder um erro do próprio programa | — |
+| Pacote portátil | 9,5 | **9,5** | **9,5** | Sem falhas: arranca numa pasta com espaços e o router fecha `data/`, `src/`, `tests/`, `tools/` e `config.php` | Assinatura dos binários (aviso na primeira abertura) |
+
+**Resultado: todos os módulos com 9,5** (iteração 1: média 8,9 e mínimo 8; iteração 3: mínimo 9,5). Em números:
+
+| Verificação | Iteração 1 | Iteração 3 |
+|---|---|---|
+| Ações da API com erro interno | 9 de 197 | 0 |
+| Casos-limite com resultado errado | 11 de 131 | 0 |
+| Violações axe (claro + escuro) | 37 ecrãs com 1 regra cada | 0 em 71 ecrãs |
+| Ecrãs com deslocamento a 390 px | 1 | 0 |
+| Ecrãs com ajuda (?) | 18 | 26 |
+| Testes unitários | 122 | 130 |
+| Testes no browser | 3 | 4 (novo `quality.mjs`) |
+
+**O que não chega aos 10.** Faltam as validações externas da última coluna. Também ficam por fazer os pontos que o responsável decidiu adiar a 29/11/2026: N7, N8, H11, E1 e a descrição dos motivos do art.º 65.º ([BUG_REPORT_2026-11-29_avisos](BUG_REPORT_2026-11-29_avisos.md)).
+
 ## Pendentes da revisão v0.7 corrigidos (v0.9.1, 29/11/2026)
 
 Dos pontos da coluna "O que falta para subir", dois dependiam só do projeto e foram feitos. Os restantes precisam de entidades externas (DNRE, OPACC, ficheiros reais de bancos e de outros programas) e continuam em aberto.

@@ -82,6 +82,10 @@ Esquema v15. Ver [vendas](12-vendas.md#avenças-faturas-recorrentes-v011).
 - Avenças (faturas recorrentes mensais a anuais) geradas em rascunho, sem duplicar, com emissão em lote e aviso no Painel.
 - Lembretes de cobrança aos clientes em atraso em três tons, por email (sem SMTP) ou carta impressa, com registo e aviso no Painel.
 
+## Feito — versão 0.11.2 (revisão de qualidade)
+
+Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](13-avaliacao-qualidade.md).
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

@@ -401,6 +401,9 @@ final class Sales
     /** Cálculo de uma linha: devolve [net, desconto, iva]. */
     public static function lineAmounts(int $qtyMilli, int $price, int $discountBp, int $rateBp): array
     {
+        if (abs((float) $qtyMilli * $price) >= 9.0e17) {
+            throw new UserError('O valor da linha é demasiado grande. Confirme a quantidade e o preço.');
+        }
         $gross = intdiv($qtyMilli * $price + 500, 1000);
         $discount = intdiv($gross * $discountBp + 5000, 10000);
         $net = $gross - $discount;
@@ -779,6 +782,9 @@ final class Sales
         $s = str_replace([' ', ','], ['', '.'], trim($s));
         if ($s === '' || !is_numeric($s)) {
             throw new UserError("Quantidade inválida: {$s}");
+        }
+        if (abs((float) $s) >= 1e9) {
+            throw new UserError("Quantidade demasiado grande: {$s}");
         }
         return (int) round(((float) $s) * 1000);
     }

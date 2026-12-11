@@ -7,7 +7,7 @@ API JSON local, usada pela interface. Pode também ser usada por scripts na mesm
 - URL: `api.php?action=<ação>&c=<empresa>&…`
 - Ações de leitura aceitam **GET**; as restantes exigem **POST** com o cabeçalho `X-Requested-With: IDEIA`.
 - Corpo do POST: JSON (`Content-Type: application/json`) ou `multipart/form-data` (envio de ficheiros, campo `file`; os campos `map` e `options` podem vir como texto JSON).
-- Resposta: `{"ok": true, "data": …}` ou `{"ok": false, "error": "mensagem"}` com HTTP 400 (erro de utilizador) ou 500 (erro interno, registado com `error_log`).
+- Resposta: `{"ok": true, "data": …}` ou `{"ok": false, "error": "mensagem"}` com HTTP 400 (erro de utilizador) ou 500 (erro interno, registado com `error_log`). Desde a v0.11.2, parâmetros com o tipo errado (ex.: uma lista `x[]=` no endereço, ou uma lista onde se espera uma data) respondem 400 "Pedido com dados inválidos." em vez de erro interno, e `from` e `to` fora de 1–12 passam ao valor por omissão; `from` maior do que `to` é recusado.
 - Ações de descarga devolvem o ficheiro diretamente (`Content-Disposition: attachment`, ou `inline` para páginas HTML de impressão, servidas com uma Content-Security-Policy restrita).
 - Com utilizadores ativos, as ações exigem sessão iniciada e o perfil adequado (ver [Permissões](#permissões)).
 - Parâmetros comuns: `c` (id da empresa), `year` (exercício), `from` e `to` (meses 1–12).

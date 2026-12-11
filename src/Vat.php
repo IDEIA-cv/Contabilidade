@@ -81,18 +81,26 @@ final class Vat
         });
     }
 
-    public static function settlement(Db $db, int $year, int $from, int $to): array
+    /** $detail = false: só os totais (o painel não precisa dos mapas por código e por terceiro, que são as consultas mais pesadas). */
+    public static function settlement(Db $db, int $year, int $from, int $to, bool $detail = true): array
     {
-        $sum = static fn(string $acc) => (int) $db->value(
-            "SELECT COALESCE(SUM(debit_cents - credit_cents), 0) FROM v_movements
-             WHERE fiscal_year = ? AND account LIKE ? AND month BETWEEN ? AND ? AND journal_kind = 'normal' AND COALESCE(entry_description,'') NOT LIKE 'Apuramento de IVA%'",
-            [$year, $acc . '%', $from, $to]
+        $t = $db->one(
+            "SELECT COALESCE(SUM(CASE WHEN account LIKE '2433%' THEN debit_cents - credit_cents ELSE 0 END), 0) AS liq,
+                    COALESCE(SUM(CASE WHEN account LIKE '2432%' THEN debit_cents - credit_cents ELSE 0 END), 0) AS ded,
+                    COALESCE(SUM(CASE WHEN account LIKE '2434%' THEN debit_cents - credit_cents ELSE 0 END), 0) AS reg
+             FROM v_movements
+             WHERE fiscal_year = ? AND account LIKE '243%' AND month BETWEEN ? AND ? AND journal_kind = 'normal' AND COALESCE(entry_description,'') NOT LIKE 'Apuramento de IVA%'",
+            [$year, $from, $to]
         );
-        $liquidado = -$sum('2433');
-        $dedutivel = $sum('2432');
-        $regularizacoes = $sum('2434'); // devedor = a favor da empresa
+        $liquidado = -(int) $t['liq'];
+        $dedutivel = (int) $t['ded'];
+        $regularizacoes = (int) $t['reg']; // devedor = a favor da empresa
         $resultado = $liquidado - $dedutivel - $regularizacoes;
 
+        if (!$detail) {
+            return ['year' => $year, 'from' => $from, 'to' => $to, 'liquidado' => $liquidado, 'dedutivel' => $dedutivel,
+                'regularizacoes' => $regularizacoes, 'resultado' => $resultado];
+        }
         $byCode = $db->all(
             "SELECT m.vat_code, v.name, v.rate_bp, v.kind, COUNT(*) AS lines,
                     SUM(COALESCE(m.vat_base_cents, 0)) AS base,

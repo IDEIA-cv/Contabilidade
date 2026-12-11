@@ -58,6 +58,12 @@ final class Api
                 throw new UserError('Esta ação exige POST.');
             }
             $in = $_GET;
+            // o browser nunca manda listas no endereço (?x[]=1): só um pedido feito à mão, que daria avisos do PHP
+            foreach ($in as $v) {
+                if (is_array($v)) {
+                    throw new UserError('Pedido com dados inválidos.');
+                }
+            }
             if ($method === 'POST') {
                 $ct = $_SERVER['CONTENT_TYPE'] ?? '';
                 if (str_starts_with($ct, 'application/json')) {
@@ -93,6 +99,12 @@ final class Api
             self::json(['ok' => true, 'data' => $result]);
         } catch (UserError $e) {
             self::json(['ok' => false, 'error' => $e->getMessage()], 400);
+        } catch (\TypeError $e) {
+            // parâmetros com o tipo errado (ex.: lista onde se espera uma data) só chegam de pedidos feitos à mão;
+            // fica registado como erro para não esconder uma falha do próprio programa
+            error_log('[IDEIA] ' . $e);
+            BugCatcher::notify($e, 'warning', false);
+            self::json(['ok' => false, 'error' => 'Pedido com dados inválidos.'], 400);
         } catch (\Throwable $e) {
             error_log('[IDEIA] ' . $e);
             BugCatcher::notify($e, 'error', false);
@@ -149,6 +161,13 @@ final class Api
         return isset($in[$k]) && $in[$k] !== '' ? (int) $in[$k] : $default;
     }
 
+    /** Mês 1..12 nos parâmetros from/to. Valores que não são meses (ex.: datas noutras ações) ficam com o valor por omissão. */
+    private static function month(array $in, string $k, int $default): int
+    {
+        $v = isset($in[$k]) && is_scalar($in[$k]) && preg_match('/^\d{1,2}$/', (string) $in[$k]) ? (int) $in[$k] : $default;
+        return $v >= 1 && $v <= 12 ? $v : $default;
+    }
+
     private static function upload(string $field = 'file'): array
     {
         $f = $_FILES[$field] ?? null;
@@ -162,8 +181,11 @@ final class Api
     private static function dispatch(string $action, ?Db $db, array $in): mixed
     {
         $year = fn() => self::int($in, 'year', (int) ($db?->value('SELECT MAX(year) FROM fiscal_years') ?? date('Y')));
-        $from = self::int($in, 'from', 1);
-        $to = self::int($in, 'to', 12);
+        $from = self::month($in, 'from', 1);
+        $to = self::month($in, 'to', 12);
+        if ($from > $to) {
+            throw new UserError('O mês inicial não pode ser depois do mês final.');
+        }
 
         switch ($action) {
             case 'ping':

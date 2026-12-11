@@ -386,8 +386,10 @@ await visit(`${c}/pessoal`, '30-pessoal', '#new-emp');
   await page.waitForSelector('.help-panel:not([hidden])');
   if (!(await page.innerText('.help-panel')).includes('ativo')) errors.push('[ajuda] painel do balanço sem o texto esperado');
   await page.screenshot({ path: `${OUT}29-ajuda-balanco.png`, fullPage: false });
-  for (const p of ['lancamentos', 'contas', 'iva', 'exercicios', 'reconciliacao?account=121', 'imobilizado']) {
-    await visit(`${c}/${p}`, '29-ajuda-' + p.split('?')[0], '.help-btn');
+  for (const p of ['lancamentos', 'contas', 'iva', 'exercicios', 'reconciliacao?account=121', 'imobilizado',
+    // v0.11.2: ajuda também nos ecrãs de faturação e gestão
+    'painel', 'vendas', 'vendas/novo?type=FT', 'artigos', 'compras', 'dividas-fornecedores', 'pagamentos', 'efatura', 'estatisticas/racios']) {
+    await visit(`${c}/${p}`, '29-ajuda-' + p.split('?')[0].replace('/', '-'), '.help-btn');
   }
   await page.click('.help-btn');
   await page.click('.help-close');

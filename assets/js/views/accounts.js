@@ -13,7 +13,7 @@ export async function render({ view }) {
         <label>Classe<select id="cls"><option value="">Todas</option>${[1, 2, 3, 4, 5, 6, 7, 8].map((c) => `<option>${c}</option>`).join('')}</select></label>
         <button class="primary" id="new" data-admin>Nova conta</button></div></div>
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th style="width:140px">Código</th><th>Nome</th><th>Tipo</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th style="width:140px">Código</th><th>Nome</th><th>Tipo</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody id="rows"></tbody></table></div></div>`;
   const draw = () => {
     const q = view.querySelector('#q').value.trim().toLowerCase();

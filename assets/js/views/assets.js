@@ -120,7 +120,7 @@ async function renderAsset(ctx, id) {
         ${a.disposal_entry ? `<dt>Abate</dt><dd>${money(a.disposal_value_cents)} · <a href="#/${cpath('lancamento/' + a.disposal_entry.id)}">lançamento ${esc(a.disposal_entry.journal)}/${esc(a.disposal_entry.number)}</a></dd>` : ''}
       </dl></div>
       <div class="card"><h2>Plano de depreciações</h2>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Plano de depreciações"><table><thead><tr><th>Exercício</th><th class="num">Meses</th><th class="num">Depreciação</th><th class="num">Acumuladas</th><th class="num">Valor líquido</th><th></th></tr></thead><tbody>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Plano de depreciações"><table><thead><tr><th>Exercício</th><th class="num">Meses</th><th class="num">Depreciação</th><th class="num">Acumuladas</th><th class="num">Valor líquido</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
         ${a.plan.map((r) => `<tr><td>${r.year}</td><td class="num">${r.months}</td><td class="num">${money(r.amount)}</td><td class="num">${money(r.accum)}</td><td class="num">${money(r.net)}</td>
           <td>${r.posted ? (r.entry_id ? `<a class="badge good" href="#/${cpath('lancamento/' + r.entry_id)}">Lançada</a>` : '<span class="badge good">Lançada</span>') : '<span class="badge">Prevista</span>'}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">No primeiro ano contam os meses desde a entrada em funcionamento; no ano do abate, até ao mês do abate.</p></div>

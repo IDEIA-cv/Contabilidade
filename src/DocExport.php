@@ -131,12 +131,25 @@ final class DocExport
         return rtrim(rtrim(number_format((int) $bp / 100, 2, ',', ''), '0'), ',');
     }
 
+    /**
+     * Texto que o Excel leria como fórmula (=, +, -, @ no início) leva um apóstrofo à frente, para um nome
+     * como "=HYPERLINK(...)" escrito numa ficha não se tornar uma fórmula ao abrir o CSV. Números ficam como estão.
+     */
+    public static function csvCell(mixed $v): string
+    {
+        $v = (string) $v;
+        if ($v !== '' && preg_match('/^[=+\-@\t\r]/', $v) && !preg_match('/^-?[\d.,]+$/', $v)) {
+            return "'" . $v;
+        }
+        return $v;
+    }
+
     /** CSV para o Excel em português: separador ponto e vírgula, UTF-8 com BOM. */
     private static function csv(array $rows): string
     {
         $h = fopen('php://temp', 'w+');
         foreach ($rows as $r) {
-            fputcsv($h, array_map(static fn($v) => (string) $v, $r), ';', '"', '');
+            fputcsv($h, array_map(static fn($v) => self::csvCell($v), $r), ';', '"', '');
         }
         rewind($h);
         $out = "\xEF\xBB\xBF" . stream_get_contents($h);

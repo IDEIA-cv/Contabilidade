@@ -128,10 +128,18 @@ final class Ledger
         }
     }
 
-    public static function createFiscalYear(Db $db, int $year): array
+    /** $allowGap: a importação de SAF-T pode trazer um ano isolado (com saldos de abertura próprios). */
+    public static function createFiscalYear(Db $db, int $year, bool $allowGap = false): array
     {
+        if ($year < 1990 || $year > 2100) {
+            throw new UserError('Indique um ano entre 1990 e 2100.');
+        }
         if ($db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$year])) {
             throw new UserError("O exercício {$year} já existe.");
+        }
+        $range = $db->one('SELECT MIN(year) AS lo, MAX(year) AS hi FROM fiscal_years');
+        if (!$allowGap && $range && $range['hi'] !== null && $year !== (int) $range['hi'] + 1 && $year !== (int) $range['lo'] - 1) {
+            throw new UserError('Os exercícios têm de ser seguidos: crie ' . ((int) $range['hi'] + 1) . ' (ou ' . ((int) $range['lo'] - 1) . ' para registar o ano anterior).');
         }
         $db->insert('fiscal_years', ['year' => $year, 'start_date' => "{$year}-01-01", 'end_date' => "{$year}-12-31"]);
         $db->audit('exercicio.criado', ['year' => $year]);
@@ -148,6 +156,12 @@ final class Ledger
         $fy = $db->one('SELECT * FROM fiscal_years WHERE year = ?', [$year]);
         if (!$fy) {
             throw new UserError('Exercício inexistente.');
+        }
+        if ($until === '') {
+            $until = null;
+        }
+        if ($until !== null && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) || !checkdate((int) substr($until, 5, 2), (int) substr($until, 8, 2), (int) substr($until, 0, 4)))) {
+            throw new UserError('Data de bloqueio inválida.');
         }
         if ($until !== null && ($until < $fy['start_date'] || $until > $fy['end_date'])) {
             throw new UserError('A data de bloqueio tem de estar dentro do exercício.');
@@ -183,10 +197,18 @@ final class Ledger
         if ($name === '') {
             throw new UserError('Indique o nome do terceiro.');
         }
-        $nif = preg_replace('/\D/', '', (string) ($d['nif'] ?? '')) ?? '';
+        $rawNif = trim((string) ($d['nif'] ?? ''));
         $country = strtoupper(trim((string) ($d['country'] ?? 'CV'))) ?: 'CV';
+        if ($country === 'CV' && preg_match('/[A-Za-z]/', $rawNif)) {
+            throw new UserError('O NIF cabo-verdiano só tem algarismos (9 dígitos).');
+        }
+        $nif = preg_replace('/\D/', '', $rawNif) ?? '';
         if ($nif !== '' && $country === 'CV' && strlen($nif) !== 9) {
             throw new UserError('O NIF cabo-verdiano deve ter 9 dígitos.');
+        }
+        $email = trim((string) ($d['email'] ?? ''));
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new UserError("O email \"{$email}\" não parece válido (ex.: nome@empresa.cv).");
         }
         $kind = in_array($d['kind'] ?? 'C', ['C', 'F', 'A', 'O'], true) ? $d['kind'] : 'C';
         $row = [
@@ -196,10 +218,17 @@ final class Ledger
             'address' => $d['address'] ?? null,
             'city' => $d['city'] ?? null,
             'country' => $country,
-            'email' => $d['email'] ?? null,
+            'email' => $email !== '' ? $email : null,
             'phone' => $d['phone'] ?? null,
             'account' => ($d['account'] ?? '') !== '' ? $d['account'] : null,
         ];
+        $selfId = !empty($d['id']) ? (int) $d['id'] : 0;
+        if ($selfId && !$db->value('SELECT 1 FROM third_parties WHERE id = ?', [$selfId])) {
+            throw new UserError('Terceiro não encontrado.');
+        }
+        if ($selfId && $nif !== '' && $db->value('SELECT 1 FROM third_parties WHERE nif = ? AND kind = ? AND id <> ?', [$nif, $kind, $selfId])) {
+            throw new UserError('Já existe um terceiro deste tipo com este NIF.');
+        }
         if (!empty($d['id'])) {
             $sets = implode(',', array_map(static fn($k) => "$k = ?", array_keys($row)));
             $db->run("UPDATE third_parties SET $sets WHERE id = ?", [...array_values($row), (int) $d['id']]);

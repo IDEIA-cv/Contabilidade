@@ -75,7 +75,7 @@ export async function render({ view, params, query }) {
     const r = await api.get('reports.ledger', { year: y, account: q.account, from: q.from, to: q.to, limit: LIMIT, offset });
     if (r.total_rows > LIMIT) fullTable = async () => table(await api.get('reports.ledger', { year: y, account: q.account, from: q.from, to: q.to }));
     const nav = pager(r.total_rows, r.offset, LIMIT, 'movimentos');
-    out.innerHTML = `<h2>${esc(r.account)} ${esc(r.name || '(todas as subcontas)')}</h2>${nav}${table(r)}${nav}
+    out.innerHTML = `<h2>${esc(r.account)} ${esc(r.name || '(todas as subcontas)')}</h2>${nav}${table(r)}${pager(r.total_rows, r.offset, LIMIT, 'movimentos', { bottom: true })}
       <p class="muted small">Saldo positivo = devedor; negativo = credor.${r.total_rows > LIMIT ? ' A exportação para Excel e CSV inclui todos os movimentos.' : ''}</p>`;
     bindPager(out, goOffset);
     out.querySelectorAll('tr[data-id]').forEach((tr) => { tr.onclick = () => go(cpath('lancamento/' + tr.dataset.id)); });
@@ -94,7 +94,7 @@ export async function render({ view, params, query }) {
     const r = await api.get('reports.journal', { year: y, from: q.from, to: q.to, journal: q.journal, limit: LIMIT, offset });
     if (r.total_entries > LIMIT) fullTable = async () => table(await api.get('reports.journal', { year: y, from: q.from, to: q.to, journal: q.journal }));
     const nav = pager(r.total_entries, r.offset, LIMIT, 'lançamentos');
-    out.innerHTML = nav + table(r) + nav;
+    out.innerHTML = nav + table(r) + pager(r.total_entries, r.offset, LIMIT, 'lançamentos', { bottom: true });
     bindPager(out, goOffset);
   }
 

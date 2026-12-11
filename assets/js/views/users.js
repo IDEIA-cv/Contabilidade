@@ -38,7 +38,7 @@ export async function accessCard(box, onChange) {
   const data = isAdmin ? await api.get('auth.users') : null;
   box.innerHTML = `<h2>Utilizadores e acessos</h2>
     <p class="small">Entrou como <b>${esc(me.name)}</b> (${esc(me.username)}) · perfil <b>${esc(me.role_name)}</b>.</p>
-    ${isAdmin ? `<div class="table-wrap"><table id="users"><caption class="sr-only">Utilizadores</caption><thead><tr><th>Utilizador</th><th>Nome</th><th>Perfil</th><th>Última entrada</th><th></th></tr></thead><tbody>
+    ${isAdmin ? `<div class="table-wrap"><table id="users"><caption class="sr-only">Utilizadores</caption><thead><tr><th>Utilizador</th><th>Nome</th><th>Perfil</th><th>Última entrada</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${data.users.map((u) => `<tr><td class="mono">${esc(u.username)}${u.active ? '' : ' <span class="badge">Desativado</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.role_name)}</td><td class="small">${esc(u.last_login || '—')}</td>
         <td><button data-edit="${esc(u.username)}">Alterar</button>${u.username !== me.username ? ` <button class="danger" data-del="${esc(u.username)}">Apagar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
       <div class="toolbar" style="margin-top:10px"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button id="acc-log">Registo de acessos</button><button class="danger" id="acc-off">Desligar acessos</button></div>

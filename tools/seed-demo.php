@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+// só pela linha de comandos: num servidor web (ex.: XAMPP) este ficheiro não pode ser chamado pelo browser
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * Cria uma empresa de demonstração com dois exercícios de movimentos fictícios (para testar relatórios e estatísticas).
  * Uso: php tools/seed-demo.php [pasta_de_dados]
