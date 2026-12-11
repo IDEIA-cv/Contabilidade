@@ -127,6 +127,14 @@ Ver a [análise do Código Laboral](23-codigo-laboral-analise.md) (DL 5/2007, DL
 - Aviso de categoria profissional em falta (art. 213.º); "Função" passa a "Categoria profissional".
 - Teste que garante que o envio de erros não leva o nome do trabalhador (art. 47.º).
 
+## Feito — versão 0.15.0 (Pessoal e Código Laboral, fase A)
+
+Pontos 4, 5, 8 e 9 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md) (esquema v18). Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-a-do-código-laboral-v015-esquema-v18).
+- Vencimento e abonos proporcionais na admissão e saída a meio do mês; descontos por tipo com o limite de 1/3 (art. 203.º); abonos com mínimo legal; contrato a termo e tempo parcial na ficha.
+- Calendário de prazos (salários, INPS, IRPS, processamento do mês, IVA por apurar) no Painel e num ecrã próprio.
+- Assistente de configuração do Pessoal e simulador "quanto custa contratar".
+- Próximo no Pessoal: fase B1 (calendário da empresa, feriados com histórico, faltas e horas extra).
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

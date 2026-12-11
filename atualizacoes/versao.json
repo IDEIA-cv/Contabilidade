@@ -1,12 +1,16 @@
 {
-  "versao": "0.14.2",
+  "versao": "0.15.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Pessoal conforme o Código Laboral: acesso ao Pessoal por utilizador, prazo dos salários e categoria profissional no recibo.",
+  "resumo": "Pessoal conforme o Código Laboral (fase A): salário proporcional na admissão e saída, descontos por tipo, calendário de prazos no Painel, assistente de configuração e simulador de custo.",
   "novidades": [
-    "Acesso ao Pessoal por utilizador: só o administrador e quem tem a permissão veem salários, NIF, IBAN e recibos (Código Laboral, arts. 45.º e 47.º)",
-    "Prazo dos salários no último dia útil do mês (art. 200.º), com aviso de atraso no Pessoal e no sino",
-    "Aviso de categoria profissional em falta, obrigatória no recibo (art. 213.º)"
+    "Admissão ou saída a meio do mês: vencimento e abonos proporcionais aos dias de contrato (o recibo mostra os dias)",
+    "Descontos por tipo (penhora, indemnização, multa, refeição, adiantamento, outro), com aviso quando passam 1/3 da base (art. 203.º) e uma linha por tipo no lançamento",
+    "Tipos de abono com mínimo legal (isenção de horário 20%, subsídio nocturno 25%) e abonos não proporcionais (horas extra, prémios, subsídios de férias e de Natal)",
+    "Ficha do trabalhador com tipo de contrato, fim do contrato a termo (aviso 30 dias antes) e horas semanais (salário mínimo proporcional em tempo parcial)",
+    "Calendário de prazos: salários, INPS, IRPS, processamento do mês e IVA por apurar, no Painel e num ecrã próprio",
+    "Assistente de configuração do Pessoal (INPS, tabela de IRPS, salário mínimo) na primeira entrada, com os valores publicados",
+    "Simulador \"quanto custa contratar\", a partir do ilíquido ou do líquido pretendido, com impressão e Excel"
   ],
   "minima_correta": {},
   "etapas_dias": 3

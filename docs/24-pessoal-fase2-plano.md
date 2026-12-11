@@ -15,11 +15,11 @@ Revisão de 11/12/2026, feita sobre o develop v0.12.0 (esquema v15). Continua o 
 | Horas extra | Só um tipo de abono com valor. Não há horas × valor-hora × acréscimo |
 | Férias | Não existe |
 | Mapa anual por trabalhador | Não existe (há o mapa INPS/IRPS de cada mês) |
-| Obrigações no Painel / calendário fiscal | Não existe. O Painel tem "Primeiros passos" (3 passos) e alertas de vendas e avenças |
-| Assistente dos Parâmetros fiscais | Não existe. O Pessoal só mostra avisos com um link |
+| Obrigações no Painel / calendário fiscal | Feito (v0.15, fase A): alerta no Painel e ecrã Calendário |
+| Assistente dos Parâmetros fiscais | Feito (v0.15, fase A) |
 | Fecho do mês | Não existe (só o fecho do exercício, que bloqueia o ano) |
 | Feriados | Só o 15 de agosto, fixo no código (`Payroll::dueDate`) |
-| Conformidade com o Código Laboral | 4 falhas de prioridade alta no código atual (acesso de todos os perfis ao Pessoal, base completa em admissões e saídas a meio do mês, "outros descontos" sem tipo, salários sem prazo): ver [análise](23-codigo-laboral-analise.md) e a fase 0 abaixo |
+| Conformidade com o Código Laboral | Fase 0 feita (v0.14.2: acesso ao Pessoal, prazo dos salários, categoria) e fase A feita (v0.15: proporcional, descontos por tipo, abonos legais, tempo parcial, tipo de contrato, simulador). Ver [análise](23-codigo-laboral-analise.md) |
 
 ## Regras laborais usadas (Código Laboral, artigo a artigo)
 

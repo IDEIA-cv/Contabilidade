@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { state, go, cpath, setCrumbs } from '../main.js';
 import { barChart, hbars, pieChart } from '../charts.js';
 import { esc, money, MONTHS, pct, signClass } from '../util.js';
+import { calItem } from './calendar.js';
 
 /** Aviso sobre o uso por várias pessoas (pasta partilhada, rede local, gravações em simultâneo); fecha-se uma vez por browser. */
 const NOTICE_KEY = 'ideia.aviso-uso-partilhado.v2';
@@ -26,7 +27,7 @@ const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: '
 export async function render({ view }) {
   setCrumbs('Painel');
   const y = state.year;
-  const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold] = await Promise.all([
+  const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold, cal, fp] = await Promise.all([
     api.get('stats.dashboard', { year: y }),
     api.get('stats.costs', { year: y }),
     api.get('stats.top', { year: y, kind: 'C', limit: 5 }),
@@ -38,13 +39,22 @@ export async function render({ view }) {
     api.get('reminders.summary'),
     api.get('stats.debts', { year: y }),
     api.get('stats.sales', { year: y }),
+    api.get('calendar.upcoming', { days: 45 }).catch(() => ({ items: [] })),
+    api.get('fiscal.params').catch(() => null),
   ]);
   // primeiros passos para quem começa a faturar: dados da empresa, artigos, primeira fatura
   const steps = [
     [Boolean(info.nif && info.address), 'Complete os dados da empresa (NIF, morada, telefone, logótipo)', 'empresa'],
     [items.length > 0, 'Registe os produtos e serviços que vende', 'artigos'],
     [sales.invoiced !== 0 || sales.drafts > 0, 'Emita a primeira fatura', 'vendas/novo?type=FT'],
+    // 4.º passo: parâmetros fiscais (não abre nenhuma janela sozinho; o assistente do Pessoal abre na primeira entrada no Pessoal)
+    [!fp || ['inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents'].every((k) => fp[k]?.value !== null), 'Confirme os parâmetros fiscais (IVA, INPS, IRPS, salário mínimo)', 'empresa'],
   ];
+  // prazos: vencidos (amarelo) e próximos 10 dias (azul); a lista completa fica no Calendário
+  const late = cal.items.filter((o) => o.status === 'atraso');
+  const soon = cal.items.filter((o) => o.status === 'proximo');
+  const undated = cal.items.filter((o) => o.status === 'sem_prazo');
+  const calLink = `<a href="#/${cpath('calendario')}">Ver calendário</a>`;
   const pending = steps.filter(([done]) => !done);
   const noData = d.monthly.vendas.every((v) => !v) && d.monthly.gastos.every((v) => !v);
   view.innerHTML = `
@@ -52,6 +62,8 @@ export async function render({ view }) {
       <div class="toolbar"><a class="btn primary" href="#/${cpath('vendas/novo?type=FT')}">Nova fatura</a><a class="btn" href="#/${cpath('vendas/novo?type=OR')}">Novo orçamento</a><a class="btn" href="#/${cpath('lancamento/novo')}">Novo lançamento</a></div></div>
     ${noticeDismissed() ? '' : sharedNotice(Boolean(info.allow_remote))}
     ${pending.length ? `<div class="card"><h2>Primeiros passos</h2><ol class="steps">${steps.map(([done, label, href]) => `<li class="${done ? 'done' : ''}">${done ? '✓ ' : ''}<a href="#/${cpath(href)}">${esc(label)}</a></li>`).join('')}</ol></div>` : ''}
+    ${late.length ? `<div class="alert warn" id="cal-late"><b>Prazos ultrapassados</b><ul class="cal-list">${late.map(calItem).join('')}</ul>${calLink}</div>` : ''}
+    ${soon.length || undated.length ? `<div class="alert info" id="cal-soon">${soon.length ? `<b>Nos próximos 10 dias</b><ul class="cal-list">${soon.map(calItem).join('')}</ul>` : ''}${undated.length ? `<b>Por fazer (prazo a confirmar)</b><ul class="cal-list">${undated.map(calItem).join('')}</ul>` : ''}${calLink}</div>` : ''}
     ${sales.open ? `<div class="alert ${sales.overdue ? 'warn' : 'info'}">Tem ${money(sales.open)} por receber de clientes${sales.overdue ? `, dos quais <b>${money(sales.overdue)} vencidos</b>` : ''}. <a href="#/${cpath('dividas')}">Ver dívidas de clientes</a></div>` : ''}
     ${rec.periods ? `<div class="alert warn">Há <b>${rec.periods} fatura(s) de avenças</b> por gerar (${rec.due} avença(s)). <a href="#/${cpath('avencas')}">Gerar as faturas das avenças</a></div>` : ''}
     ${rec.drafts ? `<div class="alert info">Há ${rec.drafts} documento(s) de avenças em rascunho por emitir. <a href="#/${cpath('avencas')}">Ver avenças</a></div>` : ''}

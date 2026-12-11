@@ -436,7 +436,10 @@ CREATE TABLE IF NOT EXISTS employees (
     iban          TEXT,
     email         TEXT,                               -- v14: para enviar o recibo
     active        INTEGER NOT NULL DEFAULT 1,
-    notes         TEXT
+    notes         TEXT,
+    contract_type TEXT NOT NULL DEFAULT 'sem_termo',  -- v18: sem_termo | termo | outro
+    contract_end  TEXT,                               -- v18: fim do contrato a termo
+    weekly_hours  INTEGER                             -- v18: horas semanais (vazio = tempo inteiro, 44 h)
 );
 CREATE TABLE IF NOT EXISTS payroll_runs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -473,6 +476,8 @@ CREATE TABLE IF NOT EXISTS payroll_lines (
     irps_base_cents INTEGER NOT NULL DEFAULT 0,       -- v14: base do IRPS do mês
     irps_separate_base_cents INTEGER NOT NULL DEFAULT 0, -- v14: abonos com retenção autónoma (férias, Natal, prémios)
     notes         TEXT,
+    days          INTEGER,                            -- v18: dias de contrato no mês (vazio = mês completo)
+    month_days    INTEGER,                            -- v18: dias do mês usados na proporção
     UNIQUE (run_id, employee_id)
 );
 
@@ -485,7 +490,9 @@ CREATE TABLE IF NOT EXISTS payroll_items (
     irps          INTEGER NOT NULL DEFAULT 1,         -- conta para a base do IRPS
     irps_separate INTEGER NOT NULL DEFAULT 0,         -- retenção autónoma (não somada ao mês)
     active        INTEGER NOT NULL DEFAULT 1,
-    sort          INTEGER NOT NULL DEFAULT 0
+    sort          INTEGER NOT NULL DEFAULT 0,
+    prorate       INTEGER NOT NULL DEFAULT 1,         -- v18: proporcional aos dias na admissão e na saída
+    min_base_bp   INTEGER                             -- v18: mínimo legal em % da base (isenção de horário 20%, nocturno 25%)
 );
 CREATE TABLE IF NOT EXISTS employee_items (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -505,6 +512,17 @@ CREATE TABLE IF NOT EXISTS payroll_line_items (
     irps_separate INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS ix_payroll_line_items ON payroll_line_items(line_id);
+
+-- v18: descontos de cada linha por tipo (art. 203.º do Código Laboral); a soma fica em payroll_lines.other_deductions_cents
+CREATE TABLE IF NOT EXISTS payroll_deductions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    line_id       INTEGER NOT NULL REFERENCES payroll_lines(id) ON DELETE CASCADE,
+    kind          TEXT NOT NULL,                      -- judicial | indemnizacao | multa | servico | adiantamento | outro
+    description   TEXT,
+    reference     TEXT,                               -- adiantamento: documento assinado pelo trabalhador
+    amount_cents  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_payroll_deductions ON payroll_deductions(line_id);
 
 -- v15: avenças (faturas recorrentes) e lembretes de cobrança
 CREATE TABLE IF NOT EXISTS sales_recurring (
