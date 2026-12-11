@@ -41,9 +41,12 @@ final class System
     /** Verificações próprias de uma instalação num servidor (internet). */
     private static function serverChecks(string $dir): array
     {
-        $root = realpath(IDEIA_ROOT) ?: IDEIA_ROOT;
-        $real = realpath($dir) ?: $dir;
-        $insideSite = str_starts_with($real . '/', rtrim($root, '/') . '/');
+        // caminhos comparáveis também no Windows (barras invertidas, letras da unidade sem distinção de maiúsculas)
+        $norm = static function (string $p): string {
+            $p = rtrim(str_replace('\\', '/', realpath($p) ?: $p), '/') . '/';
+            return PHP_OS_FAMILY === 'Windows' ? strtolower($p) : $p;
+        };
+        $insideSite = str_starts_with($norm($dir), $norm(IDEIA_ROOT));
         $last = self::lastExternalBackup();
         $days = $last ? (int) floor((time() - strtotime($last['ts'])) / 86400) : null;
         $display = filter_var(ini_get('display_errors'), FILTER_VALIDATE_BOOLEAN) || in_array(strtolower((string) ini_get('display_errors')), ['stdout', 'stderr'], true);
