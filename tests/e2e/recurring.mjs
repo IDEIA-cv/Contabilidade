@@ -49,6 +49,8 @@ await page.click('.modal footer button.primary');
 await page.waitForSelector('.modal', { state: 'detached' });
 await page.waitForLoadState('networkidle');
 const row = page.locator('#t-rec tr', { hasText: 'Avença E2E informática' });
+// a lista volta a carregar depois de fechar o diálogo: espera pela linha (a contagem sozinha não espera)
+await row.first().waitFor({ timeout: 10000 }).catch(() => {});
 check(await row.count() === 1, 'avença aparece na lista');
 check((await row.innerText()).includes('13 800,00') || (await row.innerText()).includes('13.800,00'), 'valor com IVA 15% (13 800,00)');
 check((await row.innerText()).includes('Por faturar (2)'), 'dois períodos por faturar');

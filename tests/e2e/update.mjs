@@ -60,8 +60,8 @@ writeFileSync(join(NEW, 'atualizacoes', 'versao.json'), JSON.stringify(meta, nul
 // chave de teste (a aplicação aceita-a só com IDEIA_TEST_UPDATE_KEY) e zip só com app/, como o do CI
 const PRIV = join(WORK, 'teste-privada.pem');
 const PUB = join(WORK, 'teste-publica.pem');
-php(['-r', `$k = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']); openssl_pkey_export($k, $p);
-  file_put_contents($argv[1], $p); file_put_contents($argv[2], openssl_pkey_get_details($k)['key']);`, PRIV, PUB]);
+php(['-r', `require $argv[3]; [$p, $pub] = testEcKeyPair(); file_put_contents($argv[1], $p); file_put_contents($argv[2], $pub);`,
+  PRIV, PUB, join(ROOT, 'tests', 'helpers.php')]);
 const ZIP = join(SRV, `IDEIA-Contabilidade-${NEW_VERSION}-atualizacao.zip`);
 php(['-r', `$z = new ZipArchive(); $z->open($argv[1], ZipArchive::CREATE); $base = dirname($argv[2]);
   foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($argv[2], FilesystemIterator::SKIP_DOTS)) as $f) {

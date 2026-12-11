@@ -64,3 +64,32 @@ function assertValid(\Ideia\Db $db, int $id, string $label): string
     check(!$errors, "$label não cumpre o XSD: " . implode(' | ', $errors));
     return $xml;
 }
+
+/** PHP para processos filhos: o mesmo php.ini e pasta de extensões (no Windows o PHP portátil não as encontra sozinho). */
+function childPhp(): array
+{
+    $php = [PHP_BINARY];
+    if ($ini = php_ini_loaded_file()) {
+        array_push($php, '-c', $ini);
+    }
+    if (ini_get('extension_dir')) {
+        array_push($php, '-d', 'extension_dir=' . ini_get('extension_dir'));
+    }
+    return $php;
+}
+
+/**
+ * Par de chaves EC P-256 de teste em PEM: [privada, pública]. O PHP portátil (static-php-cli) não traz openssl.cnf e
+ * sem ele openssl_pkey_new/openssl_pkey_export falham; nesse caso usa-se o mínimo em tests/fixtures/openssl.cnf.
+ */
+function testEcKeyPair(): array
+{
+    $opts = ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1'];
+    foreach ([[], ['config' => __DIR__ . '/fixtures/openssl.cnf']] as $cfg) {
+        $k = @openssl_pkey_new($opts + $cfg);
+        if ($k && @openssl_pkey_export($k, $priv, null, $cfg)) {
+            return [$priv, openssl_pkey_get_details($k)['key']];
+        }
+    }
+    throw new RuntimeException('O OpenSSL do PHP não gerou a chave de teste: ' . openssl_error_string());
+}
