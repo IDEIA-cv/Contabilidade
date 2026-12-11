@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # histórico completo: o teste de migração usa as versões anteriores
 
       - name: Apache + PHP (módulo) e extensões
         run: |
@@ -31,6 +33,9 @@ jobs:
 
       - name: Testes unitários
         run: php tests/run.php
+
+      - name: Migração a partir das últimas 10 versões (empresas criadas por cada versão abertas com esta)
+        run: tests/migracao.sh 10
 
       - name: Configurar dois sites (modo local numa subpasta; modo servidor com HTTPS)
         run: |
