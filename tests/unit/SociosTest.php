@@ -29,7 +29,7 @@ return [
         $db->run("UPDATE accounts SET parent = NULL WHERE parent = '26'");
         Partners::migrateV19($db);
         same(null, $db->value("SELECT 1 FROM accounts WHERE code = '262'"), 'não transforma 26 em conta-mãe');
-        same(19, (int) $db->meta('schema_version'));
+        same(\Ideia\Db::SCHEMA_VERSION, (int) $db->meta('schema_version'));
     },
 
     'sócios: terceiro parte relacionada, percentagens e avisos legais' => function () {

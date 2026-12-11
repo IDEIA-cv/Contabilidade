@@ -34,7 +34,9 @@ final class Api
         // operações fiscais irreversíveis (relatório de testes, N10)
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
         // atualizações e cópias externas (v0.13)
-        'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings', 'backup.external_save'];
+        'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings', 'backup.external_save',
+        // feriados e calendário de trabalho da empresa (v0.20)
+        'calendar.holiday_save', 'calendar.holiday_remove', 'calendar.holidays_fill', 'calendar.workweek_save', 'calendar.holiday_work'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
     private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted', 'notifications.read', 'notifications.delete'];
@@ -52,7 +54,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
-        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -177,6 +179,15 @@ final class Api
             header('Cache-Control: no-store');
         }
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** Resultado de uma alteração do calendário: os registos afetados (nomes de trabalhadores) só para quem tem acesso ao Pessoal. */
+    private static function calendarResult(array $r): array
+    {
+        if (!Auth::canPayroll()) {
+            $r['affected'] = [];
+        }
+        return $r;
     }
 
     /** Permissões por perfil (só quando há utilizadores configurados). */
@@ -845,6 +856,34 @@ final class Api
             case 'payroll.setup_later':
                 $db->setMeta('payroll_setup_later', date('Y-m-d H:i:s'));
                 return Payroll::setupStatus($db);
+            case 'calendar.holidays':
+                return Holidays::overview($db, self::int($in, 'year', (int) date('Y')));
+            case 'calendar.holiday_save':
+                return self::calendarResult(Holidays::save($db, $in));
+            case 'calendar.holiday_remove':
+                return self::calendarResult(Holidays::remove($db, self::int($in, 'id', 0), (string) ($in['reason'] ?? '')));
+            case 'calendar.holidays_fill':
+                return self::calendarResult(Holidays::fill($db, self::int($in, 'year', (int) date('Y'))));
+            case 'calendar.workweek_save':
+                return self::calendarResult(Holidays::saveWorkweek($db, $in['weekdays'] ?? '', (string) ($in['valid_from'] ?? '')));
+            case 'calendar.holiday_work':
+                return self::calendarResult(Holidays::setHolidayWork($db, (string) ($in['date'] ?? ''), !empty($in['works']) && !in_array($in['works'], ['0', 'false'], true)));
+            case 'payroll.attendance':
+                return Attendance::list($db, self::int($in, 'year', (int) date('Y')), ($in['employee_id'] ?? '') !== '' ? self::int($in, 'employee_id', 0) : null);
+            case 'payroll.absence_save':
+                return Attendance::saveAbsence($db, $in);
+            case 'payroll.overtime_save':
+                return Attendance::saveOvertime($db, $in);
+            case 'payroll.absence_delete':
+                return Attendance::delete($db, 'absence', self::int($in, 'id', 0));
+            case 'payroll.overtime_delete':
+                return Attendance::delete($db, 'overtime', self::int($in, 'id', 0));
+            case 'payroll.sync':
+                Attendance::syncRun($db, self::int($in, 'id', 0));
+                return Payroll::get($db, self::int($in, 'id', 0));
+            case 'payroll.recalculate':
+                $refs = $in['items'] ?? [];
+                return Attendance::recalculate($db, is_array($refs) ? $refs : (json_decode((string) $refs, true) ?? []));
             case 'calendar.upcoming':
                 return Calendar::upcoming($db, max(1, min(366, self::int($in, 'days', 45))));
             case 'payroll.transfers':

@@ -202,6 +202,17 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `payroll.post` / `payroll.unpost` / `payroll.delete` | POST | `id` |
 | `payroll.pay` | POST | `id`, `date`, `payment_method`, `cash_account?` |
 | `payroll.payslip` | GET | `line` — recibo de vencimento (HTML) |
+| `payroll.attendance` | GET | `year`, `employee_id?` — faltas e horas extra do ano, tipos de ausência, acréscimos e avisos (v0.20) |
+| `payroll.absence_save` | POST | `id?`, `employee_id`, `kind`, `date_from`, `date_to?`, `hours?` (parte do dia), `certificate?`, `inps_subsidy?`, `notes?` — divide por mês; devolve os processamentos em rascunho atualizados |
+| `payroll.overtime_save` | POST | `id?`, `employee_id`, `date`, `hours`, `night?`, `notes?` |
+| `payroll.absence_delete` / `payroll.overtime_delete` | POST | `id` (recusado se já entrou num processamento lançado) |
+| `payroll.sync` | POST | `id` (processamento em rascunho) — volta a ler as faltas e horas extra |
+| `payroll.recalculate` | POST | `items` = [{type: absence\|overtime, id}] — recalcula registos em aberto com o calendário atual |
+| `calendar.holidays` | GET | `year` — feriados, histórico, sugeridos em falta, dias de trabalho da empresa |
+| `calendar.holiday_save` / `calendar.holiday_remove` | POST (admin) | `id?`, `date`, `name`, `scope`, `reason?` / `id`, `reason?` — devolvem `affected` (registos em aberto que mudariam) |
+| `calendar.holidays_fill` | POST (admin) | `year` — grava os feriados sugeridos em falta |
+| `calendar.holiday_work` | POST (admin) | `date`, `works` (a empresa trabalha nesse feriado) |
+| `calendar.workweek_save` | POST (admin) | `weekdays` (1 = segunda … 7 = domingo, separados por vírgulas), `valid_from?` |
 | `recurring.list` / `recurring.get` / `recurring.summary` | GET | `as_of?` / `id` / — avenças, histórico e resumo do Painel |
 | `recurring.save` / `recurring.delete` | POST | `id?`, `name`, `third_party`, `doc_type`, `frequency`, `next_date`, `end_date?`, `due_days?`, `payment_method?`, `notes?`, `active`, `lines` / `id` |
 | `recurring.generate` | POST | `date?` (hoje ou anterior), `ids?`, `issue?` — gera os períodos por faturar; devolve `created` e `errors` |

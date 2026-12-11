@@ -33,6 +33,8 @@ final class Payroll
         ['ISEN', 'Isenção de horário', 1, 1, 0],
         ['NOCT', 'Subsídio nocturno', 1, 1, 0],
         ['TURN', 'Subsídio de turno', 1, 1, 0],
+        // v20: complemento da empresa nas baixas e na maternidade (arts. 211.º e 212.º); incidência a confirmar
+        ['CBAI', 'Complemento de baixa (art. 211.º)', 1, 1, 0],
     ];
 
     /**
@@ -40,8 +42,8 @@ final class Payroll
      * (valores do mês: horas extra, prémios, subsídios de férias e de Natal); min_base_bp = mínimo legal em % da base.
      */
     public const ITEM_DEFAULTS = [
-        'HEXT' => ['prorate' => 0], 'PREM' => ['prorate' => 0], 'FER' => ['prorate' => 0], 'NAT' => ['prorate' => 0],
-        'ISEN' => ['min_base_bp' => 2000], 'NOCT' => ['min_base_bp' => 2500],
+        'HEXT' => ['prorate' => 0, 'hourly' => 0], 'PREM' => ['prorate' => 0, 'hourly' => 0], 'FER' => ['prorate' => 0, 'hourly' => 0], 'NAT' => ['prorate' => 0, 'hourly' => 0],
+        'ISEN' => ['min_base_bp' => 2000], 'NOCT' => ['min_base_bp' => 2500], 'CBAI' => ['prorate' => 0, 'hourly' => 0],
     ];
 
     /** Artigo do Código Laboral de cada mínimo legal, para os avisos. */
@@ -84,6 +86,9 @@ final class Payroll
             if ($marks && isset(self::ITEM_DEFAULTS[$code])) {
                 $d = self::ITEM_DEFAULTS[$code];
                 $db->run('UPDATE payroll_items SET prorate = ?, min_base_bp = ? WHERE code = ?', [$d['prorate'] ?? 1, $d['min_base_bp'] ?? null, $code]);
+                if (isset($d['hourly']) && in_array('hourly', array_column($db->all('PRAGMA table_info(payroll_items)'), 'name'), true)) {
+                    $db->run('UPDATE payroll_items SET hourly = ? WHERE code = ?', [$d['hourly'], $code]);
+                }
             }
         }
     }
@@ -101,6 +106,22 @@ final class Payroll
         foreach ($db->all('SELECT id, other_deductions_cents FROM payroll_lines WHERE other_deductions_cents > 0 AND id NOT IN (SELECT line_id FROM payroll_deductions)') as $l) {
             $db->insert('payroll_deductions', ['line_id' => $l['id'], 'kind' => 'outro', 'description' => 'Outros descontos', 'amount_cents' => (int) $l['other_deductions_cents']]);
         }
+    }
+
+    /**
+     * Migração v19 → v20: as faltas já indicadas em valor passam a "faltas manuais" (as registadas somam-se a elas);
+     * os abonos que não são retribuição regular (horas extra, prémios, subsídios de férias e de Natal) não contam para o
+     * valor-hora; tipo de abono novo para o complemento de baixa. Os processamentos lançados não mudam de valor.
+     */
+    public static function migrateV20(Db $db): void
+    {
+        $db->run('UPDATE payroll_lines SET absence_manual_cents = absence_cents WHERE absence_manual_cents = 0 AND absence_cents > 0');
+        foreach (self::ITEM_DEFAULTS as $code => $d) {
+            if (isset($d['hourly'])) {
+                $db->run('UPDATE payroll_items SET hourly = ? WHERE code = ?', [$d['hourly'], $code]);
+            }
+        }
+        self::seedItems($db);
     }
 
     /**
@@ -164,7 +185,7 @@ final class Payroll
             $min = $raw === '' || (float) $raw == 0 ? null : (int) round((float) $raw * 100);
         }
         $row = ['name' => mb_substr($name, 0, 80), 'inps' => $flag('inps', 1), 'irps' => $flag('irps', 1), 'irps_separate' => $flag('irps_separate', 0), 'active' => $flag('active', 1),
-            'prorate' => $flag('prorate', (int) ($old['prorate'] ?? 1)), 'min_base_bp' => $min];
+            'prorate' => $flag('prorate', (int) ($old['prorate'] ?? 1)), 'min_base_bp' => $min, 'hourly' => $flag('hourly', (int) ($old['hourly'] ?? 1))];
         if ($row['irps_separate'] && !$row['irps']) {
             $row['irps_separate'] = 0; // a retenção autónoma só faz sentido se o abono contar para o IRPS
         }
@@ -172,7 +193,7 @@ final class Payroll
             if (!$db->value('SELECT 1 FROM payroll_items WHERE id = ?', [$id])) {
                 throw new UserError('Abono não encontrado.');
             }
-            $db->run('UPDATE payroll_items SET name = ?, inps = ?, irps = ?, irps_separate = ?, active = ?, prorate = ?, min_base_bp = ? WHERE id = ?', [...array_values($row), $id]);
+            $db->run('UPDATE payroll_items SET name = ?, inps = ?, irps = ?, irps_separate = ?, active = ?, prorate = ?, min_base_bp = ?, hourly = ? WHERE id = ?', [...array_values($row), $id]);
         } else {
             $id = $db->insert('payroll_items', $row + ['code' => 'U' . bin2hex(random_bytes(3)), 'sort' => 100]);
         }
@@ -465,6 +486,7 @@ final class Payroll
             throw new UserError('Processamento não encontrado.');
         }
         $r['irps_table'] = $r['irps_table'] ? json_decode((string) $r['irps_table'], true) : null;
+        $r['labour'] = !empty($r['labour']) ? json_decode((string) $r['labour'], true) : null;
         $r['lines'] = $db->all('SELECT l.*, e.name, e.nif, e.inps_number, e.role, e.iban, e.email, e.base_cents AS contract_base_cents, e.irps_mode, e.irps_bp,
             e.start_date, e.end_date, e.contract_type, e.contract_end, e.weekly_hours
             FROM payroll_lines l JOIN employees e ON e.id = l.employee_id WHERE l.run_id = ? ORDER BY e.name', [$id]);
@@ -481,13 +503,21 @@ final class Payroll
         $min = FiscalParams::get($db, 'min_wage_cents', date('Y-m-t', strtotime(sprintf('%04d-%02d-01', (int) $r['year'], (int) $r['month']))));
         $t = ['gross' => 0, 'inps_employee' => 0, 'irps' => 0, 'other_deductions' => 0, 'net' => 0, 'inps_employer' => 0, 'inps_base' => 0];
         $warnCount = 0;
+        // avisos das faltas e horas extra do ano até ao fim do mês (os de um dia só no mês desse dia)
+        $attWarn = [];
+        foreach (Attendance::yearWarnings($db, (int) $r['year'], null, $monthEnd, sprintf('%04d-%02d-01', (int) $r['year'], (int) $r['month'])) as $w) {
+            $attWarn[$w['employee_id']][] = $w['text'];
+        }
         foreach ($r['lines'] as &$l) {
             $l['items'] = $items[(int) $l['id']] ?? [];
+            $l['attendance'] = !empty($l['absence_detail']) ? json_decode((string) $l['absence_detail'], true) : null;
+            unset($l['absence_detail']);
             $l['deductions'] = $deductions[(int) $l['id']] ?? [];
             // avisos à data do fim do mês processado (o contrato a termo que acaba no mês seguinte já avisa)
             $l['warnings'] = self::warnings(['base_cents' => $l['contract_base_cents'], 'nif' => $l['nif'], 'inps_number' => $l['inps_number'], 'role' => $l['role'],
                 'weekly_hours' => $l['weekly_hours'], 'contract_type' => $l['contract_type'], 'contract_end' => $l['contract_end'], 'end_date' => $l['end_date'], 'items' => $l['items']],
                 $min === null ? null : (int) $min, $l['deductions'], (int) $l['base_cents'], $monthEnd);
+            $l['warnings'] = array_merge($l['warnings'], $l['attendance']['warnings'] ?? [], $attWarn[(int) $l['employee_id']] ?? []);
             $warnCount += count($l['warnings']);
             foreach ($t as $k => $_) {
                 $t[$k] += (int) $l[$k . '_cents'];
@@ -536,8 +566,10 @@ final class Payroll
         $needsTable = (bool) array_filter($staff, static fn($e) => $e['irps_mode'] === 'tabela');
         $table = $needsTable ? FiscalParams::irpsTable($db, $last) : FiscalParams::get($db, 'irps_table', $last);
         $fixed = self::employeeItems($db);
-        return $db->transaction(static function () use ($db, $year, $month, $date, $emp, $er, $staff, $table, $fixed) {
-            $run = ['year' => $year, 'month' => $month, 'date' => $date, 'inps_employee_bp' => $emp, 'inps_employer_bp' => $er, 'irps_table' => $table ? json_encode($table) : null];
+        $labour = Attendance::labourParams($db, $last);
+        return $db->transaction(static function () use ($db, $year, $month, $date, $emp, $er, $staff, $table, $fixed, $labour) {
+            $run = ['year' => $year, 'month' => $month, 'date' => $date, 'inps_employee_bp' => $emp, 'inps_employer_bp' => $er, 'irps_table' => $table ? json_encode($table) : null,
+                'labour' => json_encode($labour)];
             $id = $db->insert('payroll_runs', $run);
             $run['irps_table'] = $table ?: null;
             foreach ($staff as $e) {
@@ -553,6 +585,8 @@ final class Payroll
                 foreach ($items as $it) {
                     $db->insert('payroll_line_items', ['line_id' => $lineId] + $it);
                 }
+                // v20: faltas e horas extra registadas (deste mês e acertos de meses já lançados)
+                Attendance::syncLine($db, $lineId);
             }
             $db->audit('pessoal.processamento_criado', ['id' => $id, 'mes' => sprintf('%02d/%d', $month, $year)]);
             return self::get($db, $id);
@@ -638,7 +672,7 @@ final class Payroll
 
     private static function lineItems(Db $db, int $lineId): array
     {
-        return $db->all('SELECT item_id, name, amount_cents, inps, irps, irps_separate FROM payroll_line_items WHERE line_id = ? ORDER BY id', [$lineId]);
+        return $db->all('SELECT item_id, name, amount_cents, inps, irps, irps_separate, source, minutes, hourly_cents, uplift_bp FROM payroll_line_items WHERE line_id = ? ORDER BY id', [$lineId]);
     }
 
     /**
@@ -651,7 +685,9 @@ final class Payroll
         $l = self::draftLine($db, $lineId);
         $e = $db->one('SELECT * FROM employees WHERE id = ?', [(int) $l['employee_id']]);
         $c = static fn(string $k, ?int $def) => array_key_exists($k, $d) ? (trim((string) $d[$k]) === '' ? $def : Money::toCents((string) $d[$k])) : $def;
-        $in = ['base_cents' => $c('base', (int) $l['base_cents']), 'absence_cents' => $c('absence', (int) $l['absence_cents']),
+        // v20: "absence" são as faltas indicadas em valor; as registadas (Faltas e horas extra) somam-se
+        $registered = (int) $l['absence_cents'] - (int) $l['absence_manual_cents'];
+        $in = ['base_cents' => $c('base', (int) $l['base_cents']), 'absence_cents' => $c('absence', (int) $l['absence_manual_cents']),
             'other_deductions_cents' => $c('other_deductions', (int) $l['other_deductions_cents']),
             // IRPS: só passa a manual quando o campo é enviado; vazio volta ao cálculo; ausente mantém o estado anterior
             'irps_cents' => array_key_exists('irps', $d)
@@ -663,6 +699,8 @@ final class Payroll
             }
         }
         $items = self::lineItems($db, $lineId);
+        $auto = array_values(array_filter($items, static fn($it) => $it['source'] !== null));
+        $items = array_values(array_filter($items, static fn($it) => $it['source'] === null));
         if (array_key_exists('items', $d)) {
             $raw = is_array($d['items']) ? $d['items'] : json_decode((string) $d['items'], true);
             if (!is_array($raw)) {
@@ -717,7 +755,10 @@ final class Payroll
             $deductions = $in['other_deductions_cents'] > 0 ? [['kind' => 'outro', 'description' => 'Outros descontos', 'reference' => null, 'amount_cents' => $in['other_deductions_cents']]] : [];
         }
         $run = ['inps_employee_bp' => $l['inps_employee_bp'], 'inps_employer_bp' => $l['inps_employer_bp'], 'irps_table' => $l['irps_table']];
-        $row = self::compute($in, $items, $e, $run) + ['notes' => trim((string) ($d['notes'] ?? $l['notes'] ?? '')) ?: null];
+        $manualAbsence = $in['absence_cents'];
+        $in['absence_cents'] = $manualAbsence + $registered;
+        $items = array_merge($items, $auto); // horas extra e complementos gerados dos registos mantêm-se
+        $row = self::compute($in, $items, $e, $run) + ['notes' => trim((string) ($d['notes'] ?? $l['notes'] ?? '')) ?: null, 'absence_manual_cents' => $manualAbsence];
         $db->transaction(static function () use ($db, $lineId, $row, $items, $deductions) {
             if ($deductions !== null) {
                 $db->run('DELETE FROM payroll_deductions WHERE line_id = ?', [$lineId]);
@@ -730,7 +771,8 @@ final class Payroll
             $db->run('DELETE FROM payroll_line_items WHERE line_id = ?', [$lineId]);
             foreach ($items as $it) {
                 $db->insert('payroll_line_items', ['line_id' => $lineId, 'item_id' => $it['item_id'] ?? null, 'name' => $it['name'], 'amount_cents' => (int) $it['amount_cents'],
-                    'inps' => (int) $it['inps'], 'irps' => (int) $it['irps'], 'irps_separate' => (int) $it['irps_separate']]);
+                    'inps' => (int) $it['inps'], 'irps' => (int) $it['irps'], 'irps_separate' => (int) $it['irps_separate'],
+                    'source' => $it['source'] ?? null, 'minutes' => $it['minutes'] ?? null, 'hourly_cents' => $it['hourly_cents'] ?? null, 'uplift_bp' => $it['uplift_bp'] ?? null]);
             }
         });
         return self::get($db, (int) $l['run_id']);
@@ -910,16 +952,12 @@ final class Payroll
         $er = self::employerRate($db, $last);
         $needsTable = (bool) array_filter($r['lines'], static fn($l) => $l['irps_mode'] === 'tabela' && !(int) $l['irps_manual']);
         $table = $needsTable ? FiscalParams::irpsTable($db, $last) : FiscalParams::get($db, 'irps_table', $last);
-        return $db->transaction(static function () use ($db, $id, $r, $emp, $er, $table) {
-            $db->run('UPDATE payroll_runs SET inps_employee_bp = ?, inps_employer_bp = ?, irps_table = ? WHERE id = ?', [$emp, $er, $table ? json_encode($table) : null, $id]);
-            $run = ['inps_employee_bp' => $emp, 'inps_employer_bp' => $er, 'irps_table' => $table ?: null];
+        $labour = Attendance::labourParams($db, $last);
+        return $db->transaction(static function () use ($db, $id, $r, $emp, $er, $table, $labour) {
+            $db->run('UPDATE payroll_runs SET inps_employee_bp = ?, inps_employer_bp = ?, irps_table = ?, labour = ? WHERE id = ?', [$emp, $er, $table ? json_encode($table) : null, json_encode($labour), $id]);
+            // v20: recalcula cada linha com as faltas e horas extra registadas (valor-hora e acréscimos novos)
             foreach ($r['lines'] as $l) {
-                $e = $db->one('SELECT * FROM employees WHERE id = ?', [(int) $l['employee_id']]);
-                $in = ['base_cents' => (int) $l['base_cents'], 'absence_cents' => (int) $l['absence_cents'], 'other_deductions_cents' => (int) $l['other_deductions_cents'],
-                    'irps_cents' => (int) $l['irps_manual'] ? (int) $l['irps_cents'] : null];
-                $row = self::compute($in, self::lineItems($db, (int) $l['id']), $e, $run);
-                $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($row)));
-                $db->run("UPDATE payroll_lines SET $sets WHERE id = ?", [...array_values($row), $l['id']]);
+                Attendance::syncLine($db, (int) $l['id']);
             }
             $db->audit('pessoal.taxas_atualizadas', ['id' => $id]);
             return self::get($db, $id);
@@ -965,7 +1003,10 @@ final class Payroll
             $lines = array_values(array_filter($lines, static fn($l) => $l['debit_cents'] > 0 || $l['credit_cents'] > 0));
             $e = Ledger::saveEntry($db, ['date' => $r['date'], 'journal' => 'SAL', 'description' => sprintf('Processamento de salários %02d/%d', $r['month'], $r['year']),
                 'document' => sprintf('SAL %d-%02d', $r['year'], $r['month']), 'source' => 'salarios', 'lines' => $lines, 'validate' => true]);
-            $db->run("UPDATE payroll_runs SET status = 'lancado', entry_id = ? WHERE id = ?", [$e['id'], $id]);
+            // v20: prazos guardados no lançamento (um feriado alterado depois não os muda)
+            $due = self::dueDate((int) $r['year'], (int) $r['month'], $db);
+            $db->run("UPDATE payroll_runs SET status = 'lancado', entry_id = ?, salary_due_date = ?, inps_due_date = ?, irps_due_date = ? WHERE id = ?",
+                [$e['id'], self::salaryDueDate((int) $r['year'], (int) $r['month'], $db), $due, $due, $id]);
             $db->audit('pessoal.processamento_lancado', ['id' => $id, 'lancamento' => $e['id']]);
             return self::get($db, $id);
         });
@@ -998,29 +1039,38 @@ final class Payroll
     // ------------------------------------------------------------------ obrigações do dia 15 (INPS e IRPS)
 
     /**
-     * Data-limite das obrigações de um mês: dia 15 do mês seguinte; se for sábado, domingo ou 15 de agosto (feriado nacional),
-     * passa para o dia útil seguinte. Outros feriados (móveis ou municipais) não são considerados.
+     * Data-limite das obrigações de um mês: dia 15 do mês seguinte; se não for dia útil, passa para o dia útil seguinte.
+     * Dia útil (calendário oficial, Holidays::isLegalWorkday): sem sábados, domingos e feriados gravados para esse ano.
+     * Sem $db, ou se o ano não tiver feriados gravados, só o 15 de agosto conta como feriado (regra das versões anteriores).
      */
-    public static function dueDate(int $year, int $month): string
+    public static function dueDate(int $year, int $month, ?Db $db = null): string
     {
         $t = mktime(12, 0, 0, $month + 1, 15, $year);
-        while ((int) date('N', $t) >= 6 || date('m-d', $t) === '08-15') {
+        while (!self::legalWorkday($t, $db)) {
             $t += 86400;
         }
         return date('Y-m-d', $t);
     }
 
     /**
-     * Prazo de pagamento dos salários de um mês: último dia útil desse mês (art. 200.º do Código Laboral). Sábados, domingos
-     * e o 15 de agosto não contam (os mesmos dias que em dueDate).
+     * Prazo de pagamento dos salários de um mês: último dia útil desse mês (art. 200.º do Código Laboral), com os mesmos
+     * dias úteis que em dueDate.
      */
-    public static function salaryDueDate(int $year, int $month): string
+    public static function salaryDueDate(int $year, int $month, ?Db $db = null): string
     {
         $t = mktime(12, 0, 0, $month + 1, 0, $year);
-        while ((int) date('N', $t) >= 6 || date('m-d', $t) === '08-15') {
+        while (!self::legalWorkday($t, $db)) {
             $t -= 86400;
         }
         return date('Y-m-d', $t);
+    }
+
+    private static function legalWorkday(int $t, ?Db $db): bool
+    {
+        if ($db !== null) {
+            return Holidays::isLegalWorkday($db, date('Y-m-d', $t));
+        }
+        return (int) date('N', $t) < 6 && date('m-d', $t) !== '08-15';
     }
 
     /**
@@ -1032,9 +1082,10 @@ final class Payroll
         $today = date('Y-m-d');
         $out = [];
         $kinds = [
-            'salarios' => ['Salários líquidos', $r['totals']['net'], self::salaryDueDate((int) $r['year'], (int) $r['month']), 'payment_entry_id'],
-            'inps' => ['INPS (trabalhador + entidade)', $r['totals']['inps_employee'] + $r['totals']['inps_employer'], self::dueDate((int) $r['year'], (int) $r['month']), 'inps_payment_entry_id'],
-            'irps' => ['IRPS retido', $r['totals']['irps'], self::dueDate((int) $r['year'], (int) $r['month']), 'irps_payment_entry_id'],
+            // v20: os lançados usam os prazos guardados no lançamento; os restantes, o calendário de hoje
+            'salarios' => ['Salários líquidos', $r['totals']['net'], ($r['salary_due_date'] ?? null) ?: self::salaryDueDate((int) $r['year'], (int) $r['month'], $db), 'payment_entry_id'],
+            'inps' => ['INPS (trabalhador + entidade)', $r['totals']['inps_employee'] + $r['totals']['inps_employer'], ($r['inps_due_date'] ?? null) ?: self::dueDate((int) $r['year'], (int) $r['month'], $db), 'inps_payment_entry_id'],
+            'irps' => ['IRPS retido', $r['totals']['irps'], ($r['irps_due_date'] ?? null) ?: self::dueDate((int) $r['year'], (int) $r['month'], $db), 'irps_payment_entry_id'],
         ];
         foreach ($kinds as $k => [$label, $amount, $due, $col]) {
             $entry = $r[$col] ? $db->one('SELECT id, journal, number, date FROM entries WHERE id = ?', [$r[$col]]) : null;
@@ -1128,7 +1179,7 @@ final class Payroll
                 throw new UserError('O INPS ou o IRPS deste mês já foram pagos: o processamento já não pode ser anulado.');
             }
             Ledger::reverseEntry($db, (int) $r['entry_id']);
-            $db->run("UPDATE payroll_runs SET status = 'rascunho', entry_id = NULL WHERE id = ?", [$id]);
+            $db->run("UPDATE payroll_runs SET status = 'rascunho', entry_id = NULL, salary_due_date = NULL, inps_due_date = NULL, irps_due_date = NULL WHERE id = ?", [$id]);
             return self::get($db, $id);
         });
     }
@@ -1187,7 +1238,11 @@ final class Payroll
         $items = self::lineItems($db, $lineId);
         $itemRows = '';
         foreach ($items as $it) {
-            $itemRows .= $row($e($it['name']), $it['amount_cents']);
+            // v20: horas extra com as horas, o valor-hora e o acréscimo (art. 207.º a 209.º)
+            $how = $it['minutes'] !== null && $it['hourly_cents'] !== null
+                ? ' <span class=muted>(' . Attendance::hm((int) $it['minutes']) . ' × ' . $m($it['hourly_cents']) . ' + ' . rtrim(rtrim(number_format((int) $it['uplift_bp'] / 100, 2, ',', ''), '0'), ',') . '%)</span>'
+                : '';
+            $itemRows .= $row($e($it['name']) . $how, $it['amount_cents']);
         }
         if (!$items) {
             // processamentos lançados antes da v0.10
@@ -1201,6 +1256,22 @@ final class Payroll
             $dedSum += (int) $x['amount_cents'];
         }
         $dedRows .= $row('Outros descontos', (int) $l['other_deductions_cents'] - $dedSum, true);
+        // v20: faltas registadas, uma linha por registo que desconta, e as indicadas em valor
+        $absRows = '';
+        $detail = $l['absence_detail'] ? json_decode((string) $l['absence_detail'], true) : null;
+        $regSum = 0;
+        foreach ($detail['absences'] ?? [] as $a) {
+            if ((int) $a['amount_cents'] <= 0) {
+                continue;
+            }
+            $when = date('d/m', strtotime($a['from'])) . ($a['to'] !== $a['from'] ? '–' . date('d/m', strtotime($a['to'])) : '');
+            $size = (int) $a['workdays'] > 0 ? ((int) $a['deducted_minutes'] === (int) $a['minutes'] ? $a['workdays'] . ' d' : Attendance::hm((int) $a['deducted_minutes'])) : Attendance::hm((int) $a['deducted_minutes']);
+            $absRows .= $row('Faltas: ' . $e(mb_strtolower($a['label'])) . ' <span class=muted>(' . $when . ', ' . $size . ($a['period'] ? ', ' . $e(mb_strtolower($a['period'])) : '') . ')</span>', $a['amount_cents'], true);
+            $regSum += (int) $a['amount_cents'];
+        }
+        $absRows .= $row($absRows === '' ? 'Faltas' : 'Outras faltas', (int) $l['absence_cents'] - $regSum, true);
+        $hourly = $l['hourly_cents'] !== null && ($regSum > 0 || array_filter($items, static fn($it) => $it['minutes'] !== null))
+            ? '<p class="muted">Valor-hora: ' . $m($l['hourly_cents']) . ' (retribuição × 12 ÷ (52 × horas semanais), art. 210.º do Código Laboral).</p>' : '';
         $days = $l['days'] !== null ? ' <span class=muted>(' . (int) $l['days'] . ' de ' . (int) $l['month_days'] . ' dias de contrato no mês)</span>' : '';
         $irpsHow = (int) $l['irps_manual'] ? 'indicado' : ($l['irps_mode'] === 'tabela' ? 'tabela de retenção' : 'taxa de ' . str_replace('.', ',', (string) ((int) $l['irps_bp'] / 100)) . '%');
         $period = sprintf('%02d/%d', $l['month'], $l['year']);
@@ -1213,10 +1284,10 @@ final class Payroll
 <p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · categoria ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—')
             . ($l['iban'] ? '<br>IBAN/NIB ' . $e(self::formatIban($l['iban'])) : '') . '</p>
 <table><tr><td colspan=2><b>Abonos</b></td></tr>' . $row('Vencimento base' . $days, $l['base_cents']) . $itemRows
-            . $row('Faltas', $l['absence_cents'], true) . '<tr class=tot><td>Total ilíquido</td><td class=num>' . $m($l['gross_cents']) . '</td></tr>
+            . $absRows . '<tr class=tot><td>Total ilíquido</td><td class=num>' . $m($l['gross_cents']) . '</td></tr>
 <tr><td colspan=2><b>Descontos</b></td></tr>' . $row('INPS', $l['inps_employee_cents'], true) . $row('IRPS (' . $irpsHow . ')', $l['irps_cents'], true) . $dedRows
             . '<tr class=tot><td>Líquido a receber</td><td class=num>' . $m($l['net_cents']) . ' ECV</td></tr></table>
-' . $bases . '<p class="muted">Encargo da entidade com o INPS: ' . $m($l['inps_employer_cents']) . '. Processado por IDEIA Contabilidade em ' . $e(date('d/m/Y', strtotime($l['date']))) . '.</p>
+' . $bases . $hourly . '<p class="muted">Encargo da entidade com o INPS: ' . $m($l['inps_employer_cents']) . '. Processado por IDEIA Contabilidade em ' . $e(date('d/m/Y', strtotime($l['date']))) . '.</p>
 <p style="margin-top:48px">Recebi,&nbsp;&nbsp;________________________________</p>
 ' . Company::identityHtml($db);
     }
