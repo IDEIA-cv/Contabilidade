@@ -24,6 +24,7 @@ As permissões são verificadas no servidor (`Api::authorize`) antes de abrir a 
 
 No canto superior direito aparece o avatar de quem entrou: as iniciais do nome numa cor fixa por utilizador (`assets/js/usermenu.js`). Sem acessos ativos mostra um ícone neutro. O menu do avatar mostra nome, utilizador, perfil e hora de entrada, e tem:
 
+- **A minha atividade**: o histórico de atividade só com as suas operações (ver abaixo).
 - **A minha conta**: perfil, data de criação, último acesso; mudar o próprio nome (`auth.profile`) e a palavra-passe (`auth.password`). Também para só leitura.
 - **Utilizadores e acessos** e **Registo de acessos** (só contabilista): abrem a gestão de utilizadores numa janela, sem sair do ecrã atual. Sem acessos ativos, o item chama-se **Ativar utilizadores e palavra-passe**.
 - **Sair** (antes no rodapé do menu lateral).
@@ -32,7 +33,18 @@ O menu abre com clique ou teclado (setas, Escape devolve o foco ao avatar) e fec
 
 ## Registo de autor
 
-Cada operação do registo de auditoria (`audit_log.user`, esquema v11) guarda quem a fez. A tabela de auditoria em **Empresa e cópias** mostra a coluna **Utilizador**. Sem acessos ativos fica vazio.
+Cada operação do registo de auditoria (`audit_log.user`, esquema v11) guarda quem a fez. Sem acessos ativos fica vazio (aparece como "Sem utilizador (antes dos acessos)").
+
+## Histórico de atividade (v0.12.2)
+
+**Dados e configuração → Histórico de atividade** (`#/c/<empresa>/atividade`, `assets/js/views/activity.js`, `src/Activity.php`, ação `activity.list`) junta o registo de auditoria da empresa e, com **Incluir entradas e saídas**, o registo de acessos da instalação, do mais recente para o mais antigo.
+
+- Filtros: utilizador, área (vendas, compras, lançamentos, pessoal…, entradas e utilizadores), período e pesquisa. Exporta para Excel com os filtros aplicados.
+- Descrições legíveis ("Emitiu FT 2025/12 (1 380,00)") com ligação para o documento, lançamento, bem ou processamento. Operações sem descrição conhecida mostram o código e os pormenores.
+- O contabilista vê todos e escolhe o utilizador. Colaborador e só leitura veem só a sua atividade: o servidor impõe o filtro (também em `audit.list`), e o IP das entradas só aparece ao contabilista.
+- **A minha atividade** no menu do avatar abre o mesmo ecrã só com a atividade de quem entrou, na empresa aberta.
+- O cartão **Registo de auditoria** em Empresa e cópias usa o mesmo componente em versão compacta (filtros, 25 por página) com ligação para o histórico completo.
+- Os registos não se apagam pela aplicação.
 
 ## Registo de acessos
 

@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { esc, toast, modal, confirmDialog, formData } from '../util.js';
 import { applyAuth } from '../main.js';
+import { ACCESS_EVENTS } from './activity.js';
 
 const ROLE_HELP = {
   admin: 'Tudo, incluindo utilizadores, dados da empresa, plano de contas, exercícios e importações.',
@@ -58,9 +59,7 @@ export async function accessCard(box, onChange) {
   });
   if (!isAdmin) return;
 
-  const EVENTS = { entrada: 'Entrou', saida: 'Saiu', 'entrada.falhada': 'Tentativa de entrada falhada', 'entrada.recusada': 'Entrada recusada (utilizador desativado)',
-    'utilizador.bloqueado': 'Bloqueado por tentativas falhadas', 'acessos.ativados': 'Acessos ativados', 'acessos.desligados': 'Acessos desligados',
-    'utilizador.criado': 'Utilizador criado', 'utilizador.alterado': 'Utilizador alterado', 'utilizador.apagado': 'Utilizador apagado', 'palavra_passe.alterada': 'Mudou a sua palavra-passe' };
+  const EVENTS = ACCESS_EVENTS;
   const fmtTs = (ts) => `${ts.slice(8, 10)}/${ts.slice(5, 7)}/${ts.slice(0, 4)} ${ts.slice(11, 16)}`;
   const detail = (d) => d ? Object.entries(d).map(([k, v]) => `${k.replace('_', ' ')}: ${v === true ? 'sim' : v === false ? 'não' : v}`).join(' · ') : '';
   box.querySelector('#acc-log').onclick = async () => {
