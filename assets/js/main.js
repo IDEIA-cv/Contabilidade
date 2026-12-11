@@ -112,7 +112,9 @@ function renderChrome(route = '') {
     if (first) { cur = first[0]; full = first[0]; }
   }
   const opened = openGroups();
-  nav.innerHTML = NAV.map((g) => {
+  // sem acesso ao Pessoal (permissão por utilizador) o menu não mostra a secção
+  const noPayroll = state.auth?.user && !state.auth.user.payroll;
+  nav.innerHTML = NAV.filter((g) => !(noPayroll && g.key === 'pessoal')).map((g) => {
     if (!g.items) return `<a href="#/${cpath(g.href)}" class="nav-top ${navActive(g.href, cur, full) ? 'active' : ''}">${icon(g.key)}<span>${g.label}</span></a>`;
     const here = g.items.some(([p]) => navActive(p, cur, full));
     const open = here || opened.includes(g.key);

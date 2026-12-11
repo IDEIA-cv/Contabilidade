@@ -39,8 +39,8 @@ export async function accessCard(box, onChange) {
   const data = isAdmin ? await api.get('auth.users') : null;
   box.innerHTML = `<h2>Utilizadores e acessos</h2>
     <p class="small">Entrou como <b>${esc(me.name)}</b> (${esc(me.username)}) · perfil <b>${esc(me.role_name)}</b>.</p>
-    ${isAdmin ? `<div class="table-wrap"><table id="users"><caption class="sr-only">Utilizadores</caption><thead><tr><th>Utilizador</th><th>Nome</th><th>Perfil</th><th>Última entrada</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
-      ${data.users.map((u) => `<tr><td class="mono">${esc(u.username)}${u.active ? '' : ' <span class="badge">Desativado</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.role_name)}</td><td class="small">${esc(u.last_login || '—')}</td>
+    ${isAdmin ? `<div class="table-wrap"><table id="users"><caption class="sr-only">Utilizadores</caption><thead><tr><th>Utilizador</th><th>Nome</th><th>Perfil</th><th>Pessoal</th><th>Última entrada</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
+      ${data.users.map((u) => `<tr><td class="mono">${esc(u.username)}${u.active ? '' : ' <span class="badge">Desativado</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.role_name)}</td><td>${u.payroll ? 'Sim' : 'Não'}</td><td class="small">${esc(u.last_login || '—')}</td>
         <td><button data-edit="${esc(u.username)}">Alterar</button>${u.username !== me.username ? ` <button class="danger" data-del="${esc(u.username)}">Apagar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
       <div class="toolbar" style="margin-top:10px"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button id="acc-log">Registo de acessos</button>${auth.mode === 'servidor' ? '' : '<button class="danger" id="acc-off">Desligar acessos</button>'}</div>
       <ul class="small muted" style="margin-top:10px">${Object.entries(data.roles).map(([k, r]) => `<li><b>${esc(r.name)}</b>: ${esc(r.help || ROLE_HELP[k])}</li>`).join('')}</ul>`
@@ -82,11 +82,14 @@ export async function accessCard(box, onChange) {
         <label>Nome completo<input name="name" value="${esc(u?.name || '')}"></label>
         <label class="wide">Perfil<select name="role">${roles.map(([k, r]) => `<option value="${k}" ${(u?.role || 'colaborador') === k ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
         <p class="small muted wide" id="role-help"></p>
+        <label class="check wide"><input type="checkbox" name="payroll" ${u?.payroll ? 'checked' : ''}> Acesso ao Pessoal (salários, NIF, IBAN, faltas e recibos dos trabalhadores)</label>
+        <p class="small muted wide" style="margin-top:-6px">O Código Laboral (arts. 45.º e 47.º) limita o uso dos dados dos trabalhadores à relação de trabalho. Dê este acesso só a quem processa os salários. O administrador tem sempre acesso.</p>
         <label>${u ? 'Nova palavra-passe (vazio = manter)' : 'Palavra-passe'}<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label>
         ${u ? `<label class="check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}> Ativo (pode entrar)</label>` : ''}</div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
         const f = formData(el);
         if (u) { f.existing = 1; f.active = el.querySelector('[name=active]').checked ? 1 : 0; }
+        f.payroll = el.querySelector('[name=payroll]').checked ? 1 : 0;
         await api.post('auth.user_save', f);
         toast('Utilizador guardado.', 'good');
         onChange();
@@ -94,7 +97,12 @@ export async function accessCard(box, onChange) {
     });
     const sel = document.querySelector('.modal [name=role]');
     const help = document.querySelector('.modal #role-help');
-    const sync = () => { help.textContent = ROLE_HELP[sel.value] || ''; };
+    const pay = document.querySelector('.modal [name=payroll]');
+    const sync = () => {
+      help.textContent = ROLE_HELP[sel.value] || '';
+      // o administrador tem sempre acesso ao Pessoal
+      if (sel.value === 'admin') { pay.checked = true; pay.disabled = true; } else { pay.disabled = false; }
+    };
     sel.onchange = sync;
     sync();
   };

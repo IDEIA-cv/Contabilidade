@@ -195,6 +195,9 @@ final class Payroll
         if (empty($e['inps_number'])) {
             $w[] = 'Falta o n.º de INPS.';
         }
+        if (array_key_exists('role', $e) && trim((string) $e['role']) === '') {
+            $w[] = 'Falta a categoria profissional (obrigatória no recibo, art. 213.º do Código Laboral).';
+        }
         return $w;
     }
 
@@ -342,7 +345,7 @@ final class Payroll
         $warnCount = 0;
         foreach ($r['lines'] as &$l) {
             $l['items'] = $items[(int) $l['id']] ?? [];
-            $l['warnings'] = self::warnings(['base_cents' => $l['contract_base_cents'], 'nif' => $l['nif'], 'inps_number' => $l['inps_number']], $min === null ? null : (int) $min);
+            $l['warnings'] = self::warnings(['base_cents' => $l['contract_base_cents'], 'nif' => $l['nif'], 'inps_number' => $l['inps_number'], 'role' => $l['role']], $min === null ? null : (int) $min);
             $warnCount += count($l['warnings']);
             foreach ($t as $k => $_) {
                 $t[$k] += (int) $l[$k . '_cents'];
@@ -646,14 +649,34 @@ final class Payroll
         return date('Y-m-d', $t);
     }
 
-    /** Obrigações de um processamento: INPS (trabalhador + entidade) e IRPS retido, com a data-limite e o estado. */
+    /**
+     * Prazo de pagamento dos salários de um mês: último dia útil desse mês (art. 200.º do Código Laboral). Sábados, domingos
+     * e o 15 de agosto não contam (os mesmos dias que em dueDate).
+     */
+    public static function salaryDueDate(int $year, int $month): string
+    {
+        $t = mktime(12, 0, 0, $month + 1, 0, $year);
+        while ((int) date('N', $t) >= 6 || date('m-d', $t) === '08-15') {
+            $t -= 86400;
+        }
+        return date('Y-m-d', $t);
+    }
+
+    /**
+     * Obrigações de um processamento: salários líquidos (até ao último dia útil do mês, art. 200.º), INPS (trabalhador + entidade)
+     * e IRPS retido (dia 15 do mês seguinte), com a data-limite e o estado.
+     */
     private static function runObligations(Db $db, array $r): array
     {
-        $due = self::dueDate((int) $r['year'], (int) $r['month']);
         $today = date('Y-m-d');
         $out = [];
-        foreach (['inps' => ['INPS (trabalhador + entidade)', $r['totals']['inps_employee'] + $r['totals']['inps_employer']], 'irps' => ['IRPS retido', $r['totals']['irps']]] as $k => [$label, $amount]) {
-            $entry = $r[$k . '_payment_entry_id'] ? $db->one('SELECT id, journal, number, date FROM entries WHERE id = ?', [$r[$k . '_payment_entry_id']]) : null;
+        $kinds = [
+            'salarios' => ['Salários líquidos', $r['totals']['net'], self::salaryDueDate((int) $r['year'], (int) $r['month']), 'payment_entry_id'],
+            'inps' => ['INPS (trabalhador + entidade)', $r['totals']['inps_employee'] + $r['totals']['inps_employer'], self::dueDate((int) $r['year'], (int) $r['month']), 'inps_payment_entry_id'],
+            'irps' => ['IRPS retido', $r['totals']['irps'], self::dueDate((int) $r['year'], (int) $r['month']), 'irps_payment_entry_id'],
+        ];
+        foreach ($kinds as $k => [$label, $amount, $due, $col]) {
+            $entry = $r[$col] ? $db->one('SELECT id, journal, number, date FROM entries WHERE id = ?', [$r[$col]]) : null;
             $status = match (true) {
                 $r['status'] !== 'lancado' => 'rascunho',
                 $amount <= 0 => 'sem_valor',
@@ -667,7 +690,7 @@ final class Payroll
         return $out;
     }
 
-    /** Obrigações do dia 15 de todos os processamentos lançados de um ano (o que falta pagar primeiro). */
+    /** Pagamentos de todos os processamentos lançados de um ano: salários, INPS e IRPS (o que falta pagar primeiro). */
     public static function obligations(Db $db, ?int $year = null): array
     {
         $rows = [];
@@ -681,13 +704,17 @@ final class Payroll
             }
         }
         $order = ['atraso' => 0, 'por_pagar' => 1, 'pago' => 2];
-        usort($rows, static fn($a, $b) => [$order[$a['status']] ?? 3, $a['due'], $a['kind']] <=> [$order[$b['status']] ?? 3, $b['due'], $b['kind']]);
+        $kindOrder = ['salarios' => 0, 'inps' => 1, 'irps' => 2];
+        usort($rows, static fn($a, $b) => [$order[$a['status']] ?? 3, $a['due'], $kindOrder[$a['kind']] ?? 3] <=> [$order[$b['status']] ?? 3, $b['due'], $kindOrder[$b['kind']] ?? 3]);
         return $rows;
     }
 
     /** Regista a entrega ao Estado do INPS (débito 245) ou do IRPS retido (débito 242) de um processamento, contra caixa/banco. */
     public static function payObligation(Db $db, int $id, string $kind, array $d): array
     {
+        if ($kind === 'salarios') {
+            return self::pay($db, $id, $d);
+        }
         if (!in_array($kind, ['inps', 'irps'], true)) {
             throw new UserError('Obrigação inválida.');
         }
@@ -813,7 +840,7 @@ final class Payroll
             : '';
         return '<h1>Recibo de vencimento · ' . $period . '</h1>
 <p><b>' . $e($db->meta('company_name')) . '</b> · NIF ' . $e($db->meta('company_nif')) . '</p>
-<p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—')
+<p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · categoria ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—')
             . ($l['iban'] ? '<br>IBAN/NIB ' . $e(self::formatIban($l['iban'])) : '') . '</p>
 <table><tr><td colspan=2><b>Abonos</b></td></tr>' . $row('Vencimento base', $l['base_cents']) . $itemRows
             . $row('Faltas', $l['absence_cents'], true) . '<tr class=tot><td>Total ilíquido</td><td class=num>' . $m($l['gross_cents']) . '</td></tr>

@@ -1,11 +1,12 @@
 {
-  "versao": "0.14.1",
+  "versao": "0.14.2",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Correções na atualização dentro da aplicação no Windows e nos testes do pacote portátil.",
+  "resumo": "Pessoal conforme o Código Laboral: acesso ao Pessoal por utilizador, prazo dos salários e categoria profissional no recibo.",
   "novidades": [
-    "No Windows, a atualização dentro da aplicação já consegue trocar a pasta do programa (o lançador corre a partir de uma cópia)",
-    "Testes do pacote portátil no Mac e no Windows corrigidos"
+    "Acesso ao Pessoal por utilizador: só o administrador e quem tem a permissão veem salários, NIF, IBAN e recibos (Código Laboral, arts. 45.º e 47.º)",
+    "Prazo dos salários no último dia útil do mês (art. 200.º), com aviso de atraso no Pessoal e no sino",
+    "Aviso de categoria profissional em falta, obrigatória no recibo (art. 213.º)"
   ],
   "minima_correta": {},
   "etapas_dias": 3

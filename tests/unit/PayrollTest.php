@@ -141,6 +141,12 @@ return [
         same('2025-06-16', Payroll::dueDate(2025, 5), 'domingo 15 → segunda 16');
         same('2025-08-18', Payroll::dueDate(2025, 7), '15 de agosto (feriado, sexta) → segunda 18');
         same('2026-01-15', Payroll::dueDate(2025, 12), 'dezembro → janeiro do ano seguinte');
+        // salários: até ao último dia útil do mês a que respeitam (art. 200.º do Código Laboral)
+        same('2025-04-30', Payroll::salaryDueDate(2025, 4), 'quarta-feira');
+        same('2025-05-30', Payroll::salaryDueDate(2025, 5), 'sábado 31 → sexta 30');
+        same('2025-08-29', Payroll::salaryDueDate(2025, 8), 'domingo 31 → sexta 29');
+        same('2024-02-29', Payroll::salaryDueDate(2024, 2), 'fevereiro de ano bissexto');
+        same('2025-02-28', Payroll::salaryDueDate(2025, 2), 'fevereiro');
         $db = payrollSetup();
         Payroll::saveEmployee($db, ['name' => 'Ana Lopes', 'nif' => '123456789', 'inps_number' => '1001', 'base' => '100 000']);
         $r = Payroll::create($db, 2025, 4);
@@ -149,11 +155,13 @@ return [
         throws(fn() => Payroll::payObligation($db, (int) $r['id'], 'inps', []), 'Lance primeiro');
         $r = Payroll::post($db, (int) $r['id']);
         $ob = Payroll::obligations($db, 2025);
-        same(2, count($ob));
-        same(['inps', 'irps'], array_column($ob, 'kind'));
-        same(850000 + 1600000, $ob[0]['amount']);
-        same('2025-05-15', $ob[0]['due']);
-        same('atraso', $ob[0]['status'], 'data-limite já passou (hoje)');
+        same(3, count($ob), 'salários, INPS e IRPS');
+        same(['salarios', 'inps', 'irps'], array_column($ob, 'kind'));
+        same('2025-04-30', $ob[0]['due'], 'salários: último dia útil do mês (art. 200.º)');
+        same((int) $r['totals']['net'], $ob[0]['amount']);
+        same(850000 + 1600000, $ob[1]['amount']);
+        same('2025-05-15', $ob[1]['due']);
+        same('atraso', $ob[1]['status'], 'data-limite já passou (hoje)');
         throws(fn() => Payroll::payObligation($db, (int) $r['id'], 'xpto', []), 'inválida');
         throws(fn() => Payroll::payObligation($db, (int) $r['id'], 'inps', ['date' => '2025-04-01']), 'anterior à do processamento');
         $r = Payroll::payObligation($db, (int) $r['id'], 'inps', ['date' => '2025-05-14', 'payment_method' => 'TB']);
@@ -166,7 +174,12 @@ return [
         same(['111' => [0, 1027500], '242' => [1027500, 0]], entrySums($db, (int) $r['irps_payment_entry_id']));
         same(true, $r['obligations']['irps']['late'], 'pago depois do prazo');
         same(0, (int) $db->value("SELECT COALESCE(SUM(debit_cents - credit_cents), 0) FROM v_movements WHERE account IN ('245', '242')"), 'contas do Estado saldadas');
-        same(['pago', 'pago'], array_column(Payroll::obligations($db, 2025), 'status'));
+        same(['atraso', 'pago', 'pago'], array_column(Payroll::obligations($db, 2025), 'status'), 'salários ainda por pagar');
+        $r = Payroll::payObligation($db, (int) $r['id'], 'salarios', ['date' => '2025-04-30', 'payment_method' => 'TB']);
+        check((int) $r['payment_entry_id'] > 0, 'pagar a obrigação dos salários regista o pagamento dos salários');
+        same('pago', $r['obligations']['salarios']['status']);
+        same(false, $r['obligations']['salarios']['late']);
+        same(['pago', 'pago', 'pago'], array_column(Payroll::obligations($db, 2025), 'status'));
         // um mês sem IRPS só tem a obrigação do INPS
         Payroll::saveEmployee($db, ['id' => 1, 'name' => 'Ana Lopes', 'nif' => '123456789', 'inps_number' => '1001', 'base' => '30 000']);
         $r2 = Payroll::post($db, (int) Payroll::create($db, 2025, 5)['id']);
@@ -178,14 +191,14 @@ return [
         [$db] = salesSetup();
         FiscalParams::save($db, ['inps_employee_bp' => '8,5', 'inps_employer_bp' => '16']);
         $e = Payroll::saveEmployee($db, ['name' => 'Joana', 'base' => '15 000', 'irps_mode' => 'taxa']);
-        same(['Falta o NIF.', 'Falta o n.º de INPS.'], $e['warnings'], 'sem salário mínimo definido não há aviso de mínimo');
+        same(['Falta o NIF.', 'Falta o n.º de INPS.', 'Falta a categoria profissional (obrigatória no recibo, art. 213.º do Código Laboral).'], $e['warnings'], 'sem salário mínimo definido não há aviso de mínimo');
         FiscalParams::save($db, ['min_wage_cents' => '17 000']);
         $list = Payroll::employees($db);
-        same(3, count($list[0]['warnings']));
+        same(4, count($list[0]['warnings']));
         check(str_contains($list[0]['warnings'][0], 'salário mínimo'));
-        Payroll::saveEmployee($db, ['name' => 'Pedro', 'nif' => '423456789', 'inps_number' => '1009', 'base' => '17 000', 'irps_mode' => 'taxa']);
+        Payroll::saveEmployee($db, ['name' => 'Pedro', 'nif' => '423456789', 'inps_number' => '1009', 'role' => 'Técnico', 'base' => '17 000', 'irps_mode' => 'taxa']);
         $r = Payroll::create($db, 2025, 7);
-        same(3, $r['warnings_count']);
+        same(4, $r['warnings_count']);
         same([], lineOf($r, 'Pedro')['warnings'], 'no mínimo e com dados: sem avisos');
         same(true, $r['min_wage_set']);
         $r = Payroll::post($db, (int) $r['id']);
