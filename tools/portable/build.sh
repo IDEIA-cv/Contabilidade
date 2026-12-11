@@ -47,7 +47,7 @@ make_pkg() { # make_pkg <sufixo> <plataformas...>
     cp -R "$PHPDIR/$p" "$dir/php/$p"
     case "$p" in
       windows) cp "$ROOT/tools/portable/Abrir IDEIA.bat" "$dir/"; cp "$ROOT/tools/portable/php.ini" "$dir/php/windows/php.ini" ;;
-      mac-*)   cp "$ROOT/tools/portable/Abrir IDEIA.command" "$dir/"; chmod +x "$dir/Abrir IDEIA.command" "$dir/php/$p/php" ;;
+      mac-*)   cp "$ROOT/tools/portable/Abrir IDEIA.command" "$ROOT/tools/portable/LEIA-ME PRIMEIRO no Mac.txt" "$dir/"; chmod +x "$dir/Abrir IDEIA.command" "$dir/php/$p/php" ;;
       linux-*) cp "$ROOT/tools/portable/abrir-ideia.sh" "$dir/"; chmod +x "$dir/abrir-ideia.sh" "$dir/php/$p/php" ;;
     esac
   done

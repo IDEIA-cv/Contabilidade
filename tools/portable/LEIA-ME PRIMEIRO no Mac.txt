@@ -1,0 +1,27 @@
+IDEIA Contabilidade no Mac — primeira vez
+=========================================
+
+O programa ainda não é assinado pela Apple. Por isso, na primeira vez que abre
+"Abrir IDEIA.command", o Mac mostra:
+
+    "A Apple não conseguiu verificar se 'Abrir IDEIA.command' está livre de software
+     maligno…"  [Mover para o Lixo]  [OK]
+
+Carregue em OK (NÃO em "Mover para o Lixo") e faça UMA destas duas coisas:
+
+Opção A — pelas Definições do Sistema (macOS 15 Sequoia e seguintes)
+  1. Abra Definições do Sistema → Privacidade e Segurança.
+  2. Desça até "Segurança": aparece "Abrir IDEIA.command foi bloqueado…".
+  3. Clique em "Abrir mesmo assim" e confirme com a palavra-passe ou Touch ID.
+  4. Faça de novo duplo clique em "Abrir IDEIA.command" e escolha "Abrir".
+  (Nas versões mais antigas do macOS basta clicar com o botão direito no ficheiro e
+   escolher "Abrir".)
+
+Opção B — pelo Terminal (desbloqueia a pasta toda de uma vez)
+  1. Abra o Terminal (Aplicações → Utilitários → Terminal).
+  2. Escreva  xattr -dr com.apple.quarantine  (com um espaço no fim), arraste para a
+     janela a pasta "IDEIA-Contabilidade" e carregue em Enter.
+  3. Faça duplo clique em "Abrir IDEIA.command".
+
+Isto só é preciso uma vez por pasta. As atualizações feitas dentro do programa não voltam
+a pedir.
