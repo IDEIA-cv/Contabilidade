@@ -45,8 +45,23 @@ if ($key === false || !openssl_pkey_export($key, $pem)) {
     exit(3);
 }
 @mkdir(dirname($pub), 0775, true);
-file_put_contents($priv, $pem);
-chmod($priv, 0600);
-file_put_contents($pub, openssl_pkey_get_details($key)['key']);
+$public = openssl_pkey_get_details($key)['key'];
+// cada gravação é confirmada (no macOS uma pasta protegida pode recusar a escrita sem aviso)
+if (file_put_contents($priv, $pem) !== strlen($pem) || !chmod($priv, 0600)) {
+    @unlink($priv);
+    fwrite(STDERR, "Não foi possível gravar a chave privada em $priv.\n");
+    exit(3);
+}
+if (file_put_contents($pub, $public) !== strlen($public) || (string) file_get_contents($pub) !== $public) {
+    @unlink($pub);
+    fwrite(STDERR, "Não foi possível gravar a chave pública em $pub. A privada ficou em $priv: apague-a e tente de novo.\n");
+    exit(3);
+}
+// confirmação: assinar e verificar com o par acabado de gravar
+$test = 'ideia-' . bin2hex(random_bytes(8));
+if (!openssl_sign($test, $sig, (string) file_get_contents($priv), OPENSSL_ALGO_SHA256) || openssl_verify($test, $sig, (string) file_get_contents($pub), OPENSSL_ALGO_SHA256) !== 1) {
+    fwrite(STDERR, "As chaves gravadas não correspondem uma à outra. Apague-as e tente de novo.\n");
+    exit(3);
+}
 echo "Chave pública:  $pub  (faça commit deste ficheiro)\n";
 echo "Chave privada:  $priv  (cole o conteúdo no segredo IDEIA_UPDATE_SIGNING_KEY e guarde-a offline; não a envie por email nem chat)\n";
