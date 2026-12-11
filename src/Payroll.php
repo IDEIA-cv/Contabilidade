@@ -36,6 +36,12 @@ final class Payroll
     /** Cria os tipos de abono por omissão que faltem (não altera os existentes). */
     public static function seedItems(Db $db): void
     {
+        // corre em cada abertura do ficheiro: só escreve quando falta algum (escrever sempre fazia esperar pela vez de
+        // gravar quem só abre a empresa, e com vários utilizadores a gravar dava "database is locked")
+        $have = array_flip(array_column($db->all('SELECT code FROM payroll_items'), 'code'));
+        if (!array_diff(array_column(self::DEFAULT_ITEMS, 0), array_keys($have))) {
+            return;
+        }
         foreach (self::DEFAULT_ITEMS as $i => [$code, $name, $inps, $irps, $sep]) {
             $db->run('INSERT OR IGNORE INTO payroll_items (code, name, inps, irps, irps_separate, sort) VALUES (?, ?, ?, ?, ?, ?)', [$code, $name, $inps, $irps, $sep, $i + 1]);
         }
