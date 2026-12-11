@@ -37,7 +37,7 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | Ação | Método | Parâmetros |
 |------|--------|-----------|
 | `company.info` | GET | — (faz a cópia automática diária, se devida; devolve nome, NIF, morada, regime, ficheiro, exercícios, diários, códigos de IVA, nº de rascunhos) |
-| `company.update` | POST | `name`, `nif`, `address`, `city`, `regime`, `cash_account_default?`, `bank_account_default?` (contas de caixa/banco por omissão, classe 1 de movimento) |
+| `company.update` | POST | `name`, `nif`, `address`, `city`, `regime`, `cash_account_default?`, `bank_account_default?` (contas de caixa/banco por omissão, classe 1 de movimento); v0.16: `legal_form?`, `capital?`, `capital_paid?`, `registry_no?`, `registry_office?`, `establishment?`, `liquidation?`, `supervision?`. Tudo numa transação; devolve `{ok, warnings, missing}` (avisos da firma e menções em falta). `company.info` traz `legal`, `legal_forms`, `identity`, `legal_missing`, `firma_warnings`, `annual_accounts` |
 | `accounts.list` | GET | — (com saldo, nível e indicação de movimento) |
 | `accounts.save` | POST | `code`, `name`, `active` |
 | `thirdparties.list` | GET | `q` (pesquisa) |
@@ -51,6 +51,7 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | `years.lock` | POST | `year`, `until` (data; vazio desbloqueia) |
 | `years.close` | POST | `year` |
 | `years.open_next` | POST | `year` (o que fecha); devolve `{year, entry}` |
+| `years.accounts` | POST (admin) | `year`, `approved?`, `minutes?`, `deposited?` (datas vazias limpam): regista a aprovação e o depósito das contas anuais (v0.16); tira o prazo do Calendário |
 
 ## Lançamentos
 

@@ -378,6 +378,49 @@ final class Notifications
                 return ['pessoal.obrigacoes', $late ? "{$late} prazo(s) do Pessoal em atraso" : "{$due} prazo(s) do Pessoal nos próximos 7 dias",
                     'Processamento e pagamento dos salários (até ao último dia útil do mês), INPS e IRPS (até ao dia 15). Veja o Calendário no Painel.', 'calendario', $late ? 'urgente' : 'atencao', ['admin', 'pessoal']];
             },
+            // v0.16: Código Comercial e Código das Sociedades Comerciais (Company, Calendar)
+            'estado:dados-legais' => static function () use ($db) {
+                $m = Company::missing($db);
+                return $m ? ['contabilidade.dados_legais', 'Faltam dados legais nos documentos da empresa', 'Em falta: ' . implode(', ', $m)
+                    . '. Faturas, cartas, recibos e emails têm de os indicar (art. 169.º do Código das Sociedades Comerciais; art. 15.º do Código Comercial). Preencha em Empresa e cópias → Dados da empresa.', 'empresa', 'atencao', ['admin']] : null;
+            },
+            'estado:metade-capital' => static function () use ($db) {
+                $h = Company::halfCapitalLoss($db);
+                return $h ? ['contabilidade.metade_capital', "Capital próprio abaixo de metade do capital social ({$h['year']})",
+                    'Capital próprio ' . Money::format($h['equity']) . ' CVE; capital social ' . Money::format($h['capital']) . ' CVE. A gerência tem de propor aos sócios a dissolução, a redução do capital ou novas entradas, na assembleia que aprova as contas ou nos 60 dias seguintes (art. 43.º do Código das Sociedades Comerciais).',
+                    'relatorios/balanco', 'urgente', ['admin']] : null;
+            },
+            'estado:revisao-legal' => static function () use ($db) {
+                $a = Company::auditRequired($db);
+                if ($a === null) {
+                    return null;
+                }
+                if ($a['kind'] === 'sa') {
+                    return ['contabilidade.revisao_legal', 'A sociedade anónima tem de ter conselho fiscal ou fiscal único',
+                        'Arts. 239.º e 222.º do Código das Sociedades Comerciais. Se já tem, marque "Tem conselho fiscal, fiscal único ou auditor certificado" nos dados da empresa.', 'empresa', 'atencao', ['admin']];
+                }
+                $why = [];
+                if ($a['turnover_limit'] !== null && $a['turnover'] > $a['turnover_limit']) {
+                    $why[] = 'volume de negócios de ' . Money::format($a['turnover']) . ' CVE (limite ' . Money::format($a['turnover_limit']) . ')';
+                }
+                if ($a['employees_limit'] !== null && $a['employees'] > $a['employees_limit']) {
+                    $why[] = "{$a['employees']} trabalhadores (limite {$a['employees_limit']})";
+                }
+                return ['contabilidade.revisao_legal', "Revisão legal de contas obrigatória ({$a['year']})",
+                    'Em ' . $a['year'] . ': ' . implode(' e ', $why) . '. Sem conselho fiscal ou fiscal único, a sociedade por quotas tem de designar um auditor certificado (art. 222.º, n.º 2, do Código das Sociedades Comerciais). Se já designou, marque-o nos dados da empresa.',
+                    'empresa', 'atencao', ['admin']];
+            },
+            'estado:contas-anuais' => static function () use ($db) {
+                // a mesma fonte do Painel e do Calendário, só a parte das contas anuais
+                $items = array_values(array_filter(Calendar::upcoming($db, 30, null, false)['items'], static fn($o) => $o['group'] === 'contas' && $o['due'] !== null));
+                if (!$items) {
+                    return null;
+                }
+                $late = array_filter($items, static fn($o) => $o['status'] === 'atraso');
+                $o = $items[0];
+                return ['contabilidade.contas_anuais', $o['label'], 'Relatório de gestão, balanço, demonstração dos resultados e anexo, assinados por todos os gerentes ou administradores (arts. 56.º a 58.º do Código Comercial; arts. 71.º e 448.º do Código das Sociedades Comerciais). Registe a aprovação em Exercícios e fecho.',
+                    'exercicios', $late ? 'urgente' : 'atencao', ['admin']];
+            },
             'estado:cadeia' => static function () use ($db) {
                 $c = Ledger::chainStatus($db);
                 return $c['ok'] ? null : ['contabilidade.cadeia', 'Cadeia de integridade dos lançamentos quebrada', 'O ficheiro pode ter sido alterado fora do programa. Verifique em Dados e configuração.', 'empresa', 'urgente', ['admin']];

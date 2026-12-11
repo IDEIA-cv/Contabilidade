@@ -12,6 +12,10 @@ namespace Ideia;
  *   (a partir do dia 25, e o do mês anterior).
  * - IVA: meses já terminados com movimento nas contas de IVA (243…) e ainda sem apuramento. O prazo de entrega não está
  *   confirmado, por isso aparece sem data-limite.
+ * - Contas anuais (v0.16): aprovar as contas do exercício anterior até 31/03 (art. 56.º do Código Comercial; arts. 71.º,
+ *   n.º 5, e 448.º, n.º 1, do Código das Sociedades Comerciais) e, nas sociedades, depositá-las na conservatória depois de
+ *   aprovadas (art. 76.º; prazo da lei do registo, ainda sem data). Saem quando a aprovação/depósito são registados em
+ *   Exercícios e fecho (Company::saveAnnualAccounts).
  */
 final class Calendar
 {
@@ -43,9 +47,38 @@ final class Calendar
             $items = array_merge($items, self::missingRuns($db, $today, $status));
         }
         $items = array_merge($items, self::vatPending($db, $today));
+        $items = array_merge($items, self::annualAccounts($db, $today, $until, $status));
         $order = ['atraso' => 0, 'proximo' => 1, 'futuro' => 2, 'sem_prazo' => 3];
         usort($items, static fn($a, $b) => [$order[$a['status']], $a['due'] ?? '9999', $a['kind']] <=> [$order[$b['status']], $b['due'] ?? '9999', $b['kind']]);
         return ['today' => $today, 'until' => $until, 'soon' => $soon, 'items' => $items];
+    }
+
+    /**
+     * Contas anuais do exercício anterior (e do atual, quando já terminou) com lançamentos: aprovar até 31/03 do ano seguinte
+     * (só entra quando a data-limite está dentro do período ou já passou) e, nas sociedades, depositar depois de aprovadas.
+     */
+    private static function annualAccounts(Db $db, string $today, string $until, callable $status): array
+    {
+        $out = [];
+        $done = Company::annualAccounts($db);
+        $society = Company::isSociety((string) ($db->meta('company_legal_form') ?? ''));
+        $cur = (int) substr($today, 0, 4);
+        foreach ($db->all('SELECT f.year FROM fiscal_years f WHERE f.end_date < ? AND f.year >= ? AND EXISTS (SELECT 1 FROM entries e WHERE e.fiscal_year = f.year)', [$today, $cur - 1]) as $fy) {
+            $y = (int) $fy['year'];
+            $a = $done[(string) $y] ?? [];
+            if (empty($a['approved'])) {
+                $due = ($y + 1) . '-03-31';
+                if ($due > $until) {
+                    continue;
+                }
+                $out[] = ['kind' => 'contas', 'group' => 'contas', 'label' => "Contas de {$y}: aprovar e assinar (relatório de gestão, balanço, DR e anexo)", 'period' => (string) $y,
+                    'amount' => null, 'due' => $due, 'status' => $status($due), 'link' => 'exercicios', 'run_id' => null];
+            } elseif ($society && empty($a['deposited'])) {
+                $out[] = ['kind' => 'contas_deposito', 'group' => 'contas', 'label' => "Contas de {$y}: depositar na conservatória do registo comercial", 'period' => (string) $y,
+                    'amount' => null, 'due' => null, 'status' => 'sem_prazo', 'link' => 'exercicios', 'run_id' => null];
+            }
+        }
+        return $out;
     }
 
     private static function obligationLabel(string $kind, string $period): string

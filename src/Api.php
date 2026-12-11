@@ -29,7 +29,7 @@ final class Api
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
-        'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
+        'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
         // operações fiscais irreversíveis (relatório de testes, N10)
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
@@ -357,6 +357,13 @@ final class Api
                     'cash_accounts' => Sales::treasuryAccounts($db),
                     'logo' => $db->meta('company_logo'),
                     'sales_drafts' => (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'rascunho'"),
+                    // v0.16: dados legais e menções obrigatórias (art. 169.º do CSC, art. 15.º do Código Comercial)
+                    'legal' => Company::legal($db),
+                    'legal_forms' => Company::LEGAL_FORMS,
+                    'identity' => Company::identityText($db),
+                    'legal_missing' => Company::missing($db),
+                    'firma_warnings' => Company::firmaWarnings((string) $db->meta('company_name'), (string) ($db->meta('company_legal_form') ?? '')),
+                    'annual_accounts' => Company::annualAccounts($db),
                 ];
             case 'company.update':
                 $nif = preg_replace('/\D/', '', (string) ($in['nif'] ?? '')) ?? '';
@@ -366,25 +373,29 @@ final class Api
                 if (trim((string) ($in['name'] ?? '')) === '') {
                     throw new UserError('Indique o nome da empresa.');
                 }
-                foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city', 'regime' => 'tax_regime',
-                    'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
-                    if (isset($in[$k])) {
-                        $db->setMeta($meta, trim((string) $in[$k]));
+                $warnings = $db->transaction(static function () use ($db, $in, $nif): array {
+                    foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city', 'regime' => 'tax_regime',
+                        'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
+                        if (isset($in[$k])) {
+                            $db->setMeta($meta, trim((string) $in[$k]));
+                        }
                     }
-                }
-                foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
-                    if (!isset($in[$k])) {
-                        continue;
+                    foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
+                        if (!isset($in[$k])) {
+                            continue;
+                        }
+                        $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
+                        if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
+                            throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
+                        }
+                        $db->setMeta($meta, $acc !== '' ? $acc : null);
                     }
-                    $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
-                    if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
-                        throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
-                    }
-                    $db->setMeta($meta, $acc !== '' ? $acc : null);
-                }
-                $db->setMeta('company_nif', $nif);
-                $db->audit('empresa.alterada', []);
-                return true;
+                    $db->setMeta('company_nif', $nif);
+                    $warnings = Company::saveLegal($db, $in);
+                    $db->audit('empresa.alterada', []);
+                    return $warnings;
+                });
+                return ['ok' => true, 'warnings' => $warnings, 'missing' => Company::missing($db)];
 
             case 'company.logo':
                 if (!empty($in['remove']) && $in['remove'] !== 'false') {
@@ -642,6 +653,8 @@ final class Api
                 return Closing::closeYear($db, $year());
             case 'years.open_next':
                 return Closing::openNextYear($db, $year());
+            case 'years.accounts':
+                return Company::saveAnnualAccounts($db, $year(), $in);
 
             // ---------------------------------------------------------------- lançamentos
             case 'entries.list':

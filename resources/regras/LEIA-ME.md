@@ -7,7 +7,8 @@ Cada ficheiro `*.json` desta pasta é um pacote de regras publicado pela IDEIA c
   "regras": [ { "chave": "inps_employer_bp", "vigente_de": "2027-01-01", "valor": 1650, "fonte": "Portaria …" } ] }
 ```
 
-- `chave`: `irpc_rate_bp`, `inps_employee_bp`, `inps_employer_bp` (pontos base: 1600 = 16%), `irps_table` (escalões), `min_wage_cents` (centavos).
+- `chave`: `irpc_rate_bp`, `inps_employee_bp`, `inps_employer_bp` (pontos base: 1600 = 16%), `irps_table` (escalões), `min_wage_cents` (centavos); desde a v0.16, limites do Código das Sociedades Comerciais: `audit_turnover_cents` e
+  `legal_reserve_min_lda_cents`/`legal_reserve_min_sa_cents` (centavos), `audit_employees` (número inteiro).
 - `vigente_de`: primeiro dia em que a regra vale. `null` = valor em vigor sem data conhecida: só preenche parâmetros vazios.
 - Nada é gravado sozinho: a empresa vê "Regras fiscais novas a partir de …" e o contabilista confirma ou ignora cada regra.
   Ao confirmar, a regra anterior fecha na véspera; os documentos e processamentos já fechados guardam os valores usados.

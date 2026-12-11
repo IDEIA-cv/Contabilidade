@@ -1,0 +1,11 @@
+{
+  "id": "cv-sociedades-2019",
+  "titulo": "Código das Sociedades Comerciais (em vigor desde 22/10/2019)",
+  "fonte": "Código das Sociedades Comerciais, aprovado pelo Decreto-Legislativo n.º 2/2019, de 23 de julho (B.O. I Série n.º 80). Confirme com o contabilista certificado.",
+  "regras": [
+    { "chave": "audit_turnover_cents", "vigente_de": "2019-10-22", "valor": 1000000000, "fonte": "CSC, art. 222.º, n.º 2 (volume de negócios superior a 10.000.000$00)" },
+    { "chave": "audit_employees", "vigente_de": "2019-10-22", "valor": 10, "fonte": "CSC, art. 222.º, n.º 2 (mais de dez trabalhadores)" },
+    { "chave": "legal_reserve_min_lda_cents", "vigente_de": "2019-10-22", "valor": 20000000, "fonte": "CSC, art. 184.º, n.º 1 (nunca inferior a 200.000$00)" },
+    { "chave": "legal_reserve_min_sa_cents", "vigente_de": "2019-10-22", "valor": 250000000, "fonte": "CSC, art. 254.º, n.º 2 (nunca inferior a 2.500.000$00)" }
+  ]
+}

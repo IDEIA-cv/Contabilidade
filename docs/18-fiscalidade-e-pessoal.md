@@ -33,6 +33,10 @@ As **taxas** (IRPC, INPS, tabela de IRPS, salário mínimo: `FiscalParams::RULE_
 
 As contas por omissão são uma primeira proposta (SNCRF) a validar com o contabilista.
 
+### Limites do Código das Sociedades Comerciais (v0.16)
+
+Chaves novas com data de vigência, no pacote `cv-sociedades-2019` (em vigor desde 22/10/2019, por confirmar pelo contabilista): `audit_turnover_cents` e `audit_employees` (revisão legal de contas das Lda sem órgão de fiscalização, art. 222.º, n.º 2), `legal_reserve_min_lda_cents` e `legal_reserve_min_sa_cents` (reserva legal mínima, arts. 184.º e 254.º; usadas na fase 2). `audit_employees` é do tipo novo `count` (número inteiro). Sem regra confirmada, o aviso de revisão legal não aparece. Ver [docs/25](25-codigo-comercial-sociedades.md).
+
 ## Códigos de IVA (ecrã *Dados e configuração → Códigos de IVA*)
 
 - Criar códigos novos (código até 10 letras ou algarismos, aceite no SAF-T): liquidado (conta 2433…), dedutível (2432…) ou isento.

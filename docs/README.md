@@ -28,6 +28,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 19 | [Envio de erros](19-envio-de-erros.md) | IdeiaBugCatcher: fila local, envio quando há internet, o que é (e não é) enviado, chave no pacote portátil |
 | 21 | [Servidor online](21-servidor.md) | Instalar em Apache/cPanel ou na nuvem: modo servidor, HTTPS, pasta de dados, primeiro contabilista, cópias por cron, nginx |
 | 22 | [Atualizações e notificações](22-atualizacoes-e-notificacoes.md) | Sino de notificações, atualizações assinadas dentro da app (cópias, bloqueio, autoteste, voltar atrás), cópias fora do computador, termos e licença |
+| 25 | [Código Comercial e das Sociedades](25-codigo-comercial-sociedades.md) | Análise do DL 1/2019 e do DL 2/2019 face ao programa, por prioridade e artigo; fase 1 feita na v0.16 |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |
 

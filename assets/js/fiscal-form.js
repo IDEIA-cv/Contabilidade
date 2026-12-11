@@ -33,6 +33,9 @@ export function fillPublished(form, pub) {
   if (pub.inps_employee_bp !== undefined) fill('inps_employee_bp', String(pub.inps_employee_bp / 100).replace('.', ','));
   if (pub.inps_employer_bp !== undefined) fill('inps_employer_bp', String(pub.inps_employer_bp / 100).replace('.', ','));
   if (pub.min_wage_cents !== undefined) fill('min_wage_cents', money(pub.min_wage_cents));
+  // v0.16: limites do Código das Sociedades Comerciais
+  ['audit_turnover_cents', 'legal_reserve_min_lda_cents', 'legal_reserve_min_sa_cents'].forEach((k) => { if (pub[k] !== undefined) fill(k, money(pub[k])); });
+  if (pub.audit_employees !== undefined) fill('audit_employees', String(pub.audit_employees));
   const rows = form.querySelectorAll('[data-irps-row]');
   if (pub.irps_table && rows.length && ![...rows].some((tr) => [...tr.querySelectorAll('input')].some((i) => i.value.trim()))) {
     pub.irps_table.brackets.forEach((b, n) => {

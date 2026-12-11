@@ -80,7 +80,8 @@ final class Reminders
         $what = $n === 1 ? 'a fatura abaixo' : "as {$n} faturas abaixo";
         $bank = $db->meta('company_bank') ? "\n\nPode pagar por transferência bancária para o IBAN/NIB " . $db->meta('company_bank') . ', indicando o número da fatura.' : '';
         $deadline = self::dmy(date('Y-m-d', strtotime($asOf . ' +8 days')));
-        $sign = "\n\nCom os melhores cumprimentos,\n" . implode("\n", array_filter([$company, (string) $db->meta('company_phone'), (string) $db->meta('company_email')]));
+        $sign = "\n\nCom os melhores cumprimentos,\n" . implode("\n", array_filter([$company, (string) $db->meta('company_phone'), (string) $db->meta('company_email')]))
+            . "\n\n" . Company::identityText($db); // menções obrigatórias também no email (art. 169.º do CSC); na carta vão no rodapé
         $amount = "\n\n{$list}\n\nTotal em atraso: " . Money::format($total) . ' ECV';
         [$subject, $intro, $close] = match ($level) {
             1 => ['Lembrete de pagamento',
@@ -152,7 +153,8 @@ final class Reminders
         $cu = $p['party'];
         $text = trim($body ?? $p['body']);
         // na carta a tabela substitui a lista de faturas da mensagem
-        $paras = array_filter(preg_split('/\n{2,}/', $text), static fn($x) => !preg_match('/^- /m', $x) && !str_starts_with($x, 'Total em atraso'));
+        $identity = Company::identityText($db); // na carta as menções legais vão no rodapé (não se repetem no texto)
+        $paras = array_filter(preg_split('/\n{2,}/', $text), static fn($x) => !preg_match('/^- /m', $x) && !str_starts_with($x, 'Total em atraso') && trim($x) !== $identity);
         $split = 2; // tabela depois do parágrafo de introdução
         $parts = array_values($paras);
         $before = implode('', array_map(static fn($x) => '<p>' . nl2br($e($x)) . '</p>', array_slice($parts, 0, $split)));
@@ -163,7 +165,8 @@ final class Reminders
         }
         $logo = $db->meta('company_logo');
         $logoHtml = $logo ? '<img class=logo src="' . $e($logo) . '" alt="">' : '';
-        $company = $e($db->meta('company_name')) . '<br>NIF ' . $e($db->meta('company_nif')) . '<br>' . $e(implode(', ', array_filter([$db->meta('company_address'), $db->meta('company_city')])))
+        $legal = Company::identityHtml($db); // menções obrigatórias na correspondência (art. 169.º do CSC)
+        $company = $e(Company::firma($db)) . '<br>NIF ' . $e($db->meta('company_nif')) . '<br>' . $e(implode(', ', array_filter([$db->meta('company_address'), $db->meta('company_city')])))
             . '<br>' . $e(implode(' · ', array_filter([$db->meta('company_phone'), $db->meta('company_email')])));
         $title = $e(self::LEVELS[$p['level']]);
         $city = $e($db->meta('company_city') ?: '');
@@ -189,6 +192,7 @@ final class Reminders
   td { padding: 5px 4px; border-bottom: 1px solid #e3e7ec; }
   tfoot td { border-top: 1.5px solid #1c2430; border-bottom: 0; font-weight: 700; }
   .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .legal-id { margin-top: 32px; padding-top: 8px; border-top: 1px solid #e3e7ec; color: #3d4756; font-size: 10px; }
   @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .bar { display: none; } }
 </style></head><body>
 <div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>
@@ -200,6 +204,7 @@ final class Reminders
   <table><thead><tr><th>Fatura</th><th>Data</th><th>Vencimento</th><th class=num>Dias de atraso</th><th class=num>Total</th><th class=num>Em dívida</th></tr></thead>
     <tbody>$rows</tbody><tfoot><tr><td colspan=5>Total em atraso</td><td class=num>{$m($p['total_cents'])} ECV</td></tr></tfoot></table>
   $after
+  $legal
 </div>$auto
 </body></html>
 HTML;

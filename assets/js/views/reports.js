@@ -21,7 +21,7 @@ export async function render({ view, params, query }) {
         ${type === 'balancete' ? `<label>Nível<select name="level"><option value="">Todos</option>${[1, 2, 3, 4].map((l) => `<option ${String(q.level) === String(l) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <button id="xlsx">Exportar Excel</button><button id="csv">CSV</button><button data-print>Imprimir / PDF</button>
       </div></div>
-    <div class="print-head"><b>${esc(state.info.name)}</b> · NIF ${esc(state.info.nif || '')} · ${TITLES[type]} · ${state.year}</div>
+    <div class="print-head"><b>${TITLES[type]} · ${state.year}</b><br><span class="small">${esc(state.info.identity || `${state.info.name} · NIF ${state.info.nif || ''}`)}</span></div>
     <div class="card" id="out"><div class="loading">A calcular…</div></div>`;
   const out = view.querySelector('#out');
   view.querySelectorAll('#tb [name]').forEach((i) => {

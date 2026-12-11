@@ -14,11 +14,12 @@ final class SalesPrint
         $dmy = static fn($iso) => $iso ? substr($iso, 8, 2) . '/' . substr($iso, 5, 2) . '/' . substr($iso, 0, 4) : '';
         $info = Sales::TYPES[$d['type']];
         $company = [
-            'name' => $db->meta('company_name'), 'nif' => $db->meta('company_nif'), 'address' => $db->meta('company_address'),
+            'name' => Company::firma($db), 'nif' => $db->meta('company_nif'), 'address' => $db->meta('company_address'),
             'city' => $db->meta('company_city'), 'phone' => $db->meta('company_phone'), 'email' => $db->meta('company_email'),
             'bank' => $db->meta('company_bank'), 'footer' => $db->meta('sales_footer'),
         ];
         $logo = $db->meta('company_logo');
+        $legal = Company::identityHtml($db); // menções obrigatórias (art. 169.º do CSC)
         $title = $d['type_name'] . ' ' . ($d['doc_no'] ?: '(rascunho)');
         $customer = $d['status'] === 'rascunho'
             ? ['name' => $d['party_name'] ?? $d['customer_name'], 'nif' => $d['party_nif'] ?? $d['customer_nif'], 'address' => trim(implode(', ', array_filter([$d['party_address'] ?? null, $d['party_city'] ?? null])))]
@@ -147,6 +148,8 @@ final class SalesPrint
   .efatura .mono { font-size: 10px; word-break: break-all; }
   .contingency { text-align: center; font-weight: 700; letter-spacing: .03em; margin: 0 0 12px; padding: 6px; border: 1.5px dashed #b54708; color: #b54708; border-radius: 6px; }
   footer { margin-top: 28px; padding-top: 8px; border-top: 1px solid #e3e7ec; color: #5b6675; font-size: 10px; display: flex; justify-content: space-between; gap: 16px; }
+  .legal-id { margin-top: 28px; padding-top: 8px; border-top: 1px solid #e3e7ec; color: #3d4756; font-size: 10px; }
+  .legal-id + footer { margin-top: 4px; border-top: 0; padding-top: 0; }
   .stamp { position: absolute; top: 45%; left: 50%; transform: translate(-50%,-50%) rotate(-18deg); font-size: 46px; font-weight: 800; color: rgba(200,40,40,.18); border: 6px solid rgba(200,40,40,.18); padding: 8px 24px; border-radius: 12px; white-space: nowrap; pointer-events: none; }
   @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; min-height: 0; } .bar { display: none; } }
   @media (max-width: 700px) { .page { padding: 16px; margin: 8px; } header, .parties, .bottom { flex-direction: column; } .vat, .totals, .box { width: 100%; } .doc { text-align: left; } .lines { font-size: 11px; } }
@@ -171,6 +174,7 @@ final class SalesPrint
   <div class="notes">{$e($d['notes'])}</div>
   $efatura
   $notice
+  $legal
   <footer><div>{$e($company['footer'])}{$e($company['bank'] ? ' · IBAN/NIB ' . $company['bank'] : '')}</div><div>{$e($hash ? $hash . ' · ' : '')}Processado por IDEIA Contabilidade</div></footer>
 </div>
 </body></html>
@@ -210,8 +214,9 @@ HTML;
               . "<tfoot><tr><td colspan=4><b>Total em dívida</b></td><td class=num><b>{$m($c['open'])}</b></td><td></td></tr></tfoot></table>"
             : ($isSupplier ? '' : '<p>Não há faturas por pagar.</p>');
         $logoHtml = $logo ? '<img class=logo src="' . $e($logo) . '" alt="">' : '';
-        $company = $e($db->meta('company_name')) . '<br>NIF ' . $e($db->meta('company_nif')) . '<br>' . $e($db->meta('company_address')) . ' ' . $e($db->meta('company_city'))
+        $company = $e(Company::firma($db)) . '<br>NIF ' . $e($db->meta('company_nif')) . '<br>' . $e($db->meta('company_address')) . ' ' . $e($db->meta('company_city'))
             . '<br>' . $e(implode(' · ', array_filter([$db->meta('company_phone'), $db->meta('company_email')])));
+        $legal = Company::identityHtml($db);
         $bank = !$isSupplier && $db->meta('company_bank') ? '<p>Pagamento por transferência: IBAN/NIB ' . $e($db->meta('company_bank')) . '</p>' : '';
         $today = $dmy(date('Y-m-d'));
         return <<<HTML
@@ -236,6 +241,8 @@ HTML;
   .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .big { font-size: 18px; font-weight: 700; }
   footer { margin-top: 24px; color: #5b6675; font-size: 10px; }
+  .legal-id { margin-top: 24px; color: #3d4756; font-size: 10px; }
+  .legal-id + footer { margin-top: 4px; }
   @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .bar { display: none; } }
 </style></head><body>
 <div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>
@@ -248,6 +255,7 @@ HTML;
     <tbody>$rows</tbody><tfoot><tr><td colspan=4><b>Totais do período</b></td><td class=num>{$m($st['debit'])}</td><td class=num>{$m($st['credit'])}</td><td class=num><b>{$m($st['closing'])}</b></td></tr></tfoot></table>
   $openTable
   $bank
+  $legal
   <footer>Extrato emitido em $today a partir da contabilidade (movimentos validados).{$e($isSupplier ? '' : ' Se já efetuou o pagamento, por favor ignore os valores em dívida.')} Processado por IDEIA Contabilidade.</footer>
 </div></body></html>
 HTML;
