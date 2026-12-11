@@ -14,12 +14,12 @@ Revisão de 11/12/2026, feita sobre o develop v0.12.0 (esquema v15). Continua o 
 | Faltas | Feito (v0.20, fase B1): registo por tipo (art. 186.º), dias de trabalho pelo calendário, valor-hora (art. 210.º), baixa com complemento, licenças parentais, acerto no mês seguinte |
 | Horas extra | Feito (v0.20, fase B1): horas × valor-hora × acréscimo do tipo de dia, nocturno cumulável, avisos do art. 161.º |
 | Férias | Feito (v0.22, fase B2): direito com as regras do ano de admissão, saldo com transitado, troca de faltas (art. 191.º), doença nas férias, avisos, mapa do ano, férias da saída e importação de saldos; 13.º mês proposto pela assiduidade |
-| Mapa anual por trabalhador | Não existe (há o mapa INPS/IRPS de cada mês) |
+| Mapa anual por trabalhador | Feito (v0.23, fase C): por trabalhador e mês, conferido com 242, 245 e 231, Excel e declaração por trabalhador |
 | Obrigações no Painel / calendário fiscal | Feito (v0.15, fase A): alerta no Painel e ecrã Calendário |
 | Assistente dos Parâmetros fiscais | Feito (v0.15, fase A) |
-| Fecho do mês | Não existe (só o fecho do exercício, que bloqueia o ano) |
+| Fecho do mês | Feito (v0.23, fase C): lista por mês com marcação automática e à mão, itens da empresa; sem bloqueio mensal |
 | Feriados | Feito (v0.20, fase B1): tabela com histórico, lista sugerida a confirmar, calendário de trabalho da empresa, prazos guardados no lançamento |
-| Conformidade com o Código Laboral | Fase 0 feita (v0.14.2: acesso ao Pessoal, prazo dos salários, categoria) e fase A feita (v0.15: proporcional, descontos por tipo, abonos legais, tempo parcial, tipo de contrato, simulador) e fase B1 feita (v0.20: feriados, calendário da empresa, faltas, baixas e horas extra) e fase B2 feita (v0.22: férias, 13.º mês e importação de Excel). Ver [análise](23-codigo-laboral-analise.md) |
+| Conformidade com o Código Laboral | Fase 0 feita (v0.14.2: acesso ao Pessoal, prazo dos salários, categoria) e fase A feita (v0.15: proporcional, descontos por tipo, abonos legais, tempo parcial, tipo de contrato, simulador) e fase B1 feita (v0.20: feriados, calendário da empresa, faltas, baixas e horas extra) e fase B2 feita (v0.22: férias, 13.º mês e importação de Excel) e fase C feita (v0.23: mapa anual e fecho do mês). Ver [análise](23-codigo-laboral-analise.md) |
 
 ## Regras laborais usadas (Código Laboral, artigo a artigo)
 

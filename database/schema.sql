@@ -716,10 +716,23 @@ CREATE TABLE IF NOT EXISTS leave_adjustments (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_id   INTEGER NOT NULL REFERENCES employees(id),
     year          INTEGER NOT NULL,
-    kind          TEXT NOT NULL,                      -- inicial | dinheiro | ajuste
+    kind          TEXT NOT NULL,                      -- inicial | gozado | dinheiro | ajuste
     days          INTEGER NOT NULL,                   -- dias úteis (+ acrescenta ao saldo; dinheiro e ajustes negativos tiram)
     notes         TEXT,
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
     created_by    TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_leave_adj ON leave_adjustments(employee_id, year);
+
+-- v22: fecho do mês (Pessoal fase C). Marcações manuais da lista de verificação de cada mês; os itens automáticos
+-- (vendas, avenças, bancos, salários, INPS e IRPS, IVA) são calculados (MonthClose). Itens livres em meta month_close_custom.
+CREATE TABLE IF NOT EXISTS month_close (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    year          INTEGER NOT NULL,
+    month         INTEGER NOT NULL,
+    item          TEXT NOT NULL,
+    done_by       TEXT,
+    done_at       TEXT NOT NULL,
+    note          TEXT,
+    UNIQUE (year, month, item)
+);

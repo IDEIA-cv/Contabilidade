@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 21;
+    public const SCHEMA_VERSION = 22;
 
     public PDO $pdo;
     public string $path;
@@ -276,6 +276,11 @@ final class Db
             if (!in_array('leave_swap', array_column($this->all('PRAGMA table_info(employee_absences)'), 'name'), true)) {
                 $this->pdo->exec('ALTER TABLE employee_absences ADD COLUMN leave_swap INTEGER NOT NULL DEFAULT 0');
             }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 22) {
+            // v22: Pessoal fase C: fecho do mês (marcações manuais).
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }

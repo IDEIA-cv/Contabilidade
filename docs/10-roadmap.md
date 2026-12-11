@@ -234,3 +234,11 @@ Fase B2 e pontos 2 e 7 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md
 - 13.º mês proposto no processamento pela assiduidade (art. 206.º) e férias da saída propostas no último processamento (art. 62.º).
 - Importar trabalhadores e saldos de férias de Excel ou CSV, com correspondência de colunas guardada e pré-visualização.
 - Próximo no Pessoal: fase C (mapa anual por trabalhador e fecho do mês).
+
+## Feito — versão 0.23.0 (Pessoal fase C: mapa anual e fecho do mês)
+
+Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md), esquema v22. Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-c-v023-esquema-v22-mapa-anual-e-fecho-do-mês).
+- Mapa anual por trabalhador e mês (só lançados), conferido com as contas 242, 245 e 231 do diário SAL; Excel com uma folha por trabalhador; declaração de rendimentos e retenções para imprimir ou enviar.
+- Fecho do mês com marcação automática (vendas, avenças, bancos, salários, INPS e IRPS, IVA), à mão com nota e itens da empresa.
+- Próximo no Pessoal: fase D (horário por trabalhador), quando for pedida; validação das regras com o contabilista.
+

@@ -19,6 +19,7 @@ export async function render(ctx) {
   if (ctx.params?.[0] === 'faltas') return (await import('./attendance.js')).render(ctx);
   if (ctx.params?.[0] === 'ferias') return (await import('./leave.js')).render(ctx);
   if (ctx.params?.[0] === 'importar') return (await import('./payroll-import.js')).render(ctx);
+  if (ctx.params?.[0] === 'mapa-anual') return (await import('./payroll-annual.js')).render(ctx);
   return renderHome(ctx);
 }
 
@@ -117,7 +118,7 @@ async function renderHome({ view }) {
   const open = obligations.filter((o) => o.status !== 'pago');
   view.innerHTML = `
     <div class="page-head"><div><h1>Pessoal</h1><p class="muted">Trabalhadores e processamento mensal de salários: INPS pelas taxas e IRPS pela tabela de retenção dos Parâmetros fiscais (ou por uma taxa fixa na ficha). INPS e IRPS do mês entregam-se até ao dia 15 do mês seguinte.</p></div>
-      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/faltas')}">Faltas e horas extra</a><a class="btn" href="#/${cpath('pessoal/ferias')}">Férias e 13.º mês</a><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<a class="btn" href="#/${cpath('pessoal/importar')}" data-admin title="Trabalhadores e saldos de férias de uma folha de Excel ou CSV">Importar</a><button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/faltas')}">Faltas e horas extra</a><a class="btn" href="#/${cpath('pessoal/ferias')}">Férias e 13.º mês</a><a class="btn" href="#/${cpath('pessoal/mapa-anual')}" title="Rendimentos e retenções de cada trabalhador no ano, conferidos com a contabilidade">Mapa anual</a><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<a class="btn" href="#/${cpath('pessoal/importar')}" data-admin title="Trabalhadores e saldos de férias de uma folha de Excel ou CSV">Importar</a><button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
     ${setup.needed && !setup.can_save ? '<div class="alert warn">Os parâmetros fiscais do Pessoal (taxas de INPS e tabela de IRPS) ainda não estão configurados. Peça ao administrador para configurar os parâmetros.</div>' : ''}
     ${missingInps.length && setup.can_save ? `<div class="alert warn">Defina primeiro ${setup.rempe ? 'a taxa de INPS do trabalhador' : 'as taxas de INPS (trabalhador e entidade)'} com ${params}.</div>` : ''}
     ${setup.rempe ? '<div class="alert info small">Empresa no REMPE: o INPS da entidade empregadora está incluído no Tributo Especial Unificado (art. 24.º da Lei n.º 70/VIII/2014). Os processamentos só calculam a parte do trabalhador e a retenção de IRPS.</div>' : ''}
