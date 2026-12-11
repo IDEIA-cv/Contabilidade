@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+// só pela linha de comandos: num servidor web (ex.: XAMPP) este ficheiro não pode ser chamado pelo browser
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * Teste de desempenho: cria uma empresa com N lançamentos validados (por omissão 50 000) e mede as operações principais.
  * Uso: php tools/bench.php [n_lancamentos] [pasta_de_dados]

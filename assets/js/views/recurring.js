@@ -24,7 +24,7 @@ export async function render({ view }) {
       <div class="kpi"><div class="label">Por faturar até hoje</div><div class="value ${s.periods ? 'neg' : ''}">${s.periods}</div><div class="small muted">fatura(s) de ${s.due} avença(s)</div></div>
     </div>
     <div class="card"><div class="table-wrap"><table id="t-rec"><caption class="sr-only">Avenças</caption>
-      <thead><tr><th>Avença</th><th>Periodicidade</th><th class="num">Valor</th><th>Próxima fatura</th><th>Última fatura</th><th>Estado</th><th class="no-print"></th></tr></thead>
+      <thead><tr><th>Avença</th><th>Periodicidade</th><th class="num">Valor</th><th>Próxima fatura</th><th>Última fatura</th><th>Estado</th><th class="no-print"><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${rows.map((r) => { const [sl, sc] = STATE(r); return `<tr class="clickable" data-id="${r.id}">
         <td><b>${esc(r.name)}</b><div class="small muted">${esc(r.customer)}${r.nif ? ` · <span class="mono">${esc(r.nif)}</span>` : ''} · ${esc(META.types[r.doc_type].name)}</div></td>
         <td>${esc(r.frequency_name)}</td>
@@ -82,7 +82,7 @@ async function editor(r, frequencies, done) {
         <label class="check"><input type="checkbox" name="active" value="1" ${Number(d.active) ? 'checked' : ''}> Ativa (desmarque para suspender sem apagar)</label>
       </form>
       <h3 style="margin:16px 0 4px">Linhas</h3>
-      <div class="table-wrap"><table class="lines" id="rec-lines"><thead><tr><th>Artigo</th><th>Descrição</th><th class="num">Qtd.</th><th class="num">Preço s/ IVA</th><th>IVA</th><th class="num">Ret. %</th><th></th></tr></thead>
+      <div class="table-wrap"><table class="lines" id="rec-lines"><thead><tr><th>Artigo</th><th>Descrição</th><th class="num">Qtd.</th><th class="num">Preço s/ IVA</th><th>IVA</th><th class="num">Ret. %</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${d.lines.map((l) => lineRow(l, activeItems)).join('')}</tbody></table></div>
       <button type="button" id="add-line" style="margin-top:6px">+ Linha</button>
       ${r?.history?.length ? `<h3 style="margin:16px 0 4px">Documentos gerados</h3><div class="table-wrap"><table><thead><tr><th>Documento</th><th>Data</th><th>Observações</th><th class="num">Total</th><th>Estado</th></tr></thead><tbody>

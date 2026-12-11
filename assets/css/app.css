@@ -54,7 +54,7 @@ p { margin: 0 0 10px; }
 .small { font-size: 12px; }
 .num, td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .neg { color: var(--bad); }
-.alert a, td a:not(.btn), p a, li a, dd a { text-decoration: underline; text-underline-offset: 2px; }
+.alert a, td a:not(.btn), p a, li a, dd a, .muted a:not(.btn), .small a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .pos { color: var(--good); }

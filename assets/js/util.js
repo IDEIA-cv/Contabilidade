@@ -86,8 +86,24 @@ export function modal({ title, body, actions = [], wide = false }) {
       <footer></footer></div>`;
   const footer = back.querySelector('footer');
   // fecha também ao mudar de página (antes o diálogo ficava aberto por cima do ecrã seguinte)
-  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  // ao fechar, o foco volta ao botão que abriu o diálogo (teclado e leitores de ecrã não se perdem)
+  const opener = document.activeElement;
+  const close = () => {
+    back.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close);
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+  };
+  const onKey = (e) => {
+    if (!back.isConnected || root.lastElementChild !== back) return; // só o diálogo de cima reage
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    // Tab e Shift+Tab ficam dentro do diálogo (aria-modal)
+    const f = [...back.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0]; const last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!back.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  };
   document.addEventListener('keydown', onKey);
   window.addEventListener('hashchange', close);
   back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
@@ -214,14 +230,16 @@ export function pageSize(def = 50) {
  * Barra de paginação. Mostra sempre o total; os botões só aparecem com mais de uma página.
  * sizes: mostra "Por página" (a escolha fica guardada e bindPager chama onGo(0, tamanho)).
  */
-export function pager(total, offset, limit, label = 'linhas', { sizes = false } = {}) {
+export function pager(total, offset, limit, label = 'linhas', { sizes = false, bottom = false } = {}) {
+  // duas barras na mesma página (topo e fundo) precisam de nomes diferentes para os leitores de ecrã
+  const aria = bottom ? 'Paginação (fundo da lista)' : 'Paginação';
   if (!limit || !total) return '';
   const pages = Math.ceil(total / limit);
   if (pages <= 1 && !sizes) return '';
   const page = Math.floor(offset / limit) + 1;
   const sizeSel = sizes ? `<label class="pager-size">Por página <select data-size aria-label="Linhas por página">${PAGE_SIZES.map((n) => `<option ${n === limit ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
-  if (pages <= 1) return `<nav class="pager no-print" aria-label="Paginação"><span>${total} ${label}</span>${total > PAGE_SIZES[0] ? sizeSel : ''}</nav>`;
-  return `<nav class="pager no-print" aria-label="Paginação">
+  if (pages <= 1) return `<nav class="pager no-print" aria-label="${aria}"><span>${total} ${label}</span>${total > PAGE_SIZES[0] ? sizeSel : ''}</nav>`;
+  return `<nav class="pager no-print" aria-label="${aria}">
     <button data-off="0" ${page === 1 ? 'disabled' : ''} aria-label="Primeira página">«</button>
     <button data-off="${Math.max(0, offset - limit)}" ${page === 1 ? 'disabled' : ''}>‹ Anterior</button>
     <span>Página ${page} de ${pages} · ${offset + 1}–${Math.min(offset + limit, total)} de ${total} ${label}</span>

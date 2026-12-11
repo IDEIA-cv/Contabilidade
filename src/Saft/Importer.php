@@ -164,7 +164,7 @@ final class Importer
 
         return $db->transaction(static function () use ($db, $xml, $year, $fileAccounts, $map, $options, $pre, $content, $filename) {
             if (!$db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$year])) {
-                Ledger::createFiscalYear($db, $year);
+                Ledger::createFiscalYear($db, $year, true);
             }
             // 1. contas novas (das mais curtas para as mais longas, para a hierarquia ficar certa)
             $newCodes = array_column($pre['new_accounts'], 'name', 'code');

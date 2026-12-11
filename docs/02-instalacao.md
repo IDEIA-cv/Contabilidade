@@ -55,6 +55,8 @@ Para usar o lançador com o PHP do sistema, a partir do repositório: `php tools
 
 3. Inicie o Apache no XAMPP e abra <http://localhost/contabilidade/>.
 
+As pastas internas (`data/`, `src/`, `database/`, `tests/`, `tools/`, `docs/`, `resources/`) têm um `.htaccess` que as fecha ao browser (v0.11.2). Os scripts de linha de comandos (`tools/bench.php`, `tools/seed-demo.php`, `tests/run.php`) também recusam ser chamados por um servidor web, mesmo que o Apache ignore os `.htaccess` (`AllowOverride None`).
+
 ## Opção B — XAMPP no Windows
 
 1. Copie a pasta para `C:\xampp\htdocs\contabilidade`.

@@ -48,10 +48,9 @@ async function list({ view, query }) {
         <td class="num">${money(e.total_cents)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nenhum lançamento encontrado.</td></tr>';
     tb.querySelectorAll('tr[data-id]').forEach((tr) => { tr.onclick = () => go(cpath('lancamento/' + tr.dataset.id)); });
     view.querySelector('#count').textContent = `${r.total} lançamento(s) encontrados`;
-    const nav = pager(r.total, offset, LIMIT, 'lançamentos');
     for (const id of ['#pg-top', '#pg-bottom']) {
       const el = view.querySelector(id);
-      el.innerHTML = nav;
+      el.innerHTML = pager(r.total, offset, LIMIT, 'lançamentos', { bottom: id === '#pg-bottom' });
       bindPager(el, (off) => { offset = off; load(); view.querySelector('#filters').scrollIntoView({ block: 'nearest' }); });
     }
   };
@@ -107,7 +106,7 @@ async function editor({ view, params, query }) {
     </div>
     <div class="card">
       <div class="table-wrap"><table class="lines">
-        <thead><tr><th style="width:120px">Conta</th><th>Descrição da linha</th><th style="width:200px">Terceiro</th><th style="width:130px" class="num">Débito</th><th style="width:130px" class="num">Crédito</th><th style="width:80px">IVA</th><th style="width:120px" class="num">Base IVA</th><th></th></tr></thead>
+        <thead><tr><th style="width:120px">Conta</th><th>Descrição da linha</th><th style="width:200px">Terceiro</th><th style="width:130px" class="num">Débito</th><th style="width:130px" class="num">Crédito</th><th style="width:80px">IVA</th><th style="width:120px" class="num">Base IVA</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody id="lines"></tbody></table></div>
       <div class="balance-bar" id="balance"></div>
       ${readonly ? '' : '<button id="add-line">+ Linha</button>'}

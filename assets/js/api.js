@@ -14,6 +14,12 @@ async function parse(res) {
   return body.data;
 }
 
+// sem resposta do servidor (ex.: a janela "Abrir IDEIA" foi fechada): o browser só diz "Failed to fetch"
+const OFFLINE = 'Sem ligação ao programa. Confirme que a janela "Abrir IDEIA" (ou o servidor) continua aberta e recarregue a página.';
+function request(input, init) {
+  return fetch(input, init).catch(() => { const e = new Error(OFFLINE); e.server = true; e.offline = true; throw e; });
+}
+
 function url(action, params = {}) {
   const q = new URLSearchParams({ action });
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, v);
@@ -24,11 +30,11 @@ export const api = {
   company: null,
 
   get(action, params = {}) {
-    return fetch(url(action, { c: this.company, ...params })).then(parse);
+    return request(url(action, { c: this.company, ...params })).then(parse);
   },
 
   post(action, body = {}, params = {}) {
-    return fetch(url(action, { c: this.company, ...params }), {
+    return request(url(action, { c: this.company, ...params }), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'IDEIA' },
       body: JSON.stringify(body),
@@ -39,19 +45,19 @@ export const api = {
     const fd = new FormData();
     fd.append('file', file);
     for (const [k, v] of Object.entries(fields)) fd.append(k, typeof v === 'object' ? JSON.stringify(v) : v);
-    return fetch(url(action, { c: this.company, ...params }), {
+    return request(url(action, { c: this.company, ...params }), {
       method: 'POST', headers: { 'X-Requested-With': 'IDEIA' }, body: fd,
     }).then(parse);
   },
 
   /** Descarrega um ficheiro gerado pela API; um erro (ex.: filtros sem documentos) chega como exceção com a mensagem. */
   download(action, params = {}, fallbackName = 'ficheiro') {
-    return save(fetch(url(action, { c: this.company, ...params })), fallbackName);
+    return save(request(url(action, { c: this.company, ...params })), fallbackName);
   },
 
   /** Como download, mas por POST (ex.: dados que não devem ir no endereço, como uma palavra-passe). */
   downloadPost(action, body = {}, fallbackName = 'ficheiro') {
-    return save(fetch(url(action, { c: this.company }), {
+    return save(request(url(action, { c: this.company }), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'IDEIA' },
       body: JSON.stringify(body),

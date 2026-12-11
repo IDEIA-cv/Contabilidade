@@ -74,7 +74,7 @@ async function terceiros(el) {
 async function orcamento(el) {
   const b = await api.get('stats.budget', { year: state.year });
   el.innerHTML = `<div class="card"><h2>Orçamento contra real até ${MONTHS_FULL[b.to - 1].toLowerCase()} <button class="primary" id="add">Orçamentar conta</button></h2>
-    ${b.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Conta</th><th class="num">Orçado (acum.)</th><th class="num">Real (acum.)</th><th class="num">Desvio</th><th class="num">%</th><th class="num">Orçado no ano</th><th></th></tr></thead><tbody>
+    ${b.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Conta</th><th class="num">Orçado (acum.)</th><th class="num">Real (acum.)</th><th class="num">Desvio</th><th class="num">%</th><th class="num">Orçado no ano</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${b.rows.map((r) => `<tr><td><span class="mono">${esc(r.account)}</span> ${esc(r.name)}</td><td class="num">${money(r.budget_ytd)}</td><td class="num">${money(r.actual_ytd)}</td>
         <td class="num ${r.unfavorable ? 'neg' : 'pos'}">${money(r.deviation)}</td><td class="num ${r.unfavorable ? 'neg' : 'pos'}">${pct(r.deviation_pct)}</td><td class="num">${money(r.budget_year)}</td>
         <td><button class="icon-btn" data-edit="${esc(r.account)}">Editar</button></td></tr>`).join('')}</tbody></table></div><div id="chart" style="margin-top:16px"></div>`
@@ -108,9 +108,9 @@ async function previsao(el) {
   const f = await api.get('stats.forecast', { year: state.year });
   el.innerHTML = `<div class="card"><h2>Previsão do fecho de ${state.year}</h2>
     <p class="muted">${f.months_elapsed} mês(es) com movimentos. Método: <b>${f.method === 'sazonal' ? `sazonal (usa a distribuição mensal de ${state.year - 1})` : 'linear (média mensal × 12)'}</b>.</p>
-    <table><thead><tr><th>Rubrica</th><th class="num">Acumulado</th><th class="num">Projeção para o ano</th><th class="num">Ano anterior</th></tr></thead><tbody>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Previsão"><table><thead><tr><th>Rubrica</th><th class="num">Acumulado</th><th class="num">Projeção para o ano</th><th class="num">Ano anterior</th></tr></thead><tbody>
     ${Object.values(f.items).map((i) => `<tr><td>${esc(i.label)}</td><td class="num">${money(i.ytd)}</td><td class="num"><b class="${signClass(i.projection)}">${money(i.projection)}</b></td><td class="num muted">${i.previous_total !== null ? money(i.previous_total) : '—'}</td></tr>`).join('')}
-    </tbody></table><p class="muted small" style="margin-top:12px">Projeção indicativa: não considera sazonalidade quando não há ano anterior, nem acontecimentos futuros conhecidos.</p></div>`;
+    </tbody></table></div><p class="muted small" style="margin-top:12px">Projeção indicativa: não considera sazonalidade quando não há ano anterior, nem acontecimentos futuros conhecidos.</p></div>`;
 }
 
 async function indicadores(el) {

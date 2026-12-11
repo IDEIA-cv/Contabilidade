@@ -362,6 +362,13 @@ final class Payroll
         if ($db->value('SELECT 1 FROM payroll_runs WHERE year = ? AND month = ?', [$year, $month])) {
             throw new UserError(sprintf('Já existe o processamento de %02d/%d.', $month, $year));
         }
+        $fyStatus = $db->value('SELECT status FROM fiscal_years WHERE year = ?', [$year]);
+        if (!$fyStatus) {
+            throw new UserError("O exercício {$year} não existe. Crie-o primeiro em Exercícios e fecho.");
+        }
+        if ($fyStatus === 'fechado') {
+            throw new UserError("O exercício {$year} está fechado.");
+        }
         $first = sprintf('%04d-%02d-01', $year, $month);
         $last = date('Y-m-t', strtotime($first));
         $date = $date ?: $last;
@@ -844,7 +851,7 @@ final class Payroll
         if (!$t['transfers']) {
             throw new UserError('Nenhum trabalhador deste processamento tem IBAN/NIB na ficha.');
         }
-        $q = static fn(string $v) => '"' . str_replace('"', '""', $v) . '"';
+        $q = static fn(string $v) => '"' . str_replace('"', '""', DocExport::csvCell($v)) . '"';
         $lines = ['Nome;NIF;IBAN/NIB;Valor;Descritivo'];
         foreach ($t['transfers'] as $x) {
             $lines[] = implode(';', [$q($x['name']), $q((string) $x['nif']), $q($x['iban']), number_format($x['amount'] / 100, 2, ',', ''), $q($t['reference'])]);

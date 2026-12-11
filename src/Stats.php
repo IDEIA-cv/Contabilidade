@@ -83,7 +83,7 @@ final class Stats
             return ['key' => $key, 'label' => $label, 'value' => $value, 'previous' => $prevValue,
                 'change' => ($prevValue !== null && $prevValue !== 0) ? round(($value - $prevValue) / abs($prevValue) * 100, 1) : null, 'hint' => $hint];
         };
-        $vat = Vat::settlement($db, $year, 1, $to);
+        $vat = Vat::settlement($db, $year, 1, $to, false);
         $kpis = [
             $kpi('vn', 'Volume de negócios', $vn, $isPrev ? $isPrev['lines'][0]['value'] : null, 'Contas 71 e 72'),
             $kpi('mb', 'Margem bruta', $vn - $cmv, $isPrev ? $isPrev['lines'][0]['value'] + $isPrev['lines'][4]['value'] : null, 'Vendas − CMVMC'),

@@ -178,6 +178,103 @@ const HELP = {
       ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
     ],
   },
+  painel: {
+    title: 'Painel',
+    what: 'Resumo da empresa no exercício escolhido: vendas, resultado, dinheiro em caixa e bancos, dívidas de clientes e a fornecedores, e avisos do que está por fazer.',
+    steps: [
+      'Os avisos (rascunhos, faturas de avenças por gerar, clientes por lembrar, inventário por apurar) levam diretamente ao ecrã onde se resolvem.',
+      'Os valores comparam com o mesmo período do ano anterior, quando existe.',
+      'Mude o exercício no seletor do topo para ver outro ano.',
+    ],
+    terms: [
+      ['Volume de negócios', 'Vendas e prestações de serviços do período, sem IVA (contas 71 e 72).'],
+      ['Meios financeiros líquidos', 'Dinheiro em caixa e nos bancos no fim do período (classe 1).'],
+    ],
+  },
+  vendas: {
+    title: 'Documentos de venda',
+    what: 'Orçamentos, pró-formas, guias, faturas, faturas-recibo, talões, notas de crédito e de débito e recibos. A numeração é automática, por tipo e série, e os documentos que contam para a contabilidade são lançados sozinhos ao emitir.',
+    steps: [
+      'Carregue em "+ Novo" e escolha o tipo. Escolha o cliente (ou crie-o sem sair da fatura) e acrescente as linhas: escreva parte do nome do artigo e escolha da lista.',
+      '"Guardar rascunho" permite continuar mais tarde. "Emitir" atribui o número e torna o documento definitivo: já não se altera nem apaga.',
+      'Para corrigir uma fatura emitida, abra-a e use "Nota de crédito". "Anular documento" só é possível enquanto não houver recibos, comunicação à e-Fatura ou IVA apurado.',
+      'Quando o cliente paga, abra a fatura e carregue em "Emitir recibo" (pode ser parcial). "Imprimir / PDF" e "Enviar por email" estão no documento.',
+      'Um orçamento ou pró-forma converte-se em fatura com "Duplicar" e a escolha do tipo, ficando os dois associados.',
+    ],
+    terms: [
+      ['Fatura-recibo', 'Fatura já paga no momento: não fica em dívida.'],
+      ['Nota de crédito', 'Documento que reduz ou anula, no todo ou em parte, uma fatura já emitida (devoluções, descontos, erros).'],
+      ['Rascunho', 'Documento ainda sem número, que pode ser alterado ou apagado e não conta para a contabilidade.'],
+      ['Série', 'Sequência de numeração (por omissão o ano). Cada tipo de documento tem a sua.'],
+    ],
+  },
+  artigos: {
+    title: 'Artigos e tipos de artigo',
+    what: 'Produtos e serviços que vende, com preço, IVA e conta de vendas. Os tipos de artigo agrupam-nos e sugerem o IVA e a conta aos artigos novos.',
+    steps: [
+      'Em "Novo artigo" indique o nome, o preço (sem IVA, ou com IVA e o programa calcula) e o código de IVA. Se for isento, escolha o motivo de isenção.',
+      'O código é automático (P0001 para produtos, S0001 para serviços) se o deixar em branco.',
+      'Um artigo já usado em documentos não se apaga: fica inativo e deixa de aparecer nas faturas novas.',
+    ],
+    terms: [['Motivo de isenção', 'Artigo da lei que justifica não cobrar IVA. É obrigatório na fatura e na e-Fatura.']],
+  },
+  compras: {
+    title: 'Faturas de fornecedores',
+    what: 'Registo das faturas, notas de crédito e despesas pagas dos fornecedores. Ao registar, o programa faz o lançamento na contabilidade e o IVA dedutível entra no apuramento.',
+    steps: [
+      'Carregue em "+ Novo" e escolha "Registar fatura de fornecedor". Indique o fornecedor, o número do documento dele e as linhas com a conta de gasto ou de inventário e o IVA.',
+      'Para uma despesa paga no momento (ex.: combustível), use "Registar despesa já paga": fica logo saldada.',
+      'Quando pagar, abra a fatura e carregue em "Registar pagamento" (ou pague várias de uma vez nas Dívidas a fornecedores).',
+      'Para corrigir uma fatura registada, registe a nota de crédito do fornecedor. As faturas que recebe pela e-Fatura podem ser importadas em Fatura eletrónica → Documentos recebidos.',
+    ],
+    terms: [
+      ['IVA dedutível', 'IVA pago nas compras que a empresa pode abater ao IVA que cobra nas vendas.'],
+      ['Conta de gasto', 'Conta da classe 6 (ex.: 622 serviços, 624 energia) onde a despesa fica registada.'],
+    ],
+  },
+  'dividas-fornecedores': {
+    title: 'Dívidas a fornecedores',
+    what: 'Faturas de fornecedores por pagar, por fornecedor e por antiguidade.',
+    steps: [
+      'Carregue em "Pagar" na linha do fornecedor para escolher as faturas a pagar de uma vez e registar o pagamento.',
+      'O Mapa de pagamentos mostra o que já venceu, o que vence esta semana e nos próximos 30 dias, para planear a tesouraria.',
+    ],
+    terms: [['Antiguidade', 'Dias passados desde a data de vencimento da fatura.']],
+  },
+  pagamentos: {
+    title: 'Mapa de pagamentos',
+    what: 'Faturas de fornecedores por pagar ordenadas pela data de vencimento: as vencidas primeiro, depois as que vencem nos próximos dias.',
+    steps: ['Use-o para planear a tesouraria: já vencidas, esta semana, próximos 30 dias e mais tarde. "Pagar" abre o registo do pagamento dessa fatura.'],
+    terms: [],
+  },
+  efatura: {
+    title: 'Fatura eletrónica (e-Fatura)',
+    what: 'Comunicação dos documentos de venda à DNRE através do Middleware da e-Fatura, documentos recebidos de fornecedores e conferência do IVA.',
+    steps: [
+      'Uma vez: preencha a Configuração (data de adesão, LED, código do software, endereço e chave do Middleware) e carregue em "Testar ligação ao Middleware".',
+      'Os documentos emitidos ficam "por comunicar". Carregue em "Enviar todos por comunicar" ou escolha alguns e "Enviar selecionados".',
+      'Um documento rejeitado mostra o motivo da DNRE na coluna "Resposta / erro"; depois de resolver o problema, volte a enviá-lo. "Não comunicar" tira da fila os documentos que não devem ir (ex.: anteriores à adesão) e "Repor na fila" volta a pô-los.',
+      'Em Documentos recebidos, carregue o XML ou ZIP descarregado da e-Fatura para registar as faturas dos fornecedores sem as escrever.',
+    ],
+    terms: [
+      ['Middleware', 'Programa da DNRE instalado na empresa que assina e envia os documentos à e-Fatura.'],
+      ['IUD', 'Identificador único do documento eletrónico, que vai no código QR impresso.'],
+      ['Contingência', 'Documento emitido sem ligação à e-Fatura, a comunicar mais tarde.'],
+    ],
+  },
+  estatisticas: {
+    title: 'Estatísticas',
+    what: 'Rácios financeiros, vendas por artigo e cliente, compras, prazos de pagamento, estrutura de gastos, orçamento, previsão do ano e um relatório de gestão para imprimir.',
+    steps: [
+      'Escolha o separador no topo. Os valores são do exercício escolhido no seletor do topo.',
+      'Em Orçamento, carregue em "Orçamentar conta" para definir os valores por mês e comparar com o real.',
+      'O Relatório de gestão junta o essencial numa página: "Imprimir / guardar em PDF".',
+    ],
+    terms: [
+      ['Liquidez geral', 'Ativo corrente ÷ passivo corrente. Acima de 1 a empresa tem com que pagar as dívidas de curto prazo.'],
+      ['Prazo médio de recebimento', 'Dias que os clientes demoram, em média, a pagar as faturas.'],
+    ],
+  },
   avencas: {
     title: 'Avenças',
     what: 'Faturas que se repetem para o mesmo cliente (mensais, trimestrais, semestrais ou anuais): contratos de serviços, rendas, manutenção. O programa avisa no Painel quando há faturas por gerar.',

@@ -58,7 +58,7 @@ async function renderQueue(box, ov, ctx) {
         <span class="toolbar"><button id="exclude" data-admin>Não comunicar</button><button id="restore" data-admin>Repor na fila</button>
           <button id="send-sel" ${ov.enabled ? '' : 'disabled'}>Enviar selecionados</button><button class="primary" id="send-all" ${ov.enabled && c.pendente ? '' : 'disabled'}>Enviar todos por comunicar</button></span></div>
       <div class="table-wrap"><table id="ef-docs"><caption class="sr-only">Documentos fiscais e estado na e-Fatura</caption>
-        <thead><tr><th><input type="checkbox" id="all" aria-label="Selecionar todos"></th><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th>Estado</th><th>Resposta / erro</th><th></th></tr></thead>
+        <thead><tr><th><input type="checkbox" id="all" aria-label="Selecionar todos"></th><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th>Estado</th><th>Resposta / erro</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${res.rows.map((r) => {
           const [l, cls] = STATUS[r.efatura_status] || [r.efatura_status, ''];
           const late = r.efatura_status === 'pendente' && r.status === 'emitido' && r.iud && r.days >= 1;

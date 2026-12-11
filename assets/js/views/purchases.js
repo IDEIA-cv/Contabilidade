@@ -88,7 +88,7 @@ async function renderList({ view, query }) {
       <div class="table-wrap"><table id="list"><caption class="sr-only">Documentos de compra</caption>
         <thead><tr>${selHead}<th>Documento do fornecedor</th><th>Data</th><th>Fornecedor</th><th class="num">Total</th><th class="num">Por pagar</th><th>Estado</th></tr></thead>
         <tbody>${res.rows.map(rowHtml).join('') || `<tr><td colspan="7" class="empty">${filtered ? 'Nenhum documento com estes filtros.' : 'Ainda não há compras. Comece por <b>Registar fatura de fornecedor</b>.'}</td></tr>`}</tbody>
-      </table></div>${pager(res.total, res.offset, res.limit, 'documentos', { sizes: true })}</div>`;
+      </table></div>${pager(res.total, res.offset, res.limit, 'documentos', { sizes: true, bottom: true })}</div>`;
 
   const setQuery = (patch) => {
     const q = { ...f, ...patch };
@@ -190,7 +190,7 @@ async function renderEditor({ view, query }, doc) {
       <h2>O que comprou</h2>
       <p class="small muted">Em cada linha escolha a conta de gasto ou de compra (ex.: 311 Mercadorias, 624 Energia, 6261 Rendas). Para o mesmo fornecedor é sugerida a última conta usada.${prods.length ? ' Se comprou um artigo que também vende, escolha-o na descrição: as estatísticas passam a mostrar a margem desse artigo.' : ''}</p>
       <div class="table-wrap"><table class="lines sales-lines">
-        <thead><tr><th>Descrição</th><th style="width:26%">Conta</th><th class="num" style="width:80px">Qtd.</th><th class="num" style="width:120px">Valor s/ IVA</th><th class="num" style="width:70px">Desc. %</th><th style="width:110px">IVA</th><th class="num" style="width:120px">Total</th><th></th></tr></thead>
+        <thead><tr><th>Descrição</th><th style="width:26%">Conta</th><th class="num" style="width:80px">Qtd.</th><th class="num" style="width:120px">Valor s/ IVA</th><th class="num" style="width:70px">Desc. %</th><th style="width:110px">IVA</th><th class="num" style="width:120px">Total</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody id="lines"></tbody></table></div>
       <div class="toolbar" style="justify-content:space-between;margin-top:8px">
         <button id="add-line">+ Acrescentar linha</button>
@@ -469,7 +469,7 @@ async function renderCreditors({ view, query }) {
     </form></div>
     <div class="print-head"><b>${esc(state.info.name)}</b> · Dívidas a fornecedores em ${fmtDate(r.as_of)}</div>
     <div class="card"><div class="table-wrap"><table id="creditors"><caption class="sr-only">Dívidas por fornecedor</caption>
-      <thead><tr><th>Fornecedor</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th>Próximo vencimento</th><th class="no-print"></th></tr></thead>
+      <thead><tr><th>Fornecedor</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th>Próximo vencimento</th><th class="no-print"><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${r.rows.map((x) => `<tr>
         <td><a href="#/${cpath('terceiro/' + x.third_party)}"><b>${esc(x.supplier)}</b></a>${x.nif ? `<div class="small muted mono">${esc(x.nif)}</div>` : ''}</td>
         <td class="num">${x.docs}</td>
@@ -509,7 +509,7 @@ async function renderSchedule({ view, query }) {
     <div class="card no-print"><form class="form" id="filters"><label>Data de referência<input type="date" name="as_of" value="${esc(asOf)}"></label></form></div>
     <div class="print-head"><b>${esc(state.info.name)}</b> · Mapa de pagamentos em ${fmtDate(asOf)}</div>
     <div class="card"><div class="table-wrap"><table id="sched"><caption class="sr-only">Faturas por data de vencimento</caption>
-      <thead><tr><th>Vencimento</th><th>Fornecedor</th><th>Fatura</th><th class="num">Em dívida</th><th>Situação</th><th class="no-print"></th></tr></thead>
+      <thead><tr><th>Vencimento</th><th>Fornecedor</th><th>Fatura</th><th class="num">Em dívida</th><th>Situação</th><th class="no-print"><span class="sr-only">Ações</span></th></tr></thead>
       ${GROUPS.map(([k, l, cls]) => r.groups[k].length ? `<tbody><tr class="group-row"><th colspan="6" scope="rowgroup">${l} · ${money(r.totals[k])}</th></tr>
         ${r.groups[k].map((d) => `<tr><td class="${cls === 'bad' ? 'neg' : ''}">${fmtDate(d.due_date || d.date)}</td>
           <td><a href="#/${cpath('terceiro/' + d.third_party)}">${esc(d.supplier)}</a></td>

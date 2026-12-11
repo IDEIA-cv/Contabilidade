@@ -11,6 +11,9 @@ final class Money
     /**
      * Converte texto ou número para centavos. Aceita "1.234,56", "1 234,56", "1234.56", "1,234.56", 1234.5.
      */
+    /** Parte inteira máxima aceite (até 999 999 999 999 999,99): evita contas que já não cabem num inteiro de 64 bits. */
+    private const MAX_DIGITS = 15;
+
     public static function toCents(mixed $value): int
     {
         if ($value === null || $value === '') {
@@ -55,6 +58,9 @@ final class Money
             throw new UserError("Valor inválido: \"{$value}\". Use, por exemplo, 1 234,56.");
         }
         [$int, $frac] = array_pad(explode('.', $s, 2), 2, '');
+        if (strlen(ltrim($int, '0')) > self::MAX_DIGITS) {
+            throw new UserError("Valor demasiado grande: \"{$value}\".");
+        }
         $frac = str_pad(substr($frac, 0, 3), 3, '0');
         $cents = ((int) ($int === '' ? '0' : $int)) * 100 + intdiv((int) $frac + 5, 10);
         return $negative ? -$cents : $cents;
