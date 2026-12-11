@@ -123,6 +123,11 @@ try {
   await page.waitForSelector('#bell-btn');
   const ping = await api('ping');
   check(ping.data.version === OLD_VERSION, `instalação antiga na versão ${OLD_VERSION}`);
+  // o ecrã Atualizações está no menu do avatar (também sem utilizadores)
+  await page.click('#avatar-btn');
+  await page.click('#user-pop [data-act=updates]');
+  await page.waitForFunction(() => location.hash === '#/atualizacoes');
+  check(await page.waitForSelector('h1:has-text("Atualizações")', { timeout: 10000 }).then(() => true, () => false), 'Atualizações no menu do avatar');
   const chk = await api('updates.check', { force: 1 });
   check(chk.ok && chk.data.available, `manifesto assinado aceite: versão ${NEW_VERSION} disponível`);
   const before = fingerprint();
