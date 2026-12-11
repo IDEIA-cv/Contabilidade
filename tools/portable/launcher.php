@@ -40,6 +40,17 @@ if ($data !== null) {
         fail("Não foi possível criar a pasta de dados: {$data}\nCopie a pasta do programa para um sítio onde possa escrever (por exemplo Documentos).");
     }
     $data = realpath($data) ?: $data;
+    // o sistema pode proibir escrever aqui (macOS: Transferências/Documentos/Secretária protegidos; pasta só de leitura)
+    $probe = $data . DIRECTORY_SEPARATOR . '.teste-escrita';
+    if (@file_put_contents($probe, 'ok') === false) {
+        $hint = PHP_OS_FAMILY === 'Darwin'
+            ? "\nNo Mac: mova a pasta do programa para a sua pasta pessoal (a que tem o seu nome) e, no Terminal, corra\n"
+              . "  xattr -dr com.apple.quarantine <pasta do programa>\n"
+              . "ou dê acesso ao Terminal em Definições do Sistema → Privacidade e Segurança → Ficheiros e pastas."
+            : "\nCopie a pasta do programa para um sítio onde possa escrever (por exemplo Documentos).";
+        fail("O sistema não deixa o programa escrever na pasta de dados: {$data}{$hint}");
+    }
+    @unlink($probe);
     putenv('IDEIA_DATA_DIR=' . $data);
 }
 

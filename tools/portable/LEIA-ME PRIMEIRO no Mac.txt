@@ -7,6 +7,10 @@ O programa ainda não é assinado pela Apple. Por isso, na primeira vez que abre
     "A Apple não conseguiu verificar se 'Abrir IDEIA.command' está livre de software
      maligno…"  [Mover para o Lixo]  [OK]
 
+Antes de abrir: tire a pasta de Transferências (Downloads), Documentos ou Secretária e
+ponha-a na sua pasta pessoal (a que tem o seu nome). O macOS protege essas três pastas e
+o programa pode não conseguir gravar lá.
+
 Carregue em OK (NÃO em "Mover para o Lixo") e faça UMA destas duas coisas:
 
 Opção A — pelas Definições do Sistema (macOS 15 Sequoia e seguintes)
