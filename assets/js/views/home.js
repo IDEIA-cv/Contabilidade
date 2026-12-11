@@ -55,7 +55,7 @@ function backupLine(st, firstId) {
 }
 
 function createDialog() {
-  modal({
+  const { el: dlg } = modal({
     title: 'Nova empresa',
     body: `<div class="form">
       <label class="wide">Nome da empresa<input name="name" required placeholder="Ex.: Empresa Exemplo, Lda"></label>
@@ -63,7 +63,9 @@ function createDialog() {
       <label>Primeiro exercício<input name="year" type="number" value="${new Date().getFullYear()}"></label>
       <label>Morada<input name="address"></label>
       <label>Cidade<input name="city" placeholder="Praia"></label>
-      <label class="wide">Regime<select name="regime"><option value="contabilidade_organizada">Contabilidade organizada</option><option value="rempe">REMPE</option></select></label>
+      <label>Regime<select name="regime"><option value="contabilidade_organizada">Contabilidade organizada</option><option value="rempe">REMPE (micro e pequenas empresas)</option></select></label>
+      <label class="rempe-only" hidden>Categoria no REMPE<select name="rempe_category"><option value="micro">Micro empresa (até 5 trabalhadores e 5.000.000$)</option><option value="pequena">Pequena empresa (até 10 trabalhadores e 10.000.000$)</option></select></label>
+      <p class="wide muted small rempe-only" hidden>No REMPE as faturas não levam IVA (Tributo Especial Unificado), o IVA das compras vai para o gasto e os salários não calculam o INPS da entidade.</p>
       <p class="wide muted small">É criado o plano de contas base SNCRF, os diários e os códigos de IVA (15%). Pode alterá-los depois.</p></div>`,
     actions: [
       { label: 'Cancelar' },
@@ -74,6 +76,8 @@ function createDialog() {
       } },
     ],
   });
+  const sel = dlg.querySelector('[name=regime]');
+  sel.onchange = () => dlg.querySelectorAll('.rempe-only').forEach((x) => { x.hidden = sel.value !== 'rempe'; });
 }
 
 function restoreDialog() {

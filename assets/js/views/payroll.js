@@ -106,7 +106,7 @@ async function renderHome({ view }) {
   setCrumbs('Pessoal');
   const [emps, runs, fp, types, obligations, setup] = await Promise.all([api.get('payroll.employees'), api.get('payroll.runs', { year: state.year }), api.get('fiscal.params'),
     api.get('payroll.items'), api.get('payroll.obligations', { year: state.year }), api.get('payroll.setup')]);
-  const missingInps = ['inps_employee_bp', 'inps_employer_bp'].filter((k) => fp[k].value === null);
+  const missingInps = (setup.rempe ? ['inps_employee_bp'] : ['inps_employee_bp', 'inps_employer_bp']).filter((k) => fp[k].value === null);
   const needsTable = emps.some((e) => Number(e.active) && e.irps_mode === 'tabela') && !fp.irps_table.value;
   const params = setup.can_save ? '<button type="button" class="link-btn" data-setup>o assistente de configuração</button>' : 'Empresa e cópias → Parâmetros fiscais (peça ao administrador)';
   const open = obligations.filter((o) => o.status !== 'pago');
@@ -114,7 +114,8 @@ async function renderHome({ view }) {
     <div class="page-head"><div><h1>Pessoal</h1><p class="muted">Trabalhadores e processamento mensal de salários: INPS pelas taxas e IRPS pela tabela de retenção dos Parâmetros fiscais (ou por uma taxa fixa na ficha). INPS e IRPS do mês entregam-se até ao dia 15 do mês seguinte.</p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
     ${setup.needed && !setup.can_save ? '<div class="alert warn">Os parâmetros fiscais do Pessoal (taxas de INPS e tabela de IRPS) ainda não estão configurados. Peça ao administrador para configurar os parâmetros.</div>' : ''}
-    ${missingInps.length && setup.can_save ? `<div class="alert warn">Defina primeiro as taxas de INPS (trabalhador e entidade) com ${params}.</div>` : ''}
+    ${missingInps.length && setup.can_save ? `<div class="alert warn">Defina primeiro ${setup.rempe ? 'a taxa de INPS do trabalhador' : 'as taxas de INPS (trabalhador e entidade)'} com ${params}.</div>` : ''}
+    ${setup.rempe ? '<div class="alert info small">Empresa no REMPE: o INPS da entidade empregadora está incluído no Tributo Especial Unificado (art. 24.º da Lei n.º 70/VIII/2014). Os processamentos só calculam a parte do trabalhador e a retenção de IRPS.</div>' : ''}
     ${needsTable && setup.can_save ? `<div class="alert warn">Há trabalhadores com o IRPS pela tabela de retenção, mas a tabela ainda não está definida. Preencha-a com ${params}.</div>` : ''}
     ${fp.min_wage_cents.value === null && setup.can_save ? `<div class="alert info small">Indique o salário mínimo nacional com ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
     <div class="card" id="obligations"><h2>Pagamentos: salários, INPS e IRPS <span class="muted small">${state.year}</span></h2>
@@ -247,7 +248,7 @@ async function renderRun({ view }, id) {
     <td>${o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : (['por_pagar', 'atraso'].includes(o.status) ? `<button class="link-btn" data-pay data-obk="${o.kind}">Registar pagamento</button>` : '')}</td></tr>`;
   view.innerHTML = `
     <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge">Pago</span>' : ''}
-      <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
+      <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${Number(r.inps_employer_bp) === 0 && state.info?.regime === 'rempe' ? '0% (incluído no TEU)' : pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button><button id="slips">Recibos (todos)</button><button id="transfers">Transferências bancárias</button>
         ${draft ? '<button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
         ${!draft && !r.payment_entry ? '<button id="unpost" class="danger" data-undo>Anular lançamento</button><button class="primary" id="pay" data-pay>Registar pagamento</button>' : ''}</div></div>

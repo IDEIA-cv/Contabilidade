@@ -1,14 +1,13 @@
 {
-  "versao": "0.16.0",
+  "versao": "0.17.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Código Comercial e Código das Sociedades Comerciais (fase 1): dados legais da empresa em todos os documentos, avisos legais e prazo das contas anuais no calendário.",
+  "resumo": "REMPE (micro e pequenas empresas), fase 1: as empresas no REMPE passam a faturar sem IVA, com a menção \"Tributo Especial Unificado\", e deixam de deduzir IVA e de pagar INPS da entidade.",
   "novidades": [
-    "Dados legais da empresa: forma jurídica, capital social e realizado, n.º de matrícula, conservatória, estabelecimento e \"em liquidação\"",
-    "As menções obrigatórias (art. 169.º do Código das Sociedades Comerciais) saem sozinhas em faturas e todos os documentos de venda, extratos, cartas e emails de cobrança, recibos de vencimento e relatórios impressos",
-    "Avisos: dados legais em falta, firma que não termina como a forma jurídica exige, capital próprio abaixo de metade do capital social (art. 43.º), revisão legal de contas obrigatória (art. 222.º)",
-    "Contas anuais no calendário: aprovar até 31 de março e depositar na conservatória; registo das datas em Exercícios e fecho",
-    "Limites do Código das Sociedades (revisão legal, reserva legal mínima) como regras com data, para o contabilista confirmar"
+    "Regime fiscal com data: mudar entre contabilidade organizada e REMPE a partir de um dia, sem alterar o que já foi feito (Empresa e cópias → Mudar de regime)",
+    "No REMPE as faturas não levam IVA: o programa propõe o código TEU com o motivo 20 (Tributo Especial Unificado) e recusa faturas com IVA, também na e-Fatura",
+    "No REMPE o IVA das compras vai para o gasto e os salários não calculam o INPS da entidade (incluído no TEU); a parte do trabalhador e o IRPS continuam",
+    "No REMPE deixam de aparecer o aviso de apuramento de IVA, a estimativa de IRPC e o indicador de IVA no Painel"
   ],
   "minima_correta": {},
   "etapas_dias": 3

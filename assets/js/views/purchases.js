@@ -168,6 +168,7 @@ async function renderEditor({ view, query }, doc) {
     <div class="page-head"><div><h1>${doc ? `${esc(info.name)} <span class="badge warn">Rascunho</span>` : esc(info.name)}</h1>
       <p class="muted">${doc?.origin ? `Corrige a fatura <a href="#/${cpath('compras/' + doc.origin.id)}">${esc(doc.origin.supplier_doc || doc.origin.doc_no)}</a>. ` : ''}${type === 'FP' ? 'Para pequenas despesas pagas no momento (talões, combustível, material de escritório). ' : ''}Copie os dados da fatura que recebeu e carregue em <b>Registar</b>.</p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('compras')}">Voltar à lista</a></div></div>
+    ${state.info?.regime === 'rempe' ? '<div class="alert info small">Empresa no REMPE: o IVA das compras não é dedutível (art. 28.º da Lei n.º 70/VIII/2014). Registe o IVA da fatura tal como vem: no lançamento vai para o gasto.</div>' : ''}
     <datalist id="dl-sups">${Object.keys(supByLabel).map((l) => `<option value="${esc(l)}"></option>`).join('')}</datalist>
     <datalist id="dl-items">${prods.map((i) => `<option value="${esc(itemLabel(i))}"></option>`).join('')}</datalist>
     <datalist id="dl-accs">${META.accounts.map((a) => `<option value="${esc(accLabel(a))}"></option>`).join('')}</datalist>

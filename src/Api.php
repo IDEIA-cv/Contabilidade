@@ -28,7 +28,7 @@ final class Api
     }
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
-    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
+    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'regime.change', 'regime.undo', 'accounts.save',
         'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
         // operações fiscais irreversíveis (relatório de testes, N10)
@@ -336,13 +336,17 @@ final class Api
                 return Stats::portfolio();
             case 'company.info':
                 Companies::autoBackup(basename($db->path, '.ideia'));
+                if (Regime::isRempe($db) && !Updates::locked()) {
+                    Regime::ensureCodes($db); // empresas REMPE criadas antes da v0.17 ganham o código TEU
+                }
                 return [
                     'id' => basename($db->path, '.ideia'),
                     'name' => $db->meta('company_name'),
                     'nif' => $db->meta('company_nif'),
                     'address' => $db->meta('company_address'),
                     'city' => $db->meta('company_city'),
-                    'regime' => $db->meta('tax_regime'),
+                    'regime' => Regime::at($db),
+                    'regime_info' => Regime::info($db),
                     'path' => $db->path,
                     'allow_remote' => (bool) Config::get('allow_remote', false),
                     'years' => Ledger::fiscalYears($db),
@@ -374,7 +378,7 @@ final class Api
                     throw new UserError('Indique o nome da empresa.');
                 }
                 $warnings = $db->transaction(static function () use ($db, $in, $nif): array {
-                    foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city', 'regime' => 'tax_regime',
+                    foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city',
                         'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
                         if (isset($in[$k])) {
                             $db->setMeta($meta, trim((string) $in[$k]));
@@ -396,6 +400,11 @@ final class Api
                     return $warnings;
                 });
                 return ['ok' => true, 'warnings' => $warnings, 'missing' => Company::missing($db)];
+
+            case 'regime.change':
+                return Regime::change($db, $in);
+            case 'regime.undo':
+                return Regime::undoLast($db);
 
             case 'company.logo':
                 if (!empty($in['remove']) && $in['remove'] !== 'false') {

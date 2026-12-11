@@ -306,6 +306,7 @@ const HELP = {
       'Descarregue uma cópia regularmente e guarde-a fora do computador (disco externo, nuvem).',
       'Se a cópia sair do escritório, use "Cópia encriptada": só abre com a palavra-passe que escolher.',
       'Para mudar de computador, copie a pasta do programa ou abra a cópia em Empresas → "Abrir cópia".',
+      'Regime fiscal: use "Mudar de regime" para passar a REMPE (micro e pequenas empresas) ou a contabilidade organizada a partir de uma data. No REMPE as faturas não levam IVA (Tributo Especial Unificado), o IVA das compras vai para o gasto e os salários não calculam o INPS da entidade.',
     ],
     terms: [
       ['Cadeia de integridade', 'Cada lançamento validado guarda uma impressão digital do anterior; uma alteração feita fora do programa é detetada.'],
