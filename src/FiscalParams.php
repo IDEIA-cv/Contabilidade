@@ -14,7 +14,9 @@ namespace Ideia;
 final class FiscalParams
 {
     /** Parâmetros com data de vigência (os restantes, contas, não mudam com a lei). */
-    public const RULE_KEYS = ['irpc_rate_bp', 'inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents'];
+    public const RULE_KEYS = ['irpc_rate_bp', 'inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents',
+        // v0.16: limites do Código das Sociedades Comerciais (DL 2/2019), usados nos avisos legais (Company)
+        'audit_turnover_cents', 'audit_employees', 'legal_reserve_min_lda_cents', 'legal_reserve_min_sa_cents'];
 
     /** Início das regras "desde sempre" (as que vieram dos Parâmetros fiscais antes da v0.14). */
     public const ALWAYS = '0000-01-01';
@@ -22,13 +24,17 @@ final class FiscalParams
     /** Pasta dos pacotes de regras publicados pela IDEIA (os testes podem apontar para outra). */
     public static ?string $packDir = null;
 
-    /** chave => [descrição, tipo (rate|account), valor por omissão] */
+    /** chave => [descrição, tipo (rate|money|count|table|account), valor por omissão] */
     public const DEFS = [
         'irpc_rate_bp' => ['Taxa de IRPC (estimativa do imposto)', 'rate', null],
         'inps_employee_bp' => ['INPS a cargo do trabalhador', 'rate', null],
         'inps_employer_bp' => ['INPS a cargo da entidade empregadora', 'rate', null],
         'irps_table' => ['Tabela de retenção de IRPS (trabalho dependente)', 'table', null],
         'min_wage_cents' => ['Salário mínimo nacional (mensal)', 'money', null],
+        'audit_turnover_cents' => ['Revisão legal de contas (Lda sem fiscal): volume de negócios acima de', 'money', null],
+        'audit_employees' => ['Revisão legal de contas (Lda sem fiscal): trabalhadores acima de', 'count', null],
+        'legal_reserve_min_lda_cents' => ['Reserva legal mínima das sociedades por quotas', 'money', null],
+        'legal_reserve_min_sa_cents' => ['Reserva legal mínima das sociedades anónimas', 'money', null],
         'acc_withholding_suffered' => ['Retenções sofridas pela empresa (clientes retêm)', 'account', '241'],
         'acc_withholding_made' => ['Retenções feitas pela empresa (fornecedores e pessoal)', 'account', '242'],
         'acc_fx_loss' => ['Diferenças de câmbio desfavoráveis', 'account', '698'],
@@ -63,7 +69,7 @@ final class FiscalParams
             $v = $db->meta('fp_' . $k);
             $set = $v !== null && $v !== '';
             $value = match ($type) {
-                'rate', 'money' => $set ? (int) $v : null,
+                'rate', 'money', 'count' => $set ? (int) $v : null,
                 'table' => $set ? json_decode((string) $v, true) : null,
                 default => $set ? $v : $def,
             };
@@ -439,6 +445,11 @@ final class FiscalParams
                     throw new UserError("Valor inválido em \"{$label}\".");
                 }
                 self::putRule($db, $k, $c, $current[$k], $from);
+            } elseif ($type === 'count') {
+                if (!preg_match('/^\d{1,6}$/', $raw)) {
+                    throw new UserError("Valor inválido em \"{$label}\": indique um número inteiro.");
+                }
+                self::putRule($db, $k, (int) $raw, $current[$k], $from);
             } elseif ($type === 'rate') {
                 $n = str_replace([',', '%', ' '], ['.', '', ''], $raw);
                 if (!is_numeric($n) || (float) $n < 0 || (float) $n > 100) {

@@ -1162,7 +1162,7 @@ final class Payroll
     private static function page(string $title, string $body, bool $autoprint): string
     {
         return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>' . $title . '</title>
-<style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:720px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}.slip+.slip{break-before:page;margin-top:48px}@media print{.np{display:none}}</style></head><body>
+<style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:720px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}.slip+.slip{break-before:page;margin-top:48px}.legal-id{margin-top:24px;padding-top:6px;border-top:1px solid #e3e7ec;color:#5f6b7a;font-size:11px}@media print{.np{display:none}}</style></head><body>
 <p class="np"><button onclick="print()">Imprimir / guardar PDF</button></p>
 ' . $body . ($autoprint ? "\n<script>addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" : '') . '</body></html>';
     }
@@ -1199,7 +1199,7 @@ final class Payroll
                 . ((int) $l['irps_separate_base_cents'] ? ' · com retenção autónoma: ' . $m($l['irps_separate_base_cents']) : '') . '.</p>'
             : '';
         return '<h1>Recibo de vencimento · ' . $period . '</h1>
-<p><b>' . $e($db->meta('company_name')) . '</b> · NIF ' . $e($db->meta('company_nif')) . '</p>
+<p><b>' . $e(Company::firma($db)) . '</b> · NIF ' . $e($db->meta('company_nif')) . '</p>
 <p>Trabalhador: <b>' . $e($l['name']) . '</b>' . ($l['role'] ? ' · categoria ' . $e($l['role']) : '') . '<br>NIF ' . ($l['nif'] ? $e($l['nif']) : '—') . ' · N.º INPS ' . ($l['inps_number'] ? $e($l['inps_number']) : '—')
             . ($l['iban'] ? '<br>IBAN/NIB ' . $e(self::formatIban($l['iban'])) : '') . '</p>
 <table><tr><td colspan=2><b>Abonos</b></td></tr>' . $row('Vencimento base' . $days, $l['base_cents']) . $itemRows
@@ -1207,7 +1207,8 @@ final class Payroll
 <tr><td colspan=2><b>Descontos</b></td></tr>' . $row('INPS', $l['inps_employee_cents'], true) . $row('IRPS (' . $irpsHow . ')', $l['irps_cents'], true) . $dedRows
             . '<tr class=tot><td>Líquido a receber</td><td class=num>' . $m($l['net_cents']) . ' ECV</td></tr></table>
 ' . $bases . '<p class="muted">Encargo da entidade com o INPS: ' . $m($l['inps_employer_cents']) . '. Processado por IDEIA Contabilidade em ' . $e(date('d/m/Y', strtotime($l['date']))) . '.</p>
-<p style="margin-top:48px">Recebi,&nbsp;&nbsp;________________________________</p>';
+<p style="margin-top:48px">Recebi,&nbsp;&nbsp;________________________________</p>
+' . Company::identityHtml($db);
     }
 
     // ------------------------------------------------------------------ transferências bancárias

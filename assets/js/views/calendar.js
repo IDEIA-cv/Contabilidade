@@ -1,4 +1,4 @@
-// Calendário fiscal: prazos dos próximos 45 dias e o que ficou para trás (salários, INPS, IRPS, processamentos e IVA por apurar).
+// Calendário fiscal: prazos dos próximos 45 dias e o que ficou para trás (salários, INPS, IRPS, processamentos, IVA por apurar e contas anuais).
 // A mesma lista (Calendar::upcoming) alimenta o alerta do Painel e a notificação do Pessoal.
 import { api } from '../api.js';
 import { setCrumbs, cpath } from '../main.js';
@@ -25,5 +25,5 @@ export async function render({ view }) {
       const list = cal.items.filter((o) => o.status === k);
       return list.length ? `<div class="card" data-cal="${k}"><h2>${esc(title)} ${BADGE[k]}</h2><ul class="cal-list">${list.map(calItem).join('')}</ul></div>` : '';
     }).join('') : '<div class="card"><p class="muted">Não há prazos nos próximos 45 dias nem nada em atraso.</p></div>'}
-    <p class="small muted">Salários até ao último dia útil do mês (art. 200.º do Código Laboral); INPS e IRPS até ao dia 15 do mês seguinte (ou ao dia útil seguinte); o processamento do mês aparece a partir do dia 25. O prazo de entrega da declaração de IVA ainda não está confirmado: aparece sem data. Outros feriados além do 15 de agosto ainda não contam.</p>`;
+    <p class="small muted">Salários até ao último dia útil do mês (art. 200.º do Código Laboral); INPS e IRPS até ao dia 15 do mês seguinte (ou ao dia útil seguinte); o processamento do mês aparece a partir do dia 25. O prazo de entrega da declaração de IVA ainda não está confirmado: aparece sem data. Contas anuais: aprovar até 31 de março (art. 56.º do Código Comercial) e, nas sociedades, depositar na conservatória; registe as datas em Exercícios e fecho. Outros feriados além do 15 de agosto ainda não contam.</p>`;
 }

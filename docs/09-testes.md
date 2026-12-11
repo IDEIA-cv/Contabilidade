@@ -62,6 +62,8 @@ O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pesso
 
 `node tests/e2e/payroll-fase-a.mjs` (v0.15, depois dos outros testes do Pessoal: apaga as taxas no início) testa o assistente dos parâmetros (abre sozinho, valores publicados, guardar, "Fazer mais tarde"), a admissão a meio do mês (metade da base), os descontos por tipo com o aviso de 1/3, o calendário no Painel (salários em atraso que saem ao pagar) e o simulador nos dois sentidos com Excel; os ecrãs novos sem transbordar a 390 px e, se o `axe-core` estiver instalado, sem erros de acessibilidade (claro e escuro). Os testes unitários da fase A estão em `tests/unit/PessoalFaseATest.php`.
 
+`node tests/e2e/sociedades.mjs` (v0.16) testa os dados legais da empresa (forma, capital, matrícula, conservatória), o aviso da firma, as menções obrigatórias na fatura iguais às do `company.info`, o registo das contas anuais em Exercícios e o depósito no calendário, e as regras do Código das Sociedades pendentes nos Parâmetros fiscais; sem transbordar a 390 px. Os testes unitários estão em `tests/unit/SociedadesTest.php`.
+
 `node tests/e2e/recurring.mjs` testa as avenças e os lembretes: criar uma avença com fim, aviso no Painel, gerar os rascunhos de dois meses com data escolhida, emitir os rascunhos, lembrete a partir das dívidas de clientes (mudar o tom, carta em PDF, registar a carta), lembrete na ficha do cliente e ecrã de telemóvel.
 
 `node tests/e2e/quality.mjs` (v0.11.2) testa o diálogo pelo teclado (o Tab não sai do diálogo, Escape fecha e o foco volta ao botão que o abriu), a mensagem em português quando o servidor não responde e a ajuda nos ecrãs de faturação.

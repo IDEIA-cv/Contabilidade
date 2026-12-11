@@ -59,7 +59,7 @@ function emailDialog(d) {
   sendByEmail({
     to,
     subject: `${T.name} ${d.doc_no} · ${info.name}`,
-    body: `Bom dia,\n\nSegue em anexo o documento ${T.name} ${d.doc_no}${facts}${due}.\n\nCom os melhores cumprimentos,\n${[info.name, info.phone].filter(Boolean).join('\n')}`,
+    body: `Bom dia,\n\nSegue em anexo o documento ${T.name} ${d.doc_no}${facts}${due}.\n\nCom os melhores cumprimentos,\n${[info.name, info.phone].filter(Boolean).join('\n')}${info.identity ? `\n\n${info.identity}` : ''}`,
     placeholder: 'email@cliente.cv',
     missing: to ? '' : `Este cliente não tem email na ficha.${d.third_party ? ` <a href="#/${cpath('terceiros')}" data-close-link>Acrescentar na ficha do cliente</a>` : ''}`,
     openPdf: () => openPrint(d.id, true),

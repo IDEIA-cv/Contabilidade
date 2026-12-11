@@ -318,7 +318,7 @@ async function renderRun({ view }, id) {
       title: `Enviar o recibo de ${l.name}`,
       to: l.email || '',
       subject: `Recibo de vencimento de ${label} · ${state.info.name}`,
-      body: `Bom dia ${l.name.split(' ')[0]},\n\nSegue em anexo o seu recibo de vencimento de ${label}.\n\nCom os melhores cumprimentos,\n${[state.info.name, state.info.phone].filter(Boolean).join('\n')}`,
+      body: `Bom dia ${l.name.split(' ')[0]},\n\nSegue em anexo o seu recibo de vencimento de ${label}.\n\nCom os melhores cumprimentos,\n${[state.info.name, state.info.phone].filter(Boolean).join('\n')}${state.info.identity ? `\n\n${state.info.identity}` : ''}`,
       placeholder: 'email@trabalhador.cv',
       missing: l.email ? '' : 'Este trabalhador não tem email na ficha (Pessoal → Trabalhadores → Alterar).',
       openPdf: () => window.open(api.href('payroll.payslip', { line: l.id, autoprint: 1 }), '_blank', 'noopener'),

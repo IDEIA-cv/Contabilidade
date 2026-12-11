@@ -135,6 +135,15 @@ Pontos 4, 5, 8 e 9 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md) (e
 - Assistente de configuração do Pessoal e simulador "quanto custa contratar".
 - Próximo no Pessoal: fase B1 (calendário da empresa, feriados com histórico, faltas e horas extra).
 
+## Feito — versão 0.16.0 (Código Comercial e das Sociedades, fase 1)
+
+Fase 1 da [análise do Código Comercial e do Código das Sociedades Comerciais](25-codigo-comercial-sociedades.md) (pontos 1, 2, 3, 4, 7, 14, 19 e 29), sem mudar o esquema (v18).
+- Dados legais da empresa (forma jurídica, capital social e realizado, matrícula, conservatória, estabelecimento, "em liquidação") e um bloco de identificação único (`Company::identityText`) em faturas e todos os documentos de venda, extratos, cartas e emails de cobrança, recibos de vencimento, emails e relatórios impressos (art. 169.º do CSC; art. 15.º do CC).
+- Avisos: menções em falta, firma que não bate com a forma jurídica (arts. 174.º, 229.º, 236.º), capital próprio abaixo de metade do capital social (art. 43.º), revisão legal de contas obrigatória (art. 222.º) e SA sem órgão de fiscalização (art. 239.º).
+- Contas anuais no Calendário: aprovar até 31/03 e depositar na conservatória; registo das datas em Exercícios e fecho.
+- Limites do CSC como regras com data (pacote `cv-sociedades-2019`, por confirmar pelo contabilista); novo tipo de parâmetro "número inteiro".
+- Próximo: fase 2 (aplicação de resultados, reserva legal, sócios, subcontas 26/25), com esquema novo combinado com a fase B1 do Pessoal.
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

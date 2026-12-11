@@ -1,16 +1,14 @@
 {
-  "versao": "0.15.0",
+  "versao": "0.16.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Pessoal conforme o Código Laboral (fase A): salário proporcional na admissão e saída, descontos por tipo, calendário de prazos no Painel, assistente de configuração e simulador de custo.",
+  "resumo": "Código Comercial e Código das Sociedades Comerciais (fase 1): dados legais da empresa em todos os documentos, avisos legais e prazo das contas anuais no calendário.",
   "novidades": [
-    "Admissão ou saída a meio do mês: vencimento e abonos proporcionais aos dias de contrato (o recibo mostra os dias)",
-    "Descontos por tipo (penhora, indemnização, multa, refeição, adiantamento, outro), com aviso quando passam 1/3 da base (art. 203.º) e uma linha por tipo no lançamento",
-    "Tipos de abono com mínimo legal (isenção de horário 20%, subsídio nocturno 25%) e abonos não proporcionais (horas extra, prémios, subsídios de férias e de Natal)",
-    "Ficha do trabalhador com tipo de contrato, fim do contrato a termo (aviso 30 dias antes) e horas semanais (salário mínimo proporcional em tempo parcial)",
-    "Calendário de prazos: salários, INPS, IRPS, processamento do mês e IVA por apurar, no Painel e num ecrã próprio",
-    "Assistente de configuração do Pessoal (INPS, tabela de IRPS, salário mínimo) na primeira entrada, com os valores publicados",
-    "Simulador \"quanto custa contratar\", a partir do ilíquido ou do líquido pretendido, com impressão e Excel"
+    "Dados legais da empresa: forma jurídica, capital social e realizado, n.º de matrícula, conservatória, estabelecimento e \"em liquidação\"",
+    "As menções obrigatórias (art. 169.º do Código das Sociedades Comerciais) saem sozinhas em faturas e todos os documentos de venda, extratos, cartas e emails de cobrança, recibos de vencimento e relatórios impressos",
+    "Avisos: dados legais em falta, firma que não termina como a forma jurídica exige, capital próprio abaixo de metade do capital social (art. 43.º), revisão legal de contas obrigatória (art. 222.º)",
+    "Contas anuais no calendário: aprovar até 31 de março e depositar na conservatória; registo das datas em Exercícios e fecho",
+    "Limites do Código das Sociedades (revisão legal, reserva legal mínima) como regras com data, para o contabilista confirmar"
   ],
   "minima_correta": {},
   "etapas_dias": 3

@@ -18,6 +18,7 @@ budgets (account, year, month)     meta (chave/valor)     audit_log     import_l
 
 ### `meta`
 Chave/valor da empresa: `app` (= `ideia-contabilidade`, usado para reconhecer ficheiros no restauro), `schema_version`, `company_name`, `company_nif`, `company_address`, `company_city`, `tax_regime` (`contabilidade_organizada` ou `rempe`), `custom_indicators` (JSON com as fórmulas próprias), `created_at`.
+Desde a v0.16 (sem mudar o esquema), dados legais para as menções obrigatórias ([análise do CC e do CSC](25-codigo-comercial-sociedades.md)): `company_legal_form` (`lda`, `unipessoal`, `sa`, `ei`, `ace`, `outra`), `company_capital_cents`, `company_capital_paid_cents`, `company_registry_no`, `company_registry_office`, `company_establishment`, `company_liquidation` (data), `company_supervision` (`1` = tem conselho fiscal, fiscal único ou auditor) e `contas_anuais` (JSON `{ano: {approved, minutes, deposited}}`).
 
 ### `fiscal_years`
 Um registo por exercício (`year` único). `status` é `aberto` ou `fechado`. `locked_until` bloqueia lançamentos em datas até esse dia inclusive (para períodos já declarados).
@@ -96,7 +97,7 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 4. Se a alteração toca em dados protegidos pela cadeia de hash, veja [Alterar o cálculo do hash](05-regras-contabilisticas.md#integridade).
 5. Teste a migração a partir da versão anterior (ver os testes `migração vX→vY` em `tests/unit/`) e numa cópia de um ficheiro real antigo; acrescente a linha na tabela abaixo.
 
-`Db::SCHEMA_VERSION` (atualmente `17`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
+`Db::SCHEMA_VERSION` (atualmente `18`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
 |--------|-----------|
