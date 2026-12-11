@@ -45,7 +45,13 @@ for (const t of ['racios', 'vendas', 'compras', 'prazos', 'vendas?from=11&to=12&
 for (const t of ['pendentes', 'conciliados', 'mapa', 'extratos']) await visit(`${c}/reconciliacao?account=121&tab=${t}`, `09-reconciliacao-${t}`, '#tab .card, #tab .alert, #tab .kpis');
 await visit(`${c}/importar`, '09-importar');
 await visit(`${c}/exercicios`, '10-exercicios');
-await visit(`${c}/empresa`, '11-empresa');
+await visit(`${c}/empresa`, '11-empresa', '#audit table.activity');
+// histórico de atividade: filtro por área e descrições legíveis com ligação
+await visit(`${c}/atividade`, '11-historico-atividade', 'table.activity');
+await page.selectOption('#act-f [name=area]', 'venda');
+await page.waitForFunction(() => /Emitiu|Anulou|Associou|Gravou|Desfez/.test(document.querySelector('table.activity tbody')?.innerText || ''));
+if (!(await page.$('table.activity tbody a[href*="/vendas/"]'))) errors.push('[atividade] operações de venda sem ligação ao documento');
+console.log('ok', 'histórico de atividade filtrado por área');
 
 // fluxo: criar empresa nova e um lançamento validado
 await page.goto(`${BASE}/#/`);

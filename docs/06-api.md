@@ -247,7 +247,8 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | Ação | Método | Parâmetros |
 |------|--------|-----------|
 | `chain.verify` | GET | — devolve `{ok, count, broken_at?}` |
-| `audit.list` | GET | — últimas 300 operações |
+| `audit.list` | GET | — últimas 300 operações (colaborador e só leitura: só as suas, v0.12.2) |
+| `activity.list` | GET | `user` (`''` todos, `-` sem utilizador, ou o nome), `area` (prefixo da operação, ex.: `venda`; `acessos` = registo de acessos), `from`, `to` (AAAA-MM-DD), `q` (texto nos pormenores), `access=1` (junta entradas e saídas), `mine=1`, `page`, `limit` (10–200 ou `all`, até 10 000) — `{rows: [{ts, user, source: empresa\|acessos, action, details, ip?}], total, page, limit, admin, me, user, users, areas}`. Colaborador e só leitura veem só a sua atividade (o `user` é imposto no servidor); o IP só para o contabilista. v0.12.2 |
 | `imports.list` | GET | — histórico de importações |
 | `backup.create` | POST | — grava cópia em `backup_dir` |
 | `backup.download` | GET | — descarrega cópia `.ideia` |
