@@ -19,7 +19,7 @@ function accountsCell(info, y) {
   const badge = a.deposited ? `<span class="badge good">Depositadas ${fmtDate(a.deposited)}</span>`
     : a.approved ? `<span class="badge">Aprovadas ${fmtDate(a.approved)}</span>`
       : ended ? `<span class="badge warn">Aprovar até ${fmtDate(`${Number(y.year) + 1}-03-31`)}</span>` : '<span class="muted small">—</span>';
-  return `${badge}${ended ? ` <button class="link-btn" data-admin data-accounts="${y.year}">Registar</button>` : ''}`;
+  return `${badge}${ended ? ` <a class="link-btn" href="#/${cpath('prestacao-contas')}?ano=${y.year}">Preparar</a> <button class="link-btn" data-admin data-accounts="${y.year}">Registar</button>` : ''}`;
 }
 
 /**

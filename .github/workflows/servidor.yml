@@ -102,6 +102,7 @@ jobs:
           node tests/e2e/payroll-fase-a.mjs
           node tests/e2e/sociedades.mjs
           node tests/e2e/socios.mjs
+          node tests/e2e/prestacao-contas.mjs
           node tests/e2e/rempe.mjs
 
       - name: Atualização dentro da aplicação (pacote portátil, lançador, cópias, bloqueio, voltar atrás)

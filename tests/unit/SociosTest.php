@@ -2,7 +2,7 @@
 /**
  * v0.19: Código das Sociedades Comerciais, fase 2: sócios e capital, operações de capital, aplicação de resultados
  * (reserva legal, art. 40.º, dividendo mínimo), dividendos no Calendário e movimentos com sócios.
- * Usa legalLda() e confirmSociedadesPack() de SociedadesTest.php (carregado antes, por ordem alfabética).
+ * Usa legalLda(), confirmSociedadesPack() e closedLda() de tests/helpers.php.
  */
 use Ideia\Auth;
 use Ideia\Calendar;
@@ -12,22 +12,6 @@ use Ideia\Ledger;
 use Ideia\Partners;
 use Ideia\Profits;
 
-/** demoCompany (lucro de 80.000 em 2025) com a Lda, as regras confirmadas, 2025 fechado e 2026 aberto. */
-function closedLda(bool $reserveFull = false): \Ideia\Db
-{
-    $db = demoCompany();
-    legalLda($db);
-    Company::saveLegal($db, ['capital_paid' => '']);
-    confirmSociedadesPack($db);
-    if ($reserveFull) {
-        // reserva legal já constituída (200.000 = 1/5 do capital e o mínimo da Lda)
-        Ledger::saveEntry($db, ['date' => '2025-01-03', 'journal' => 'DIV', 'description' => 'Reserva legal inicial', 'validate' => true, 'lines' => [
-            ['account' => '121', 'debit' => '200000'], ['account' => '551', 'credit' => '200000']]]);
-    }
-    Closing::closeYear($db, 2025);
-    Closing::openNextYear($db, 2025);
-    return $db;
-}
 
 return [
     'plano: subcontas de sócios 253, 262, 263 e 265 nas empresas novas e na migração' => function () {

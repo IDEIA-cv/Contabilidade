@@ -1,14 +1,15 @@
 {
-  "versao": "0.19.0",
+  "versao": "0.21.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Para sociedades (Lda, unipessoal, S.A.): registo de sócios, capital e aplicação de resultados com a reserva legal e os dividendos, conforme o Código das Sociedades Comerciais.",
+  "resumo": "Prestação de contas: Balanço com o ano anterior, Anexo, relatório de gestão e modelo de ata, prontos a imprimir e assinar.",
   "novidades": [
-    "Novo ecrã \"Sócios, capital e lucros\" (Contabilidade): sócios com quotas ou ações e avisos dos mínimos legais (quota de 100$, ação de 1.000$, entradas por realizar)",
-    "Capital subscrito e realizado calculado pela contabilidade (51, 261, 262) e operações de capital: subscrição, realização de entradas e incorporação de reservas",
-    "Aplicação de resultados depois de fechar o exercício: cobre prejuízos, calcula a reserva legal (1/20 do lucro até 1/5 do capital), não deixa distribuir abaixo dos limites (arts. 40.º e 254.º) e propõe metade do lucro em dividendos, divididos por sócio",
-    "Dividendos por pagar no Calendário (30 dias depois da deliberação); movimentos com sócios e partes relacionadas, com o documento escrito em falta nas sociedades unipessoais",
-    "Plano de contas: 253 Suprimentos, 262 Quotas não liberadas, 263 Adiantamentos por conta de lucros e 265 Lucros disponíveis (a confirmar com o contabilista)"
+    "Balanço com a coluna do ano anterior (N-1) quando esse exercício existe",
+    "Novo ecrã \"Prestação de contas\" (Dados e configuração, ou \"Preparar\" na lista de exercícios): gerência ou administração com cargos e datas, textos do Anexo e do relatório de gestão",
+    "Pacote de contas para imprimir: capa, Balanço, Demonstração de Resultados, Anexo com notas preenchidas pelo programa, relatório de gestão com os pontos do art. 72.º, data e assinaturas",
+    "Modelo de ata de aprovação das contas e da aplicação de resultados, ou decisão do sócio único nas sociedades unipessoais",
+    "Remuneração dos membros da gerência no Anexo, ligada à ficha do trabalhador (só para quem tem acesso aos salários)",
+    "O antigo relatório de gestão passa a chamar-se \"Relatório de atividade (indicadores)\""
   ],
   "minima_correta": {},
   "etapas_dias": 0

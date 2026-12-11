@@ -29,7 +29,7 @@ final class Api
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'regime.change', 'regime.undo', 'teu.ficha', 'teu.post', 'teu.declare', 'accounts.save',
-        'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'partners.save', 'partners.delete', 'capital.operation', 'capital.sync', 'profits.post', 'profits.undo', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
+        'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'partners.save', 'partners.delete', 'capital.operation', 'capital.sync', 'profits.post', 'profits.undo', 'contas.save', 'company.managers', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
         // operações fiscais irreversíveis (relatório de testes, N10)
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
@@ -52,7 +52,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
-        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'teu.year', 'partners.list', 'partners.related', 'profits.preview',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -698,6 +698,20 @@ final class Api
                 $w = Company::saveLegal($db, ['capital' => Money::format($c['subscribed']), 'capital_paid' => $c['paid'] !== $c['subscribed'] ? Money::format($c['paid']) : '']);
                 $db->audit('capital.sincronizado', ['capital' => $c['subscribed'], 'realizado' => $c['paid']]);
                 return ['ok' => true, 'warnings' => $w];
+            // ---------------------------------------------------------------- prestação de contas (v0.21)
+            case 'contas.get':
+                return ['texts' => AccountsPack::texts($db, $year()), 'labels' => array_map(static fn($d) => ['section' => $d[0], 'title' => $d[1], 'default' => $d[2]], AccountsPack::TEXTS),
+                    'status' => AccountsPack::status($db, $year()), 'managers' => AccountsPack::managers($db), 'roles' => AccountsPack::ROLES,
+                    'employees' => $db->all('SELECT id, name, role, end_date FROM employees ORDER BY name')];
+            case 'contas.save':
+                return AccountsPack::saveTexts($db, $year(), $in);
+            case 'company.managers':
+                $list = $in['managers'] ?? [];
+                return AccountsPack::saveManagers($db, is_array($list) ? $list : (json_decode((string) $list, true) ?: []));
+            case 'contas.print':
+                return new Download(AccountsPack::packHtml($db, $year(), !empty($in['autoprint'])), 'contas-' . $year() . '.html', 'text/html; charset=utf-8', true);
+            case 'contas.minutes':
+                return new Download(AccountsPack::minutesHtml($db, $year(), !empty($in['autoprint'])), 'ata-contas-' . $year() . '.html', 'text/html; charset=utf-8', true);
             case 'profits.preview':
                 return Profits::preview($db, $year());
             case 'profits.post':
@@ -776,7 +790,10 @@ final class Api
             case 'reports.journal':
                 return Reports::journal($db, $year(), $from, $to, ($in['journal'] ?? '') ?: null, self::int($in, 'limit', 0), self::int($in, 'offset', 0));
             case 'reports.balance':
-                return Reports::balanceSheet($db, $year(), $to);
+                // v0.21: coluna do ano anterior (valores comparativos, art. 57.º do Código Comercial), como na DR
+                $bs = Reports::balanceSheet($db, $year(), $to);
+                $bs['previous'] = $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$year() - 1]) ? Reports::balanceSheet($db, $year() - 1, $to) : null;
+                return $bs;
             case 'reports.income':
                 $cur = Reports::incomeStatement($db, $year(), $from, $to);
                 $prevYear = $year() - 1;
