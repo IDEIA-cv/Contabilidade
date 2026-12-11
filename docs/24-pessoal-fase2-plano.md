@@ -11,15 +11,15 @@ Revisão de 11/12/2026, feita sobre o develop v0.12.0 (esquema v15). Continua o 
 | Obrigações do dia 15, pagamento ligado (D 245 / D 242), FOS de apoio em Excel | Feito (v0.10). Só aparecem no ecrã Pessoal |
 | Avisos: salário mínimo, NIF e n.º INPS | Feito (v0.10) |
 | Recibo por email, todos os recibos numa página, transferências CSV/Excel, IBAN verificado | Feito (v0.10) |
-| Faltas | Só um valor em escudos por linha (`absence_cents`). Não há dias, horas nem tipo de falta |
-| Horas extra | Só um tipo de abono com valor. Não há horas × valor-hora × acréscimo |
+| Faltas | Feito (v0.20, fase B1): registo por tipo (art. 186.º), dias de trabalho pelo calendário, valor-hora (art. 210.º), baixa com complemento, licenças parentais, acerto no mês seguinte |
+| Horas extra | Feito (v0.20, fase B1): horas × valor-hora × acréscimo do tipo de dia, nocturno cumulável, avisos do art. 161.º |
 | Férias | Não existe |
 | Mapa anual por trabalhador | Não existe (há o mapa INPS/IRPS de cada mês) |
 | Obrigações no Painel / calendário fiscal | Feito (v0.15, fase A): alerta no Painel e ecrã Calendário |
 | Assistente dos Parâmetros fiscais | Feito (v0.15, fase A) |
 | Fecho do mês | Não existe (só o fecho do exercício, que bloqueia o ano) |
-| Feriados | Só o 15 de agosto, fixo no código (`Payroll::dueDate`) |
-| Conformidade com o Código Laboral | Fase 0 feita (v0.14.2: acesso ao Pessoal, prazo dos salários, categoria) e fase A feita (v0.15: proporcional, descontos por tipo, abonos legais, tempo parcial, tipo de contrato, simulador). Ver [análise](23-codigo-laboral-analise.md) |
+| Feriados | Feito (v0.20, fase B1): tabela com histórico, lista sugerida a confirmar, calendário de trabalho da empresa, prazos guardados no lançamento |
+| Conformidade com o Código Laboral | Fase 0 feita (v0.14.2: acesso ao Pessoal, prazo dos salários, categoria) e fase A feita (v0.15: proporcional, descontos por tipo, abonos legais, tempo parcial, tipo de contrato, simulador) e fase B1 feita (v0.20: feriados, calendário da empresa, faltas, baixas e horas extra). Ver [análise](23-codigo-laboral-analise.md) |
 
 ## Regras laborais usadas (Código Laboral, artigo a artigo)
 

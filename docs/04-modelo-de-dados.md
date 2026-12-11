@@ -80,6 +80,12 @@ Registo de operações (`empresa.criada`, `conta.criada`, `lancamento.validado`,
 ### `import_log`
 Histórico de importações com o ficheiro original comprimido (gzip) em `content`, para auditoria.
 
+### Pessoal: feriados, faltas e horas extra (v20)
+- `holidays`: feriados oficiais com histórico (`created_at`/`removed_at`, `reason`, `replaces_id`); nada se apaga.
+- `work_calendar`: dias da semana em que a empresa trabalha, por versões (`valid_from`, `0000-01-01` = desde sempre); `holiday_work`: feriados em que a empresa trabalha.
+- `employee_absences` (tipo, datas, dias de trabalho contados, datas excluídas, minutos, atestado, subsídio do INPS) e `employee_overtime` (data, minutos, nocturno, tipo de dia guardado), ligados à linha do processamento onde entraram (`line_id`).
+- Colunas novas: `payroll_runs.labour` (horas e acréscimos copiados) e prazos guardados no lançamento; `payroll_lines.absence_manual_cents`, `hourly_cents`, `absence_detail`; `payroll_items.hourly`; `payroll_line_items.source`, `minutes`, `hourly_cents`, `uplift_bp`.
+
 ## Vista `v_movements`
 
 Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. Todos os relatórios e estatísticas leem desta vista: um rascunho nunca entra nos números.

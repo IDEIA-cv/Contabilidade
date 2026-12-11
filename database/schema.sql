@@ -455,6 +455,10 @@ CREATE TABLE IF NOT EXISTS payroll_runs (
     irps_table  TEXT,                                 -- v14: tabela de retenção de IRPS usada (cópia JSON dos parâmetros)
     inps_payment_entry_id INTEGER REFERENCES entries(id), -- v14: pagamento ao INPS (obrigação do dia 15)
     irps_payment_entry_id INTEGER REFERENCES entries(id), -- v14: entrega do IRPS retido
+    labour      TEXT,                                 -- v20: horas semanais e acréscimos copiados dos parâmetros (JSON)
+    salary_due_date TEXT,                             -- v20: prazos guardados no lançamento (um feriado alterado depois não os muda)
+    inps_due_date TEXT,
+    irps_due_date TEXT,
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (year, month)
 );
@@ -479,6 +483,9 @@ CREATE TABLE IF NOT EXISTS payroll_lines (
     notes         TEXT,
     days          INTEGER,                            -- v18: dias de contrato no mês (vazio = mês completo)
     month_days    INTEGER,                            -- v18: dias do mês usados na proporção
+    absence_manual_cents INTEGER NOT NULL DEFAULT 0,  -- v20: faltas indicadas em valor (as registadas somam-se)
+    hourly_cents  INTEGER,                            -- v20: valor-hora usado (art. 210.º)
+    absence_detail TEXT,                              -- v20: JSON das faltas descontadas (para o recibo)
     UNIQUE (run_id, employee_id)
 );
 
@@ -493,7 +500,8 @@ CREATE TABLE IF NOT EXISTS payroll_items (
     active        INTEGER NOT NULL DEFAULT 1,
     sort          INTEGER NOT NULL DEFAULT 0,
     prorate       INTEGER NOT NULL DEFAULT 1,         -- v18: proporcional aos dias na admissão e na saída
-    min_base_bp   INTEGER                             -- v18: mínimo legal em % da base (isenção de horário 20%, nocturno 25%)
+    min_base_bp   INTEGER,                            -- v18: mínimo legal em % da base (isenção de horário 20%, nocturno 25%)
+    hourly        INTEGER NOT NULL DEFAULT 1          -- v20: conta para a retribuição do valor-hora (abonos regulares, art. 199.º)
 );
 CREATE TABLE IF NOT EXISTS employee_items (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -510,7 +518,11 @@ CREATE TABLE IF NOT EXISTS payroll_line_items (
     amount_cents  INTEGER NOT NULL DEFAULT 0,
     inps          INTEGER NOT NULL DEFAULT 1,
     irps          INTEGER NOT NULL DEFAULT 1,
-    irps_separate INTEGER NOT NULL DEFAULT 0
+    irps_separate INTEGER NOT NULL DEFAULT 0,
+    source        TEXT,                               -- v20: vazio = indicado à mão; horas_extra | complemento = gerado dos registos
+    minutes       INTEGER,                            -- v20: horas extra (minutos), para o recibo
+    hourly_cents  INTEGER,                            -- v20: valor-hora usado (art. 210.º)
+    uplift_bp     INTEGER                             -- v20: acréscimo aplicado (arts. 207.º a 209.º)
 );
 CREATE INDEX IF NOT EXISTS ix_payroll_line_items ON payroll_line_items(line_id);
 
@@ -631,3 +643,68 @@ CREATE TABLE IF NOT EXISTS profit_allocations (
     created_at          TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS ix_profit_alloc_year ON profit_allocations(year);
+
+-- v20: Pessoal, fase B1 (Código Laboral). Feriados oficiais com histórico (nada se apaga: retirar marca removed_at;
+-- mudar a data cria um registo novo que substitui o antigo), calendário de trabalho da empresa por versões (vigente_de),
+-- feriados em que a empresa trabalha, registo de faltas e de horas extra (ligados à linha do processamento onde entraram).
+CREATE TABLE IF NOT EXISTS holidays (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    date          TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    scope         TEXT NOT NULL DEFAULT 'nacional',   -- nacional | municipal
+    origin        TEXT NOT NULL DEFAULT 'manual',     -- manual | sugerido (lista publicada, confirmada pelo utilizador)
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by    TEXT,
+    removed_at    TEXT,
+    removed_by    TEXT,
+    reason        TEXT,                               -- motivo da remoção ou da alteração
+    replaces_id   INTEGER REFERENCES holidays(id)     -- alteração de data: o registo novo aponta para o antigo
+);
+CREATE INDEX IF NOT EXISTS ix_holidays_date ON holidays(date);
+CREATE TABLE IF NOT EXISTS work_calendar (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    valid_from    TEXT NOT NULL UNIQUE,               -- 0000-01-01 = desde sempre
+    weekdays      TEXT NOT NULL DEFAULT '1,2,3,4,5',  -- dias da semana em que a empresa trabalha (1 = segunda … 7 = domingo)
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by    TEXT
+);
+CREATE TABLE IF NOT EXISTS holiday_work (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    date          TEXT NOT NULL,                      -- feriado em que a empresa trabalha (conta como dia útil para faltas e férias)
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by    TEXT,
+    removed_at    TEXT,
+    removed_by    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_holiday_work_date ON holiday_work(date);
+CREATE TABLE IF NOT EXISTS employee_absences (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id   INTEGER NOT NULL REFERENCES employees(id),
+    kind          TEXT NOT NULL,                      -- tipo (Payroll::ABSENCE_KINDS)
+    date_from     TEXT NOT NULL,
+    date_to       TEXT NOT NULL,
+    minutes       INTEGER,                            -- ausência de parte do dia (só num dia); vazio = dias completos
+    workdays      INTEGER NOT NULL DEFAULT 0,         -- dias de trabalho contados (guardados: um feriado alterado depois não os muda)
+    excluded      TEXT,                               -- JSON: datas do intervalo que não contaram (descanso, feriado)
+    total_minutes INTEGER NOT NULL DEFAULT 0,         -- minutos de trabalho em falta
+    certificate   INTEGER NOT NULL DEFAULT 0,         -- doença: com atestado ou declaração
+    inps_subsidy_cents INTEGER,                       -- baixa/maternidade: subsídio do INPS indicado (para o complemento)
+    notes         TEXT,
+    line_id       INTEGER REFERENCES payroll_lines(id) ON DELETE SET NULL, -- linha do processamento onde entrou
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_absences_employee ON employee_absences(employee_id, date_from);
+CREATE TABLE IF NOT EXISTS employee_overtime (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id   INTEGER NOT NULL REFERENCES employees(id),
+    date          TEXT NOT NULL,
+    minutes       INTEGER NOT NULL,
+    night         INTEGER NOT NULL DEFAULT 0,         -- feito entre as 22 h e as 6 h (acréscimo nocturno, cumulativo)
+    day_type      TEXT NOT NULL,                      -- util | descanso | feriado (guardado no registo)
+    notes         TEXT,
+    line_id       INTEGER REFERENCES payroll_lines(id) ON DELETE SET NULL,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_overtime_employee ON employee_overtime(employee_id, date);

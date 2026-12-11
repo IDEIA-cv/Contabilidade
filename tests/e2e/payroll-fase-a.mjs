@@ -89,6 +89,11 @@ await page.click('.modal [data-wz-next]');
 await page.click('.modal [data-wz="2"] [data-wz-fill]');
 check(await page.inputValue('.modal [name=min_wage_cents]') === '17 000,00', 'salário mínimo preenchido');
 await page.click('.modal [data-wz-next]');
+// v0.20: horário e acréscimos (passo 4) e feriados (passo 5, sem gravar aqui: o teste da fase B1 trata deles)
+await page.click('.modal [data-wz="3"] [data-wz-fill]');
+await page.click('.modal [data-wz-next]');
+if (await page.$('.modal #wz-hol-fill')) await page.uncheck('.modal #wz-hol-fill');
+await page.click('.modal [data-wz-next]');
 check((await text('#wz-summary')).includes('8,5%') && !(await text('#wz-summary')).includes('por definir'), 'resumo completo');
 await shot('assistente-resumo');
 check(await page.locator('.modal [data-wz-next]').innerText() === 'Guardar', 'último passo: Guardar');

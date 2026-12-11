@@ -132,7 +132,7 @@ final class Calendar
                 continue;
             }
             $period = sprintf('%02d/%d', $m, $y);
-            $due = Payroll::salaryDueDate($y, $m);
+            $due = Payroll::salaryDueDate($y, $m, $db);
             $out[] = ['kind' => 'processamento', 'group' => 'pessoal', 'label' => $run ? "Salários de {$period}: lançar o processamento (está em rascunho)" : "Salários de {$period}: criar o processamento",
                 'period' => $period, 'amount' => null, 'due' => $due, 'status' => $status($due), 'link' => $run ? 'pessoal/processamento/' . $run['id'] : 'pessoal', 'run_id' => $run ? (int) $run['id'] : null];
         }

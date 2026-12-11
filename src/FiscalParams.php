@@ -21,7 +21,9 @@ final class FiscalParams
         'legal_reserve_capital_bp', 'legal_reserve_profit_bp', 'dividend_min_bp', 'dividend_due_days', 'quota_min_cents', 'share_min_cents',
         'deferral_max_lda_bp', 'deferral_max_sa_bp', 'deferral_years_lda',
         // v0.18: TEU das empresas no REMPE (Lei n.º 70/VIII/2014), usados em Teu
-        'teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp', 'teu_pos_min_share_bp'];
+        'teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp', 'teu_pos_min_share_bp',
+        // v0.20: Código Laboral (faltas e horas extra), copiados para cada processamento
+        'work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp'];
 
     /** Parâmetros que só aparecem a empresas que estão ou estiveram no REMPE. */
     public const REMPE_KEYS = ['teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp',
@@ -53,6 +55,10 @@ final class FiscalParams
         'deferral_max_lda_bp' => ['Sociedade por quotas: parte máxima das entradas em dinheiro que pode ser diferida', 'rate', null],
         'deferral_max_sa_bp' => ['Sociedade anónima: parte máxima do valor das ações que pode ser diferida', 'rate', null],
         'deferral_years_lda' => ['Sociedade por quotas: prazo máximo das entradas diferidas (anos)', 'count', null],
+        'work_week_hours' => ['Período normal de trabalho (horas por semana, art. 149.º)', 'count', null],
+        'overtime_bp' => ['Acréscimo das horas extra em dia útil (mínimo 35%, art. 207.º)', 'rate', null],
+        'overtime_rest_bp' => ['Acréscimo do trabalho em dia de descanso ou feriado (mínimo 100%, art. 208.º)', 'rate', null],
+        'night_bp' => ['Acréscimo do trabalho nocturno, 22 h às 6 h (mínimo 25%, arts. 169.º e 174.º)', 'rate', null],
         'teu_rate_bp' => ['REMPE: taxa do Tributo Especial Unificado (TEU)', 'rate', null],
         'teu_micro_exempt_cents' => ['REMPE: micro empresa isenta de TEU com volume de negócios anual até', 'money', null],
         'teu_start_reduction_bp' => ['REMPE: redução do TEU no início de atividade (1.º ano; 2.º ano da micro)', 'rate', null],

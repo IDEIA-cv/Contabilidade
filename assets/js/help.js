@@ -183,7 +183,8 @@ const HELP = {
     steps: [
       'Uma vez: em Empresa e cópias → Parâmetros fiscais, carregue em "Preencher com os valores publicados", confirme com o contabilista e guarde (taxas de INPS, tabela de retenção de IRPS e salário mínimo).',
       'Registe cada trabalhador com o vencimento base e os abonos fixos (alimentação, transporte…). Os avisos mostram o que falta (NIF, n.º de INPS) ou vencimentos abaixo do salário mínimo.',
-      'Todos os meses: "Novo processamento", acrescente horas extra, subsídios ou faltas, confira e "Lançar na contabilidade".',
+      'Ao longo do mês: registe as ausências e as horas extra em "Faltas e horas extra". Entram sozinhas no processamento, pelo valor-hora (art. 210.º do Código Laboral).',
+      'Todos os meses: "Novo processamento", acrescente subsídios ou outros abonos, confira e "Lançar na contabilidade". Uma falta registada depois de lançar entra no mês seguinte como acerto.',
       'Registe o pagamento dos salários e, até ao dia 15 do mês seguinte, o pagamento do INPS e do IRPS no cartão "Obrigações do dia 15".',
     ],
     terms: [
@@ -191,6 +192,8 @@ const HELP = {
       ['Retenção autónoma', 'Os subsídios de férias e de Natal e os prémios pagam IRPS à parte, sem se somarem ao salário do mês (o que daria um escalão mais alto).'],
       ['Base de incidência', 'Parte do ilíquido sobre a qual se calcula o INPS ou o IRPS; depende dos abonos que contam para cada um.'],
       ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
+      ['Valor-hora', 'Retribuição mensal (base e abonos regulares) × 12 ÷ (52 × horas semanais). Serve para as faltas e as horas extra.'],
+      ['Feriados', 'Gravados em Calendário → Feriados e dias de trabalho. Contam para os prazos legais e para os dias de falta; alterar um feriado não muda o que já foi lançado.'],
     ],
   },
   painel: {

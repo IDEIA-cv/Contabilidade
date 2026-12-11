@@ -16,6 +16,7 @@ export async function render(ctx) {
   }
   if (ctx.params?.[0] === 'processamento' && ctx.params[1]) return renderRun(ctx, Number(ctx.params[1]));
   if (ctx.params?.[0] === 'simulador') return renderSimulator(ctx);
+  if (ctx.params?.[0] === 'faltas') return (await import('./attendance.js')).render(ctx);
   return renderHome(ctx);
 }
 
@@ -112,7 +113,7 @@ async function renderHome({ view }) {
   const open = obligations.filter((o) => o.status !== 'pago');
   view.innerHTML = `
     <div class="page-head"><div><h1>Pessoal</h1><p class="muted">Trabalhadores e processamento mensal de salários: INPS pelas taxas e IRPS pela tabela de retenção dos Parâmetros fiscais (ou por uma taxa fixa na ficha). INPS e IRPS do mês entregam-se até ao dia 15 do mês seguinte.</p></div>
-      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/faltas')}">Faltas e horas extra</a><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
     ${setup.needed && !setup.can_save ? '<div class="alert warn">Os parâmetros fiscais do Pessoal (taxas de INPS e tabela de IRPS) ainda não estão configurados. Peça ao administrador para configurar os parâmetros.</div>' : ''}
     ${missingInps.length && setup.can_save ? `<div class="alert warn">Defina primeiro ${setup.rempe ? 'a taxa de INPS do trabalhador' : 'as taxas de INPS (trabalhador e entidade)'} com ${params}.</div>` : ''}
     ${setup.rempe ? '<div class="alert info small">Empresa no REMPE: o INPS da entidade empregadora está incluído no Tributo Especial Unificado (art. 24.º da Lei n.º 70/VIII/2014). Os processamentos só calculam a parte do trabalhador e a retenção de IRPS.</div>' : ''}
@@ -124,7 +125,7 @@ async function renderHome({ view }) {
         <tbody>${obligations.map((o, i) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + o.run_id)}">${MONTHS_FULL[o.month - 1]} ${o.year}</a></td><td>${esc(o.label)}</td>
           <td class="num">${money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
           <td>${o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : `<button class="link-btn" data-pay data-ob="${i}">Registar pagamento</button>`}</td></tr>`).join('')}</tbody></table></div>
-        <p class="small muted">${open.length ? `Por pagar: <b>${money(open.reduce((s, o) => s + o.amount, 0))}</b>.` : 'Tudo pago.'} Salários até ao último dia útil do mês (art. 200.º do Código Laboral); INPS e IRPS até ao dia 15 do mês seguinte, ou ao dia útil seguinte se for sábado, domingo ou 15 de agosto. Confirme outros feriados.</p>`
+        <p class="small muted">${open.length ? `Por pagar: <b>${money(open.reduce((s, o) => s + o.amount, 0))}</b>.` : 'Tudo pago.'} Salários até ao último dia útil do mês (art. 200.º do Código Laboral); INPS e IRPS até ao dia 15 do mês seguinte, ou ao dia útil seguinte. Os feriados que contam estão em <a href="#/${cpath('calendario/feriados')}">Calendário → Feriados</a>; num ano sem feriados gravados, só o 15 de agosto.</p>`
         : '<p class="muted">Aparecem aqui os salários, o INPS e o IRPS de cada processamento lançado, com a data-limite e o estado do pagamento.</p>'}</div>
     <div class="card"><h2>Processamentos de ${state.year}</h2><div class="table-wrap"><table>
       <thead><tr><th>Mês</th><th>Data</th><th class="num">Trabalhadores</th><th class="num">Ilíquido</th><th class="num">Líquido</th><th>Estado</th></tr></thead>
@@ -237,8 +238,20 @@ async function renderRun({ view }, id) {
   const reload = () => renderRun({ view }, id);
   const names = { base: 'Base', absence: 'Faltas', irps: 'IRPS', other_deductions: 'Outros descontos' };
   const irpsHint = (l) => (Number(l.irps_manual) ? 'manual' : (l.irps_mode === 'tabela' ? 'tabela' : `taxa ${pct(l.irps_bp)}`));
+  // v20: na coluna das faltas o campo é só o valor indicado à mão; as faltas registadas somam-se e aparecem por baixo
+  const val = (l, k) => (k === 'absence' ? Number(l.absence_manual_cents ?? l.absence_cents) : Number(l[k + '_cents']));
+  const registered = (l) => Number(l.absence_cents) - Number(l.absence_manual_cents ?? l.absence_cents);
+  const attNote = (l) => {
+    const a = l.attendance;
+    if (!a) return '';
+    const abs = (a.absences || []).filter((x) => Number(x.amount_cents) > 0);
+    const ot = (a.overtime || []).reduce((t, o) => t + Number(o.minutes), 0);
+    const parts = [abs.length ? `${abs.length} falta${abs.length > 1 ? 's' : ''} registada${abs.length > 1 ? 's' : ''} −${money(registered(l))}` : '',
+      ot ? `${Math.floor(ot / 60)}h${String(ot % 60).padStart(2, '0')} extra` : '', (a.absences || []).some((x) => x.period) || (a.overtime || []).some((x) => x.period) ? 'com acerto de mês anterior' : ''].filter(Boolean);
+    return parts.length ? `<div class="small"><a href="#/${cpath('pessoal/faltas')}" title="${esc((a.absences || []).map((x) => `${x.label} ${fmtDate(x.from)}${x.to !== x.from ? '–' + fmtDate(x.to) : ''}: ${money(x.amount_cents)}${x.period ? ' (' + x.period + ')' : ''}`).join('\n'))}">${parts.join(' · ')}</a></div>` : '';
+  };
   const cell = (l, k) => draft
-    ? `<input name="${k}" class="num" style="width:7.5em" inputmode="decimal" value="${Number(l[k + '_cents']) ? money(l[k + '_cents']) : ''}" aria-label="${names[k]} de ${esc(l.name)}"${k === 'irps' ? ` placeholder="${Number(l.irps_manual) ? '' : 'calculado'}" title="${Number(l.irps_manual) ? 'Indicado à mão; apague para voltar ao cálculo' : 'Calculado; escreva um valor para o indicar à mão'}"` : ''}>${k === 'irps' ? `<div class="small muted">${irpsHint(l)}</div>` : ''}`
+    ? `<input name="${k}" class="num" style="width:7.5em" inputmode="decimal" value="${val(l, k) ? money(val(l, k)) : ''}" aria-label="${names[k]}${k === 'absence' ? ' indicadas à mão' : ''} de ${esc(l.name)}"${k === 'irps' ? ` placeholder="${Number(l.irps_manual) ? '' : 'calculado'}" title="${Number(l.irps_manual) ? 'Indicado à mão; apague para voltar ao cálculo' : 'Calculado; escreva um valor para o indicar à mão'}"` : ''}>${k === 'irps' ? `<div class="small muted">${irpsHint(l)}</div>` : ''}`
     : `${money(l[k + '_cents'])}${k === 'irps' ? `<div class="small muted">${irpsHint(l)}</div>` : ''}`;
   const warned = r.lines.filter((l) => l.warnings.length);
   const dedCell = (l) => `${money(l.other_deductions_cents)}<div class="small">${draft
@@ -250,17 +263,17 @@ async function renderRun({ view }, id) {
     <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge">Pago</span>' : ''}
       <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${Number(r.inps_employer_bp) === 0 && state.info?.regime === 'rempe' ? '0% (incluído no TEU)' : pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button><button id="slips">Recibos (todos)</button><button id="transfers">Transferências bancárias</button>
-        ${draft ? '<button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
+        ${draft ? '<button id="sync" data-edit title="Volta a ler as faltas e horas extra registadas">Atualizar faltas e horas</button><button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
         ${!draft && !r.payment_entry ? '<button id="unpost" class="danger" data-undo>Anular lançamento</button><button class="primary" id="pay" data-pay>Registar pagamento</button>' : ''}</div></div>
     ${warned.length ? `<div class="alert warn" id="warnings"><b>${r.warnings_count} aviso${r.warnings_count > 1 ? 's' : ''}</b> (não impedem o lançamento):<br>${warned.map((l) => `${esc(l.name)}: ${l.warnings.map(esc).join(' ')}`).join('<br>')}</div>` : ''}
     ${!r.min_wage_set ? `<div class="alert info small">Indique o salário mínimo em <a href="#/${cpath('empresa')}">Parâmetros fiscais</a> para ser avisado de vencimentos abaixo dele.</div>` : ''}
     <div class="card"><div class="table-wrap"><table id="tbl">
       <thead><tr><th>Trabalhador</th><th class="num">Base</th><th class="num">Abonos</th><th class="num">Faltas</th><th class="num">Ilíquido</th>
         <th class="num">Base INPS</th><th class="num">INPS trab.</th><th class="num">IRPS</th><th class="num">Outros desc.</th><th class="num">Líquido</th><th class="num">INPS entidade</th><th><span class="sr-only">Ações</span></th></tr></thead>
-      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}${daysNote(l, r)}<div class="small muted mono" style="white-space:nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
+      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}${daysNote(l, r)}${attNote(l)}<div class="small muted mono" style="white-space:nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
         <td class="num">${cell(l, 'base')}</td>
         <td class="num" title="${esc(l.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(l.allowance_cents + Number(l.other_cents || 0))}<div class="small">${draft ? `<button class="link-btn" data-items="${l.id}" aria-label="Abonos de ${esc(l.name)}">${l.items.length ? `${l.items.length} abono${l.items.length > 1 ? 's' : ''}` : 'acrescentar'}</button>` : (l.items.length ? `<span class="muted">${l.items.length} abono${l.items.length > 1 ? 's' : ''}</span>` : '')}</div></td>
-        <td class="num">${cell(l, 'absence')}</td>
+        <td class="num">${cell(l, 'absence')}${registered(l) && draft ? `<div class="small muted">+ registadas ${money(registered(l))}</div>` : ''}</td>
         <td class="num">${money(l.gross_cents)}</td><td class="num">${money(l.inps_base_cents)}</td><td class="num">${money(l.inps_employee_cents)}</td><td class="num">${cell(l, 'irps')}</td><td class="num">${dedCell(l)}</td>
         <td class="num"><b>${money(l.net_cents)}</b></td><td class="num">${money(l.inps_employer_cents)}</td>
         <td style="white-space:nowrap"><a href="${api.href('payroll.payslip', { line: l.id })}" target="_blank" rel="noopener">recibo</a>${draft ? '' : ` · <button class="link-btn" data-email="${l.id}" aria-label="Enviar o recibo de ${esc(l.name)} por email">email</button>`}</td></tr>`).join('')}</tbody>
@@ -290,13 +303,15 @@ async function renderRun({ view }, id) {
         const m = modal({
           title: `Abonos de ${l.name} · ${label}`,
           wide: true,
-          body: '<div id="li"></div><p class="small muted">Os abonos fixos vêm da ficha; aqui altera só este mês.</p>',
+          body: `<div id="li"></div><p class="small muted">Os abonos fixos vêm da ficha; aqui altera só este mês.</p>
+            ${l.items.some((i) => i.source) ? `<h3>Calculados dos registos</h3><table class="compact"><tbody>${l.items.filter((i) => i.source).map((i) => `<tr><td>${esc(i.name)}${i.minutes !== null ? ` <span class="small muted">(${Math.floor(i.minutes / 60)}h${String(i.minutes % 60).padStart(2, '0')} × ${money(i.hourly_cents)} + ${pct(i.uplift_bp)})</span>` : ''}</td><td class="num">${money(i.amount_cents)}</td></tr>`).join('')}</tbody></table>
+              <p class="small muted">Horas extra e complementos de baixa: altere-os em <a href="#/${cpath('pessoal/faltas')}">Faltas e horas extra</a>.</p>` : ''}`,
           actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async () => {
             await api.post('payroll.line_save', { id: l.id, items: JSON.stringify(getItems()) });
             reload();
           } }],
         });
-        const getItems = itemsEditor(m.el.querySelector('#li'), types, l.items);
+        const getItems = itemsEditor(m.el.querySelector('#li'), types, l.items.filter((i) => !i.source));
       };
     });
   }
@@ -349,8 +364,11 @@ async function renderRun({ view }, id) {
         `transferencias_${r.year}_${String(r.month).padStart(2, '0')}.xlsx`, { sheet: 'Transferências', title: `${state.info.name} · Transferências dos salários de ${label}` });
     }
   };
+  view.querySelector('#sync')?.addEventListener('click', async () => {
+    try { await api.post('payroll.sync', { id }); toast('Faltas e horas extra atualizadas.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
+  });
   view.querySelector('#refresh')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Atualizar taxas', 'As taxas de INPS e a tabela de IRPS dos Parâmetros fiscais são copiadas de novo para este processamento e os valores recalculados. O IRPS indicado à mão mantém-se.', 'Atualizar'))) return;
+    if (!(await confirmDialog('Atualizar taxas', 'As taxas de INPS, a tabela de IRPS, as horas semanais e os acréscimos dos Parâmetros fiscais são copiados de novo para este processamento e os valores recalculados (com as faltas e horas extra registadas). O IRPS indicado à mão mantém-se.', 'Atualizar'))) return;
     try { await api.post('payroll.refresh', { id }); toast('Taxas atualizadas.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#del')?.addEventListener('click', async () => {
@@ -429,8 +447,15 @@ async function setupWizard(fp, after) {
     { title: 'Salário mínimo', html: `<p>Serve para avisar de vencimentos abaixo do mínimo (proporcional às horas em tempo parcial).</p><div class="form">
         <label>${esc(fp.min_wage_cents.label)}<input name="min_wage_cents" class="num" inputmode="decimal" value="${fp.min_wage_cents.value !== null ? money(fp.min_wage_cents.value) : ''}" placeholder="por definir"></label></div>`,
       keys: ['min_wage_cents'] },
+    { title: 'Horário e acréscimos', html: `<p>Servem para o valor-hora (faltas) e para as horas extra (Código Laboral). São mínimos legais: a convenção coletiva ou o contrato podem dar mais.</p><div class="form">
+        ${['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp'].map((k) => (fp[k] ? `<label>${esc(fp[k].label)}${fp[k].type === 'rate' ? ' (%)' : ''}<input name="${k}" class="num" inputmode="decimal" value="${fp[k].value === null ? '' : (fp[k].type === 'rate' ? rate(k) : fp[k].value)}" placeholder="por definir"></label>` : '')).join('')}</div>`,
+      keys: ['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp'] },
+    { title: 'Feriados', html: `<p>Os feriados contam para os prazos legais (salários, INPS e IRPS) e para os dias de falta. O Código Laboral não os fixa: a lista sugerida tem de ser confirmada no diploma em vigor.</p>
+        <div id="wz-hol" class="small muted">A carregar…</div>`, keys: [] },
     { title: 'Resumo', html: '<div id="wz-summary"></div>', keys: [] },
   ];
+  const holYear = Number(state.year) || new Date().getFullYear();
+  const hol = await api.get('calendar.holidays', { year: holYear }).catch(() => null);
   let at = 0;
   const m = modal({
     title: 'Configurar o Pessoal',
@@ -442,7 +467,13 @@ async function setupWizard(fp, after) {
         <span><button type="button" data-wz-prev>Anterior</button> <button type="button" class="primary" data-wz-next>Seguinte</button></span></div>`,
   });
   const el = m.el;
-  const values = () => fiscalFormData(el.querySelector('.body'));
+  const holBox = el.querySelector('#wz-hol');
+  holBox.innerHTML = !hol ? 'Não foi possível ler os feriados.' : (hol.missing.length
+    ? `<label class="check"><input type="checkbox" id="wz-hol-fill" checked> Gravar os ${hol.missing.length} feriados nacionais sugeridos de ${holYear}</label>
+      <ul>${hol.missing.map((h) => `<li>${fmtDate(h.date)} · ${esc(h.name)}${h.note ? ` <span class="muted">(${esc(h.note)})</span>` : ''}</li>`).join('')}</ul>
+      <p>Pode alterá-los ou acrescentar os municipais em Calendário → Feriados e dias de trabalho.</p>`
+    : `Os feriados de ${holYear} já estão gravados (${hol.holidays.length}). Pode revê-los em Calendário → Feriados e dias de trabalho.`);
+  const values = () => { const v = fiscalFormData(el.querySelector('.body')); delete v['wz-hol-fill']; return v; };
   const summary = () => {
     const v = values();
     const t = v.irps_table ? JSON.parse(v.irps_table) : null;
@@ -450,8 +481,10 @@ async function setupWizard(fp, after) {
     el.querySelector('#wz-summary').innerHTML = `<table class="compact"><tbody>
       ${row(fp.inps_employee_bp.label, v.inps_employee_bp && v.inps_employee_bp + '%')}${row(fp.inps_employer_bp.label, v.inps_employer_bp && v.inps_employer_bp + '%')}
       ${row(fp.irps_table.label, t && t.brackets.filter((b) => b.rate).map((b) => `${b.rate}%${b.upto ? ' até ' + b.upto : ''}`).join(' · '))}
-      ${row(fp.min_wage_cents.label, v.min_wage_cents)}</tbody></table>
-      <p class="small muted">Os valores valem desde já e ficam no histórico das regras fiscais (Empresa e cópias → Parâmetros fiscais). O horário, os acréscimos e os feriados entram neste assistente com o registo de faltas e férias.</p>`;
+      ${row(fp.min_wage_cents.label, v.min_wage_cents)}
+      ${['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp'].filter((k) => fp[k]).map((k) => row(fp[k].label, v[k] && v[k] + (fp[k].type === 'rate' ? '%' : ' h'))).join('')}
+      ${row(`Feriados de ${holYear}`, hol ? (hol.missing.length ? (el.querySelector('#wz-hol-fill')?.checked ? `${hol.missing.length} a gravar` : 'não gravar agora') : `${hol.holidays.length} gravados`) : '')}</tbody></table>
+      <p class="small muted">Os valores valem desde já e ficam no histórico das regras fiscais (Empresa e cópias → Parâmetros fiscais).</p>`;
   };
   const show = (i) => {
     at = i;
@@ -471,6 +504,7 @@ async function setupWizard(fp, after) {
     ev.target.disabled = true;
     try {
       await api.post('fiscal.save', values());
+      if (hol?.missing.length && el.querySelector('#wz-hol-fill')?.checked) await api.post('calendar.holidays_fill', { year: holYear });
       toast('Parâmetros do Pessoal guardados.', 'good');
       m.close();
       after();

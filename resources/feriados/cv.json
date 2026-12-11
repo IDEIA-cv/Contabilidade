@@ -1,0 +1,19 @@
+{
+  "titulo": "Feriados nacionais de Cabo Verde (lista sugerida)",
+  "fonte": "Lista sugerida a partir de guias publicados (Office Holidays 2026, Public Holidays Africa) e do calendário habitual; o Código Laboral não fixa os feriados (art. 208.º, n.º 2: \"feriados fixados por lei\"). Confirme no diploma em vigor e acrescente os feriados municipais.",
+  "fixos": [
+    { "dia": "01-01", "nome": "Dia de Ano Novo" },
+    { "dia": "01-13", "nome": "Dia da Liberdade e da Democracia" },
+    { "dia": "01-20", "nome": "Dia dos Heróis Nacionais" },
+    { "dia": "05-01", "nome": "Dia do Trabalhador" },
+    { "dia": "06-01", "nome": "Dia Mundial da Criança" },
+    { "dia": "07-05", "nome": "Dia da Independência Nacional" },
+    { "dia": "08-15", "nome": "Dia da Assunção" },
+    { "dia": "11-01", "nome": "Dia de Todos os Santos" },
+    { "dia": "12-25", "nome": "Dia de Natal" }
+  ],
+  "moveis": [
+    { "pascoa": -46, "nome": "Quarta-feira de Cinzas", "nota": "a confirmar se é feriado nacional ou tolerância de ponto" },
+    { "pascoa": -2, "nome": "Sexta-feira Santa" }
+  ]
+}
