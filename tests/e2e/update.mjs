@@ -199,13 +199,21 @@ try {
   await shot('erro').catch(() => {});
 } finally {
   await browser.close();
-  for (const p of procs) { try { if (p.spawnargs.some((x) => /launcher\.php$|lancador\.php$/.test(x)) && process.platform !== 'win32') process.kill(-p.pid); else p.kill(); } catch { p.kill(); } }
-  await sleep(500);
+  // termina o lançador e o php -S que ele arrancou (no Windows, a árvore de processos com taskkill /T)
+  for (const p of procs) {
+    try {
+      if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' });
+      else if (p.spawnargs.some((x) => /launcher\.php$|lancador\.php$/.test(x))) process.kill(-p.pid);
+      else p.kill();
+    } catch { try { p.kill(); } catch { /* já terminou */ } }
+  }
+  await sleep(1000);
 }
 
 if (errors.length) {
   console.error('\nERROS:\n' + errors.join('\n') + '\n\nLançador:\n' + launcherLog + `\nPasta de teste: ${WORK}`);
   process.exit(1);
 }
-rmSync(WORK, { recursive: true, force: true });
+// a pasta de teste é temporária: se o Windows ainda a segurar, fica para o sistema limpar
+try { rmSync(WORK, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); } catch (e) { console.log(`(pasta de teste não apagada: ${e.code})`); }
 console.log('\nAtualização no browser sem erros.');
