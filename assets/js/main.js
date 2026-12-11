@@ -22,6 +22,7 @@ import * as recurring from './views/recurring.js';
 import * as activity from './views/activity.js';
 import * as notificacoes from './views/notifications.js';
 import * as atualizacoes from './views/updates.js';
+import * as calendario from './views/calendar.js';
 import { attachHelp, helpKey } from './help.js';
 import { initNotifications, hideBell, refreshBell, ensureTerms } from './notifications.js';
 
@@ -63,7 +64,7 @@ function navActive(p, cur, full) {
 
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
-  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity,
+  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario,
   notificacoes, atualizacoes,
 };
 /** Ecrãs que também abrem sem empresa (a partir do sino ou da faixa de atualização). */

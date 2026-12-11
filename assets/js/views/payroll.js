@@ -5,6 +5,7 @@ import { setCrumbs, go, cpath, state } from '../main.js';
 import { esc, money, today, fmtDate, toast, modal, confirmDialog, formData, cashSelect, bindCashSelect, MONTHS_FULL } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 import { sendByEmail } from '../email.js';
+import { irpsTableEditor, fiscalFormData, fillPublished } from '../fiscal-form.js';
 
 export async function render(ctx) {
   if (state.auth?.user && !state.auth.user.payroll) {
@@ -14,6 +15,7 @@ export async function render(ctx) {
     return;
   }
   if (ctx.params?.[0] === 'processamento' && ctx.params[1]) return renderRun(ctx, Number(ctx.params[1]));
+  if (ctx.params?.[0] === 'simulador') return renderSimulator(ctx);
   return renderHome(ctx);
 }
 
@@ -28,6 +30,19 @@ const STATUS = {
 };
 const warnBadge = (w) => (w?.length ? ` <span class="badge warn" title="${esc(w.join(' '))}">${w.length} aviso${w.length > 1 ? 's' : ''}</span>` : '');
 const warnList = (w) => (w?.length ? `<div class="small" style="color:var(--warn)">${w.map(esc).join('<br>')}</div>` : '');
+const CONTRACTS = { sem_termo: 'Sem termo', termo: 'A termo', outro: 'Outro' };
+const DEDUCTIONS = {
+  judicial: 'Penhora ou desconto judicial',
+  indemnizacao: 'Indemnização à empresa (decisão judicial)',
+  multa: 'Multa disciplinar',
+  servico: 'Refeição, habitação ou serviço pedido',
+  adiantamento: 'Adiantamento por conta do salário',
+  outro: 'Outro desconto autorizado pelo trabalhador',
+};
+const contractLabel = (e) => [e.contract_type && e.contract_type !== 'sem_termo' ? `${CONTRACTS[e.contract_type] || ''}${e.contract_end ? ' até ' + fmtDate(e.contract_end) : ''}` : '',
+  e.weekly_hours ? `${e.weekly_hours} h/semana` : ''].filter(Boolean).map(esc).join(' · ');
+/** Empresas onde o assistente já abriu sozinho nesta sessão (não volta a abrir a cada recarga do ecrã). */
+const wizardShown = new Set();
 const irpsLabel = (e) => (e.irps_mode === 'tabela' ? 'Tabela' : (Number(e.irps_bp) ? pct(e.irps_bp) : 'Taxa 0% (indicar no mês)'));
 
 /** Constrói uma tabela (fora do ecrã) a partir de linhas de dados, para exportar para Excel. */
@@ -89,18 +104,19 @@ function itemsEditor(container, types, items) {
 
 async function renderHome({ view }) {
   setCrumbs('Pessoal');
-  const [emps, runs, fp, types, obligations] = await Promise.all([api.get('payroll.employees'), api.get('payroll.runs', { year: state.year }), api.get('fiscal.params'),
-    api.get('payroll.items'), api.get('payroll.obligations', { year: state.year })]);
+  const [emps, runs, fp, types, obligations, setup] = await Promise.all([api.get('payroll.employees'), api.get('payroll.runs', { year: state.year }), api.get('fiscal.params'),
+    api.get('payroll.items'), api.get('payroll.obligations', { year: state.year }), api.get('payroll.setup')]);
   const missingInps = ['inps_employee_bp', 'inps_employer_bp'].filter((k) => fp[k].value === null);
   const needsTable = emps.some((e) => Number(e.active) && e.irps_mode === 'tabela') && !fp.irps_table.value;
-  const params = `<a href="#/${cpath('empresa')}">Empresa e cópias → Parâmetros fiscais</a>`;
+  const params = setup.can_save ? '<button type="button" class="link-btn" data-setup>o assistente de configuração</button>' : 'Empresa e cópias → Parâmetros fiscais (peça ao administrador)';
   const open = obligations.filter((o) => o.status !== 'pago');
   view.innerHTML = `
     <div class="page-head"><div><h1>Pessoal</h1><p class="muted">Trabalhadores e processamento mensal de salários: INPS pelas taxas e IRPS pela tabela de retenção dos Parâmetros fiscais (ou por uma taxa fixa na ficha). INPS e IRPS do mês entregam-se até ao dia 15 do mês seguinte.</p></div>
-      <div class="toolbar"><button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
-    ${missingInps.length ? `<div class="alert warn">Defina primeiro as taxas de INPS (trabalhador e entidade) em ${params}.</div>` : ''}
-    ${needsTable ? `<div class="alert warn">Há trabalhadores com o IRPS pela tabela de retenção, mas a tabela ainda não está definida. Preencha-a em ${params}.</div>` : ''}
-    ${fp.min_wage_cents.value === null ? `<div class="alert info small">Indique o salário mínimo nacional em ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
+    ${setup.needed && !setup.can_save ? '<div class="alert warn">Os parâmetros fiscais do Pessoal (taxas de INPS e tabela de IRPS) ainda não estão configurados. Peça ao administrador para configurar os parâmetros.</div>' : ''}
+    ${missingInps.length && setup.can_save ? `<div class="alert warn">Defina primeiro as taxas de INPS (trabalhador e entidade) com ${params}.</div>` : ''}
+    ${needsTable && setup.can_save ? `<div class="alert warn">Há trabalhadores com o IRPS pela tabela de retenção, mas a tabela ainda não está definida. Preencha-a com ${params}.</div>` : ''}
+    ${fp.min_wage_cents.value === null && setup.can_save ? `<div class="alert info small">Indique o salário mínimo nacional com ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
     <div class="card" id="obligations"><h2>Pagamentos: salários, INPS e IRPS <span class="muted small">${state.year}</span></h2>
       ${obligations.length ? `<div class="table-wrap"><table>
         <thead><tr><th>Mês</th><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
@@ -116,18 +132,26 @@ async function renderHome({ view }) {
         || '<tr><td colspan="6" class="empty">Ainda não há processamentos neste exercício.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Trabalhadores</h2><div class="table-wrap"><table id="emps">
       <thead><tr><th>Nome</th><th>NIF</th><th>INPS</th><th>Categoria</th><th class="num">Vencimento base</th><th class="num">Abonos fixos</th><th>IRPS</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
-      <tbody>${emps.map((e) => `<tr><td>${esc(e.name)}${warnBadge(e.warnings)}${warnList(e.warnings)}</td><td class="mono">${esc(e.nif || '')}</td><td class="mono">${esc(e.inps_number || '')}</td><td>${esc(e.role || '')}</td>
+      <tbody>${emps.map((e) => `<tr><td>${esc(e.name)}${warnBadge(e.warnings)}${warnList(e.warnings)}</td><td class="mono">${esc(e.nif || '')}</td><td class="mono">${esc(e.inps_number || '')}</td><td>${esc(e.role || '')}<div class="small muted">${contractLabel(e)}</div></td>
         <td class="num">${money(e.base_cents)}</td><td class="num" title="${esc(e.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(e.allowance_cents)}${e.items.length ? ` <span class="small muted">(${e.items.length})</span>` : ''}</td><td>${irpsLabel(e)}</td>
         <td>${Number(e.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td><td><button class="link-btn" data-edit="${e.id}">Alterar</button></td></tr>`).join('')
         || '<tr><td colspan="9" class="empty">Ainda não há trabalhadores.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Tipos de abono</h2>
       <p class="small muted">Indique para cada abono se conta para a base do INPS e do IRPS e se tem retenção autónoma (subsídios de férias e de Natal, prémios: o IRPS é calculado à parte, sem somar ao mês). Confirme a incidência com o contabilista.</p>
-      <div class="table-wrap"><table><thead><tr><th>Abono</th><th>INPS</th><th>IRPS</th><th>Retenção autónoma</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
-      <tbody>${types.map((t) => `<tr><td>${esc(t.name)}</td><td>${yes(t.inps)}</td><td>${yes(t.irps)}</td><td>${yes(t.irps_separate)}</td><td>${Number(t.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td>
+      <div class="table-wrap"><table><thead><tr><th>Abono</th><th>INPS</th><th>IRPS</th><th>Retenção autónoma</th><th>Proporcional</th><th>Mínimo legal</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
+      <tbody>${types.map((t) => `<tr><td>${esc(t.name)}</td><td>${yes(t.inps)}</td><td>${yes(t.irps)}</td><td>${yes(t.irps_separate)}</td><td>${yes(t.prorate ?? 1)}</td><td>${Number(t.min_base_bp) ? pct(t.min_base_bp) + ' da base' : '—'}</td><td>${Number(t.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td>
         <td><button class="link-btn" data-admin data-item="${t.id}">Alterar</button></td></tr>`).join('')}</tbody></table></div>
       <div class="toolbar" style="margin-top:8px"><button id="new-item" data-admin>Novo tipo de abono</button></div></div>`;
 
   const reload = () => renderHome({ view });
+  const openSetup = () => setupWizard(fp, reload);
+  view.querySelector('#setup')?.addEventListener('click', openSetup);
+  view.querySelectorAll('[data-setup]').forEach((b) => { b.onclick = openSetup; });
+  // assistente: abre sozinho na primeira entrada sem taxas de INPS ou tabela de IRPS, até escolher "Fazer mais tarde"
+  if (setup.needed && setup.can_save && !setup.later && !wizardShown.has(state.company)) {
+    wizardShown.add(state.company);
+    openSetup();
+  }
   view.querySelectorAll('[data-ob]').forEach((b) => {
     const o = obligations[Number(b.dataset.ob)];
     b.onclick = async () => payObligation(o, await api.get('payroll.get', { id: o.run_id }), reload);
@@ -146,8 +170,11 @@ async function renderHome({ view }) {
         <label>Vencimento base mensal<input name="base" class="num" inputmode="decimal" value="${e.base_cents !== undefined ? money(e.base_cents) : ''}"></label>
         <label>Retenção de IRPS<select name="irps_mode"><option value="tabela" ${mode === 'tabela' ? 'selected' : ''}>Tabela de retenção (fórmula)</option><option value="taxa" ${mode === 'taxa' ? 'selected' : ''}>Taxa fixa</option></select></label>
         <label data-rate ${mode === 'taxa' ? '' : 'hidden'}>Taxa de IRPS (%)<input name="irps" class="num" inputmode="decimal" value="${Number(e.irps_bp) ? String(e.irps_bp / 100).replace('.', ',') : ''}" placeholder="0 = indicar no mês"></label>
-        <label>Admissão<input type="date" name="start_date" value="${esc(e.start_date || '')}"></label>
+        <label>Admissão<input type="date" name="start_date" value="${esc(e.start_date || '')}"><span class="small muted">a meio do mês: o 1.º mês é proporcional aos dias</span></label>
         <label>Saída<input type="date" name="end_date" value="${esc(e.end_date || '')}"></label>
+        <label>Tipo de contrato<select name="contract_type">${Object.entries(CONTRACTS).map(([k, v]) => `<option value="${k}" ${(e.contract_type || 'sem_termo') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label data-cend ${e.contract_type === 'termo' ? '' : 'hidden'}>Fim do contrato a termo<input type="date" name="contract_end" value="${esc(e.contract_end || '')}"><span class="small muted">aviso 30 dias antes; exige contrato escrito</span></label>
+        <label>Horas semanais<input name="weekly_hours" class="num" inputmode="numeric" value="${e.weekly_hours ?? ''}" placeholder="44 (tempo inteiro)"><span class="small muted">tempo parcial: o salário mínimo é proporcional; exige contrato escrito</span></label>
         <label>Email<input name="email" type="email" value="${esc(e.email || '')}" placeholder="para enviar o recibo"></label>
         <label>IBAN ou NIB<input name="iban" class="mono" value="${esc(e.iban ? e.iban.replace(/(.{4})/g, '$1 ').trim() : '')}" placeholder="CV64 …"></label>
         <label class="check"><input type="checkbox" name="active" ${e.id && !Number(e.active) ? '' : 'checked'}> Ativo</label></div>
@@ -161,6 +188,7 @@ async function renderHome({ view }) {
     });
     const getItems = itemsEditor(m.el.querySelector('#ei'), types, e.items || []);
     m.el.querySelector('[name=irps_mode]').onchange = (ev) => { m.el.querySelector('[data-rate]').hidden = ev.target.value !== 'taxa'; };
+    m.el.querySelector('[name=contract_type]').onchange = (ev) => { m.el.querySelector('[data-cend]').hidden = ev.target.value !== 'termo'; };
   };
   view.querySelector('#new-emp').onclick = () => empForm();
   view.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => empForm(emps.find((x) => String(x.id) === b.dataset.edit)); });
@@ -171,6 +199,8 @@ async function renderHome({ view }) {
       <label class="check"><input type="checkbox" name="inps" ${t.id && !Number(t.inps) ? '' : 'checked'}> Conta para a base do INPS</label>
       <label class="check"><input type="checkbox" name="irps" ${t.id && !Number(t.irps) ? '' : 'checked'}> Conta para a base do IRPS</label>
       <label class="check"><input type="checkbox" name="irps_separate" ${Number(t.irps_separate) ? 'checked' : ''}> Retenção autónoma (IRPS calculado à parte)</label>
+      <label class="check"><input type="checkbox" name="prorate" ${t.id && !Number(t.prorate ?? 1) ? '' : 'checked'}> Proporcional aos dias na admissão e na saída</label>
+      <label>Mínimo legal (% da base)<input name="min_base" class="num" inputmode="decimal" value="${Number(t.min_base_bp) ? String(t.min_base_bp / 100).replace('.', ',') : ''}" placeholder="sem mínimo"><span class="small muted">ex.: isenção de horário 20%, subsídio nocturno 25%</span></label>
       <label class="check"><input type="checkbox" name="active" ${t.id && !Number(t.active) ? '' : 'checked'}> Ativo</label></div>
       <p class="small muted">As alterações valem para os processamentos novos e para os abonos acrescentados a partir de agora; os já registados num mês mantêm as marcas.</p>`,
     actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
@@ -210,6 +240,9 @@ async function renderRun({ view }, id) {
     ? `<input name="${k}" class="num" style="width:7.5em" inputmode="decimal" value="${Number(l[k + '_cents']) ? money(l[k + '_cents']) : ''}" aria-label="${names[k]} de ${esc(l.name)}"${k === 'irps' ? ` placeholder="${Number(l.irps_manual) ? '' : 'calculado'}" title="${Number(l.irps_manual) ? 'Indicado à mão; apague para voltar ao cálculo' : 'Calculado; escreva um valor para o indicar à mão'}"` : ''}>${k === 'irps' ? `<div class="small muted">${irpsHint(l)}</div>` : ''}`
     : `${money(l[k + '_cents'])}${k === 'irps' ? `<div class="small muted">${irpsHint(l)}</div>` : ''}`;
   const warned = r.lines.filter((l) => l.warnings.length);
+  const dedCell = (l) => `${money(l.other_deductions_cents)}<div class="small">${draft
+    ? `<button class="link-btn" data-ded="${l.id}" aria-label="Descontos de ${esc(l.name)}">${l.deductions.length ? `${l.deductions.length} desconto${l.deductions.length > 1 ? 's' : ''}` : 'acrescentar'}</button>`
+    : (l.deductions.length ? `<span class="muted" title="${esc(l.deductions.map((x) => `${x.label}: ${money(x.amount_cents)}`).join('\n'))}">${l.deductions.length} desconto${l.deductions.length > 1 ? 's' : ''}</span>` : '')}</div>`;
   const obRow = (o) => `<tr><td>${esc(o.label)}</td><td class="num">${money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
     <td>${o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : (['por_pagar', 'atraso'].includes(o.status) ? `<button class="link-btn" data-pay data-obk="${o.kind}">Registar pagamento</button>` : '')}</td></tr>`;
   view.innerHTML = `
@@ -223,11 +256,11 @@ async function renderRun({ view }, id) {
     <div class="card"><div class="table-wrap"><table id="tbl">
       <thead><tr><th>Trabalhador</th><th class="num">Base</th><th class="num">Abonos</th><th class="num">Faltas</th><th class="num">Ilíquido</th>
         <th class="num">Base INPS</th><th class="num">INPS trab.</th><th class="num">IRPS</th><th class="num">Outros desc.</th><th class="num">Líquido</th><th class="num">INPS entidade</th><th><span class="sr-only">Ações</span></th></tr></thead>
-      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}<div class="small muted mono" style="white-space:nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
+      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}${daysNote(l, r)}<div class="small muted mono" style="white-space:nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
         <td class="num">${cell(l, 'base')}</td>
         <td class="num" title="${esc(l.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(l.allowance_cents + Number(l.other_cents || 0))}<div class="small">${draft ? `<button class="link-btn" data-items="${l.id}" aria-label="Abonos de ${esc(l.name)}">${l.items.length ? `${l.items.length} abono${l.items.length > 1 ? 's' : ''}` : 'acrescentar'}</button>` : (l.items.length ? `<span class="muted">${l.items.length} abono${l.items.length > 1 ? 's' : ''}</span>` : '')}</div></td>
         <td class="num">${cell(l, 'absence')}</td>
-        <td class="num">${money(l.gross_cents)}</td><td class="num">${money(l.inps_base_cents)}</td><td class="num">${money(l.inps_employee_cents)}</td><td class="num">${cell(l, 'irps')}</td><td class="num">${cell(l, 'other_deductions')}</td>
+        <td class="num">${money(l.gross_cents)}</td><td class="num">${money(l.inps_base_cents)}</td><td class="num">${money(l.inps_employee_cents)}</td><td class="num">${cell(l, 'irps')}</td><td class="num">${dedCell(l)}</td>
         <td class="num"><b>${money(l.net_cents)}</b></td><td class="num">${money(l.inps_employer_cents)}</td>
         <td style="white-space:nowrap"><a href="${api.href('payroll.payslip', { line: l.id })}" target="_blank" rel="noopener">recibo</a>${draft ? '' : ` · <button class="link-btn" data-email="${l.id}" aria-label="Enviar o recibo de ${esc(l.name)} por email">email</button>`}</td></tr>`).join('')}</tbody>
       <tfoot><tr class="total"><td colspan="4">Totais</td><td class="num">${money(r.totals.gross)}</td><td class="num">${money(r.totals.inps_base)}</td><td class="num">${money(r.totals.inps_employee)}</td><td class="num">${money(r.totals.irps)}</td>
@@ -245,6 +278,10 @@ async function renderRun({ view }, id) {
         // envia só o campo alterado: os outros (incluindo o IRPS calculado) ficam como estão no servidor
         try { await api.post('payroll.line_save', { id: i.closest('tr').dataset.line, [i.name]: i.value }); reload(); } catch (e) { toast(e, 'bad'); }
       });
+    });
+    view.querySelectorAll('[data-ded]').forEach((b) => {
+      const l = r.lines.find((x) => String(x.id) === b.dataset.ded);
+      b.onclick = () => deductionsModal(l, label, reload);
     });
     view.querySelectorAll('[data-items]').forEach((b) => {
       const l = r.lines.find((x) => String(x.id) === b.dataset.items);
@@ -335,4 +372,157 @@ async function renderRun({ view }, id) {
     onPay: async (d) => { await api.post('payroll.pay', { id, ...d }); toast('Pagamento registado.', 'good'); reload(); },
   }));
   view.querySelectorAll('[data-obk]').forEach((b) => { b.onclick = () => payObligation(r.obligations[b.dataset.obk], r, reload); });
+}
+
+/** Nota de admissão ou saída a meio do mês (vencimento e abonos proporcionais aos dias de contrato). */
+function daysNote(l, r) {
+  if (l.days === null || l.days === undefined) return '';
+  const first = `${r.year}-${String(r.month).padStart(2, '0')}-01`;
+  const parts = [];
+  if (l.start_date && l.start_date > first) parts.push(`Admitido a ${fmtDate(l.start_date).slice(0, 5)}`);
+  if (l.end_date && l.end_date.slice(0, 7) === first.slice(0, 7)) parts.push(`Saída a ${fmtDate(l.end_date).slice(0, 5)}`);
+  return `<div class="small" style="color:var(--muted)">${parts.join(' · ')}${parts.length ? ' · ' : ''}${l.days} de ${l.month_days} dias</div>`;
+}
+
+/** Descontos de uma linha por tipo (art. 203.º do Código Laboral). */
+function deductionsModal(l, label, after) {
+  const opts = (sel) => `<option value="">Escolha o tipo</option>${Object.entries(DEDUCTIONS).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('')}`;
+  const row = (x = {}) => `<tr><td><select name="kind" aria-label="Tipo de desconto">${opts(x.kind)}</select></td>
+    <td><input name="description" aria-label="Descrição" value="${esc(x.description || '')}" placeholder="descrição"></td>
+    <td><input name="reference" aria-label="Referência do documento" value="${esc(x.reference || '')}" placeholder="ex.: ofício, recibo assinado"></td>
+    <td><input name="amount" class="num" style="width:8em" inputmode="decimal" aria-label="Valor" value="${x.amount_cents ? money(x.amount_cents) : ''}"></td>
+    <td><button type="button" class="link-btn" data-rm aria-label="Retirar desconto">Retirar</button></td></tr>`;
+  const m = modal({
+    title: `Descontos de ${l.name} · ${label}`,
+    wide: true,
+    body: `<div class="table-wrap"><table class="compact"><thead><tr><th>Tipo</th><th>Descrição</th><th>Referência</th><th class="num">Valor</th><th><span class="sr-only">Ações</span></th></tr></thead>
+      <tbody>${l.deductions.map(row).join('')}</tbody></table></div><button type="button" class="link-btn" data-add>+ Acrescentar desconto</button>
+      <p class="small muted">Só se descontam no salário os valores previstos no art. 203.º do Código Laboral. As penhoras e descontos judiciais, as indemnizações e as multas não podem passar, juntos, 1/3 da retribuição base (${money(Math.floor(l.base_cents / 3))} este mês). O adiantamento pede a referência do documento assinado; o "outro desconto" tem de estar autorizado por escrito pelo trabalhador.</p>`,
+    actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
+      const list = [...el.querySelectorAll('tbody tr')].map((tr) => formData(tr)).filter((x) => x.kind || x.amount.trim() || x.description.trim());
+      await api.post('payroll.line_save', { id: l.id, deductions: JSON.stringify(list) });
+      after();
+    } }],
+  });
+  const tbody = m.el.querySelector('tbody');
+  const bind = () => tbody.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => b.closest('tr').remove(); });
+  m.el.querySelector('[data-add]').onclick = () => { tbody.insertAdjacentHTML('beforeend', row()); bind(); tbody.lastElementChild.querySelector('select').focus(); };
+  if (!l.deductions.length) m.el.querySelector('[data-add]').click();
+  bind();
+}
+
+/**
+ * Assistente dos Parâmetros fiscais do Pessoal: INPS, tabela de IRPS, salário mínimo e resumo. Cada passo pode ser preenchido
+ * com os valores publicados (mostra a fonte); só grava no fim. "Fazer mais tarde" não volta a abrir sozinho nesta empresa.
+ */
+async function setupWizard(fp, after) {
+  const pub = await api.get('fiscal.published').catch(() => null);
+  const rate = (k) => (fp[k].value !== null ? String(fp[k].value / 100).replace('.', ',') : '');
+  const steps = [
+    { title: 'Taxas de INPS', html: `<p>Contribuições para a segurança social sobre a base de incidência de cada trabalhador.</p><div class="form">
+        <label>${esc(fp.inps_employee_bp.label)} (%)<input name="inps_employee_bp" class="num" inputmode="decimal" value="${rate('inps_employee_bp')}" placeholder="por definir"></label>
+        <label>${esc(fp.inps_employer_bp.label)} (%)<input name="inps_employer_bp" class="num" inputmode="decimal" value="${rate('inps_employer_bp')}" placeholder="por definir"></label></div>`,
+      keys: ['inps_employee_bp', 'inps_employer_bp'] },
+    { title: 'Tabela de retenção de IRPS', html: `<p>Retenção mensal do IRPS dos trabalhadores dependentes (taxa × rendimento − parcela a abater). Quem tiver uma taxa fixa na ficha não usa a tabela.</p><div class="form">${irpsTableEditor('irps_table', fp.irps_table)}</div>`,
+      keys: ['irps_table'] },
+    { title: 'Salário mínimo', html: `<p>Serve para avisar de vencimentos abaixo do mínimo (proporcional às horas em tempo parcial).</p><div class="form">
+        <label>${esc(fp.min_wage_cents.label)}<input name="min_wage_cents" class="num" inputmode="decimal" value="${fp.min_wage_cents.value !== null ? money(fp.min_wage_cents.value) : ''}" placeholder="por definir"></label></div>`,
+      keys: ['min_wage_cents'] },
+    { title: 'Resumo', html: '<div id="wz-summary"></div>', keys: [] },
+  ];
+  let at = 0;
+  const m = modal({
+    title: 'Configurar o Pessoal',
+    wide: true,
+    body: `<ol class="steps wz-steps">${steps.map((st, i) => `<li data-wz-dot="${i}">${esc(st.title)}</li>`).join('')}</ol>
+      ${steps.map((st, i) => `<section data-wz="${i}" ${i ? 'hidden' : ''}><h3>${i + 1}. ${esc(st.title)}</h3>${st.html}
+        ${st.keys.length && pub ? `<div class="toolbar"><button type="button" data-wz-fill>Preencher com os valores publicados</button></div><p class="small muted" data-wz-src hidden>Fonte: ${esc(pub.source || '')}</p>` : ''}</section>`).join('')}
+      <div class="toolbar" style="margin-top:12px;justify-content:space-between"><button type="button" data-wz-later>Fazer mais tarde</button>
+        <span><button type="button" data-wz-prev>Anterior</button> <button type="button" class="primary" data-wz-next>Seguinte</button></span></div>`,
+  });
+  const el = m.el;
+  const values = () => fiscalFormData(el.querySelector('.body'));
+  const summary = () => {
+    const v = values();
+    const t = v.irps_table ? JSON.parse(v.irps_table) : null;
+    const row = (label, val) => `<tr><td>${esc(label)}</td><td>${val ? esc(val) : '<span class="badge warn">por definir</span>'}</td></tr>`;
+    el.querySelector('#wz-summary').innerHTML = `<table class="compact"><tbody>
+      ${row(fp.inps_employee_bp.label, v.inps_employee_bp && v.inps_employee_bp + '%')}${row(fp.inps_employer_bp.label, v.inps_employer_bp && v.inps_employer_bp + '%')}
+      ${row(fp.irps_table.label, t && t.brackets.filter((b) => b.rate).map((b) => `${b.rate}%${b.upto ? ' até ' + b.upto : ''}`).join(' · '))}
+      ${row(fp.min_wage_cents.label, v.min_wage_cents)}</tbody></table>
+      <p class="small muted">Os valores valem desde já e ficam no histórico das regras fiscais (Empresa e cópias → Parâmetros fiscais). O horário, os acréscimos e os feriados entram neste assistente com o registo de faltas e férias.</p>`;
+  };
+  const show = (i) => {
+    at = i;
+    el.querySelectorAll('[data-wz]').forEach((x) => { x.hidden = Number(x.dataset.wz) !== i; });
+    el.querySelectorAll('[data-wz-dot]').forEach((x) => { x.className = Number(x.dataset.wzDot) < i ? 'done' : (Number(x.dataset.wzDot) === i ? 'current' : ''); x.toggleAttribute('aria-current', Number(x.dataset.wzDot) === i); });
+    el.querySelector('[data-wz-prev]').hidden = i === 0;
+    el.querySelector('[data-wz-next]').textContent = i === steps.length - 1 ? 'Guardar' : 'Seguinte';
+    if (i === steps.length - 1) summary();
+    el.querySelector(`[data-wz="${i}"] input, [data-wz="${i}"] button`)?.focus();
+  };
+  el.querySelectorAll('[data-wz-fill]').forEach((b) => {
+    b.onclick = () => { fillPublished(b.closest('section'), pub); b.closest('section').querySelector('[data-wz-src]').hidden = false; };
+  });
+  el.querySelector('[data-wz-prev]').onclick = () => show(at - 1);
+  el.querySelector('[data-wz-next]').onclick = async (ev) => {
+    if (at < steps.length - 1) { show(at + 1); return; }
+    ev.target.disabled = true;
+    try {
+      await api.post('fiscal.save', values());
+      toast('Parâmetros do Pessoal guardados.', 'good');
+      m.close();
+      after();
+    } catch (err) { toast(err, 'bad'); } finally { ev.target.disabled = false; }
+  };
+  el.querySelector('[data-wz-later]').onclick = async () => {
+    try { await api.post('payroll.setup_later'); } catch { /* perfil sem escrita: fecha na mesma */ }
+    m.close();
+    toast('Pode configurar mais tarde no botão "Configurar" do Pessoal.');
+  };
+  show(0);
+}
+
+/** Simulador "quanto custa contratar": a partir do ilíquido ou do líquido pretendido. Não grava nada. */
+async function renderSimulator({ view }) {
+  setCrumbs('Pessoal', 'Simulador de custo');
+  const types = (await api.get('payroll.items')).filter((t) => Number(t.active));
+  view.innerHTML = `
+    <div class="page-head"><div><h1>Simulador: quanto custa contratar</h1><p class="muted">Usa o mesmo cálculo do processamento, com os parâmetros fiscais de hoje. Não grava nada.</p></div>
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a></div></div>
+    <div class="grid cols-2">
+      <div class="card"><h2>Dados</h2><div class="form" id="sf">
+        <label>Calcular a partir de<select name="mode"><option value="gross">Vencimento base (ilíquido)</option><option value="net">Líquido pretendido</option></select></label>
+        <label data-m="gross">Vencimento base mensal<input name="base" class="num" inputmode="decimal"></label>
+        <label data-m="net" hidden>Líquido mensal pretendido<input name="net" class="num" inputmode="decimal"></label>
+        <label>Retenção de IRPS<select name="irps_mode"><option value="tabela">Tabela de retenção</option><option value="taxa">Taxa fixa</option></select></label>
+        <label data-rate hidden>Taxa de IRPS (%)<input name="irps" class="num" inputmode="decimal"></label>
+        <label class="check"><input type="checkbox" name="holiday"> Somar subsídio de férias ao custo anual</label>
+        <label class="check"><input type="checkbox" name="christmas"> Somar subsídio de Natal (13.º mês) ao custo anual</label></div>
+        <h3 style="margin-top:12px">Abonos mensais</h3><div id="si"></div>
+        <p class="small muted">Os subsídios de férias e de Natal não são obrigatórios por lei; marque-os se a empresa os paga.</p>
+        <div class="toolbar" style="margin-top:12px"><button class="primary" id="sim">Simular</button></div></div>
+      <div class="card" id="sr"><h2>Resultado</h2><p class="muted">Preencha os dados e carregue em "Simular".</p></div></div>`;
+  const form = view.querySelector('#sf');
+  const getItems = itemsEditor(view.querySelector('#si'), types, []);
+  form.querySelector('[name=mode]').onchange = (e) => form.querySelectorAll('[data-m]').forEach((x) => { x.hidden = x.dataset.m !== e.target.value; });
+  form.querySelector('[name=irps_mode]').onchange = (e) => { form.querySelector('[data-rate]').hidden = e.target.value !== 'taxa'; };
+  view.querySelector('#sim').onclick = async () => {
+    let r;
+    try { r = await api.get('payroll.simulate', { ...formData(form), holiday: form.querySelector('[name=holiday]').checked ? 1 : 0, christmas: form.querySelector('[name=christmas]').checked ? 1 : 0, items: JSON.stringify(getItems()) }); } catch (err) { toast(err, 'bad'); return; }
+    const rows = [
+      ['Vencimento base', r.base_cents], ...r.items.map((i) => [i.name, i.amount_cents]), ['Ilíquido', r.gross_cents, true],
+      [`INPS do trabalhador (${pct(r.inps_employee_bp)})`, -r.inps_employee_cents], [`IRPS (${r.irps_mode === 'tabela' ? 'tabela' : 'taxa fixa'})`, -r.irps_cents], ['Líquido do trabalhador', r.net_cents, true],
+      [`INPS da entidade (${pct(r.inps_employer_bp)})`, r.inps_employer_cents], ['Custo mensal para a empresa', r.month_cost_cents, true],
+      ...r.extras.map((x) => [`${x.label} (com INPS da entidade)`, x.cost_cents]), ['Custo anual para a empresa', r.year_cost_cents, true],
+    ];
+    const box = view.querySelector('#sr');
+    box.innerHTML = `<h2>Resultado</h2><table id="sim-tbl"><tbody>${rows.map(([l, v, b]) => `<tr${b ? ' class="total"' : ''}><td>${esc(l)}</td><td class="num">${money(v)}</td></tr>`).join('')}</tbody></table>
+      ${r.mode === 'net' ? `<p class="small muted">Vencimento base que dá o líquido pretendido de ${money(r.target_net_cents)}.</p>` : ''}
+      <p class="small muted">Simulação com os parâmetros de ${fmtDate(r.date)}; custo anual = 12 meses${r.extras.length ? ' mais os subsídios marcados' : ''}. Não substitui o processamento.</p>
+      <div class="toolbar"><button id="sim-print">Imprimir</button><button id="sim-xlsx">Exportar para Excel</button></div>`;
+    box.querySelector('#sim-print').onclick = () => window.print();
+    box.querySelector('#sim-xlsx').onclick = () => tableToXlsx(dataTable(['Descrição', 'Valor'], rows.map(([l, v]) => [l, v])), `simulacao-custo-${r.date}.xlsx`,
+      { sheet: 'Simulação', title: `${state.info.name} · Simulação de custo com os parâmetros de ${fmtDate(r.date)} (não substitui o processamento)` });
+  };
 }

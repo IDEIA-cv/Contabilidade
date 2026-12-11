@@ -60,6 +60,8 @@ O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pesso
 
 `node tests/e2e/payroll-access.mjs` (v0.14.2, numa instalação sem utilizadores, depois do teste do Pessoal) testa o acesso ao Pessoal por utilizador: liga os acessos, colaborador sem acesso não vê o menu nem a API (403), o administrador dá o acesso, desliga os acessos no fim; e o cartão de pagamentos com o prazo dos salários e a categoria profissional na ficha.
 
+`node tests/e2e/payroll-fase-a.mjs` (v0.15, depois dos outros testes do Pessoal: apaga as taxas no início) testa o assistente dos parâmetros (abre sozinho, valores publicados, guardar, "Fazer mais tarde"), a admissão a meio do mês (metade da base), os descontos por tipo com o aviso de 1/3, o calendário no Painel (salários em atraso que saem ao pagar) e o simulador nos dois sentidos com Excel; os ecrãs novos sem transbordar a 390 px e, se o `axe-core` estiver instalado, sem erros de acessibilidade (claro e escuro). Os testes unitários da fase A estão em `tests/unit/PessoalFaseATest.php`.
+
 `node tests/e2e/recurring.mjs` testa as avenças e os lembretes: criar uma avença com fim, aviso no Painel, gerar os rascunhos de dois meses com data escolhida, emitir os rascunhos, lembrete a partir das dívidas de clientes (mudar o tom, carta em PDF, registar a carta), lembrete na ficha do cliente e ecrã de telemóvel.
 
 `node tests/e2e/quality.mjs` (v0.11.2) testa o diálogo pelo teclado (o Tab não sai do diálogo, Escape fecha e o foco volta ao botão que o abriu), a mensagem em português quando o servidor não responde e a ajuda nos ecrãs de faturação.

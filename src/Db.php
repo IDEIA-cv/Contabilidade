@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 17;
+    public const SCHEMA_VERSION = 18;
 
     public PDO $pdo;
     public string $path;
@@ -221,6 +221,24 @@ final class Db
             }
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             FiscalParams::migrateV17($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 18) {
+            // v18: Pessoal conforme o Código Laboral (fase A): tipo de contrato e horas semanais na ficha, dias de contrato
+            // no mês (proporcional na admissão e saída), abonos proporcionais ou não e com mínimo legal, descontos por tipo.
+            $add = function (string $table, array $cols): void {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            };
+            $add('employees', ['contract_type' => "TEXT NOT NULL DEFAULT 'sem_termo'", 'contract_end' => 'TEXT', 'weekly_hours' => 'INTEGER']);
+            $add('payroll_lines', ['days' => 'INTEGER', 'month_days' => 'INTEGER']);
+            $add('payroll_items', ['prorate' => 'INTEGER NOT NULL DEFAULT 1', 'min_base_bp' => 'INTEGER']);
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            Payroll::migrateV18($this);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

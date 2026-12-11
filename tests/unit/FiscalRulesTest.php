@@ -4,6 +4,7 @@
  * regras publicados pela IDEIA (confirmar/ignorar) e migração v16 → v17.
  */
 use Ideia\Closing;
+use Ideia\Db;
 use Ideia\FiscalParams;
 use Ideia\Ledger;
 use Ideia\Payroll;
@@ -139,6 +140,6 @@ return [
         same('245', $db->meta('fp_acc_inps'), 'contas continuam nos parâmetros');
         FiscalParams::migrateV17($db);
         same(2, (int) $db->value('SELECT COUNT(*) FROM fiscal_rules'), 'repetir não duplica');
-        same(17, (int) $db->meta('schema_version'));
+        same(Db::SCHEMA_VERSION, (int) $db->meta('schema_version'));
     },
 ];

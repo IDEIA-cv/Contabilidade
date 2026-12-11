@@ -359,11 +359,15 @@ final class Notifications
                 $late = 0;
                 $due = 0;
                 $total = 0;
-                foreach (Payroll::obligations($db) as $o) {
+                // a mesma fonte do Painel e do Calendário (Calendar::upcoming), só a parte do Pessoal
+                foreach (Calendar::upcoming($db, 7, null, true)['items'] as $o) {
+                    if ($o['group'] !== 'pessoal') {
+                        continue;
+                    }
                     if ($o['status'] === 'atraso') {
                         $late++;
                         $total += (int) ($o['amount'] ?? 0);
-                    } elseif ($o['status'] === 'por_pagar' && $o['due'] <= $soon) {
+                    } elseif ($o['due'] !== null && $o['due'] <= $soon) {
                         $due++;
                         $total += (int) ($o['amount'] ?? 0);
                     }
@@ -371,8 +375,8 @@ final class Notifications
                 if (!$late && !$due) {
                     return null;
                 }
-                return ['pessoal.obrigacoes', $late ? "{$late} pagamento(s) do Pessoal em atraso" : "{$due} pagamento(s) do Pessoal nos próximos 7 dias",
-                    'Salários (até ao último dia útil do mês), INPS e IRPS (até ao dia 15). Veja os pagamentos em Pessoal.', 'pessoal', $late ? 'urgente' : 'atencao', ['admin', 'pessoal']];
+                return ['pessoal.obrigacoes', $late ? "{$late} prazo(s) do Pessoal em atraso" : "{$due} prazo(s) do Pessoal nos próximos 7 dias",
+                    'Processamento e pagamento dos salários (até ao último dia útil do mês), INPS e IRPS (até ao dia 15). Veja o Calendário no Painel.', 'calendario', $late ? 'urgente' : 'atencao', ['admin', 'pessoal']];
             },
             'estado:cadeia' => static function () use ($db) {
                 $c = Ledger::chainStatus($db);

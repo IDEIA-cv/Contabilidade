@@ -52,6 +52,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -758,6 +759,15 @@ final class Api
                 return new Download(Payroll::payslipHtml($db, self::int($in, 'line', 0), !empty($in['autoprint'])), 'recibo-vencimento.html', 'text/html; charset=utf-8', true);
             case 'payroll.payslips':
                 return new Download(Payroll::payslipsHtml($db, self::int($in, 'id', 0), !empty($in['autoprint'])), 'recibos-vencimento.html', 'text/html; charset=utf-8', true);
+            case 'payroll.simulate':
+                return Payroll::simulate($db, $in);
+            case 'payroll.setup':
+                return Payroll::setupStatus($db);
+            case 'payroll.setup_later':
+                $db->setMeta('payroll_setup_later', date('Y-m-d H:i:s'));
+                return Payroll::setupStatus($db);
+            case 'calendar.upcoming':
+                return Calendar::upcoming($db, max(1, min(366, self::int($in, 'days', 45))));
             case 'payroll.transfers':
                 return Payroll::transfers($db, self::int($in, 'id', 0));
             case 'payroll.transfers_csv':
