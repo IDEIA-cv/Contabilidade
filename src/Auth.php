@@ -159,7 +159,7 @@ final class Auth
     private static function public(array $u): array
     {
         return ['username' => $u['username'], 'name' => $u['name'] ?? $u['username'], 'role' => $u['role'], 'role_name' => self::ROLES[$u['role']]['name'] ?? $u['role'],
-            'active' => !empty($u['active']), 'last_login' => $u['last_login'] ?? null];
+            'active' => !empty($u['active']), 'last_login' => $u['last_login'] ?? null, 'created_at' => isset($u['created_at']) ? substr((string) $u['created_at'], 0, 10) : null];
     }
 
     /** Utilizador com sessão ativa (null sem acessos configurados ou sem sessão). */
@@ -438,6 +438,30 @@ final class Auth
         self::write(['users' => []]);
         self::$current = null;
         return self::status();
+    }
+
+    /** O próprio utilizador muda o seu nome (menu do avatar → A minha conta). Perfil e acessos só o administrador muda. */
+    public static function updateProfile(string $name): array
+    {
+        return self::locked(static function () use ($name): array {
+            $data = self::read();
+            $me = self::$current ?? self::user();
+            $i = $me ? self::find($data, $me['username']) : null;
+            if ($i === null) {
+                throw new UserError('Inicie sessão primeiro.');
+            }
+            $name = trim(preg_replace('/\s+/u', ' ', $name));
+            if ($name === '' || mb_strlen($name) > 80) {
+                throw new UserError('Indique o seu nome (até 80 caracteres).');
+            }
+            $old = $data['users'][$i]['name'] ?? '';
+            $data['users'][$i]['name'] = $name;
+            self::write($data);
+            if ($old !== $name) {
+                self::log('utilizador.alterado', ['utilizador' => $data['users'][$i]['username'], 'nome' => $name]);
+            }
+            return self::$current = self::public($data['users'][$i]);
+        });
     }
 
     /** O próprio utilizador muda a sua palavra-passe. */

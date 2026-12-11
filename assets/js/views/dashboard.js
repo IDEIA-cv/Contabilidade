@@ -5,17 +5,19 @@ import { barChart, hbars, pieChart } from '../charts.js';
 import { esc, money, MONTHS, pct, signClass } from '../util.js';
 
 /** Aviso sobre o uso por várias pessoas (pasta partilhada, rede local, gravações em simultâneo); fecha-se uma vez por browser. */
-const NOTICE_KEY = 'ideia.aviso-uso-partilhado.v1';
+const NOTICE_KEY = 'ideia.aviso-uso-partilhado.v2';
 function noticeDismissed() { try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } }
 function dismissNotice() { try { localStorage.setItem(NOTICE_KEY, '1'); } catch { /* sem armazenamento: volta a aparecer */ } }
 const sharedNotice = (remote) => `<div class="alert info" id="shared-notice" role="note">
     <b>Uso por várias pessoas: o que deve saber</b>
     <ul style="margin:6px 0 8px;padding-left:20px">
-      <li><b>Não abra os dados numa pasta partilhada</b> (unidade de rede, Dropbox, OneDrive, Google Drive). Se dois computadores abrirem a mesma empresa ao mesmo tempo, o ficheiro pode estragar-se. Guarde cópias de segurança nessas pastas, mas trabalhe numa pasta deste computador.</li>
-      ${remote
+      ${document.body.dataset.mode === 'servidor' ? '' : `<li><b>Não abra os dados numa pasta partilhada</b> (unidade de rede, Dropbox, OneDrive, Google Drive). Se dois computadores abrirem a mesma empresa ao mesmo tempo, o ficheiro pode estragar-se. Guarde cópias de segurança nessas pastas, mas trabalhe numa pasta deste computador.</li>`}
+      ${document.body.dataset.mode === 'servidor'
+        ? '<li><b>Instalação num servidor.</b> Cada pessoa entra com o seu utilizador e palavra-passe, sempre por HTTPS. Termine a sessão (menu do avatar, no canto superior direito) quando usar um computador partilhado.</li>'
+        : remote
         ? '<li><b>Acesso pela rede ligado.</b> Outros computadores podem entrar neste programa. Use-o só numa rede de confiança e com utilizadores e palavras-passe ativos.</li>'
         : '<li><b>Só este computador.</b> A versão para PC não aceita ligações de outros computadores da rede. Quem precisar de trabalhar noutro PC deve usar uma cópia de segurança, não o mesmo ficheiro em simultâneo.</li>'}
-      <li><b>Várias janelas ou utilizadores ao mesmo tempo</b> neste programa: as gravações são feitas uma de cada vez, sem perder dados. Mas se duas pessoas alterarem o mesmo rascunho, fica a última gravação; combinem quem edita cada documento.</li>
+      <li><b>Várias janelas ou utilizadores ao mesmo tempo</b> neste programa: as gravações são feitas uma de cada vez, sem perder dados. Se duas pessoas alterarem o mesmo rascunho, a segunda gravação é recusada com um aviso para recarregar; assim ninguém apaga sem saber o trabalho do outro.</li>
     </ul>
     <button type="button" id="shared-notice-ok">Percebi, não mostrar mais</button></div>`;
 

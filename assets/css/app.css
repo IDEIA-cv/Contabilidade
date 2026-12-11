@@ -325,3 +325,29 @@ tr.deduction td { background: var(--warn-soft); }
 .help-panel dl { margin: 0; display: grid; gap: 6px; }
 .help-panel dt { font-weight: 600; }
 .help-panel dd { margin: 0 0 0 12px; color: var(--muted); }
+
+/* ---------------------------------------------------------------- avatar e menu da conta (canto superior direito) */
+.topbar-bell { display: flex; align-items: center; }
+.user-menu { position: relative; display: flex; align-items: center; }
+.avatar-btn { background: none; border: 0; padding: 2px; border-radius: 999px; cursor: pointer; display: inline-flex; }
+.avatar-btn:hover .avatar { box-shadow: 0 0 0 3px var(--primary-soft); }
+.avatar-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.avatar { --avatar-h: 210; width: 34px; height: 34px; border-radius: 999px; display: inline-grid; place-items: center; flex: none;
+  background: hsl(var(--avatar-h) 50% 34%); color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .02em; user-select: none; }
+.avatar.big { width: 48px; height: 48px; font-size: 17px; }
+.avatar.neutral { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.user-pop { position: absolute; right: 0; top: calc(100% + 8px); width: min(300px, calc(100vw - 24px)); background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 28px rgba(16, 24, 40, .18); padding: 14px; z-index: 20; }
+.user-head { display: flex; gap: 12px; align-items: center; }
+.user-head b { display: block; }
+.user-head .badge { margin-top: 4px; }
+.user-meta { margin: 10px 0 0; }
+.user-actions { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.user-actions button { text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 8px; color: var(--text); cursor: pointer; font: inherit; }
+.user-actions button:hover, .user-actions button:focus-visible { background: var(--surface-2); outline: none; }
+.user-actions .danger-text { color: var(--bad); }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; }
+
+#acc-name { margin-top: 14px; }

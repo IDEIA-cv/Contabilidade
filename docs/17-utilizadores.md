@@ -20,13 +20,23 @@ As permissões são verificadas no servidor (`Api::authorize`) antes de abrir a 
 - Cada utilizador pode mudar a sua palavra-passe. O contabilista cria, altera (perfil, nome, ativo, nova palavra-passe) e apaga utilizadores, e pode **desligar os acessos** (apaga todos os utilizadores e volta a abrir sem palavra-passe). No modo servidor não pode (v0.12).
 - O registo de acessos guarda o IP do cliente; atrás de um proxy configurado em `IDEIA_TRUSTED_PROXY`, o IP real de `X-Forwarded-For` (v0.12).
 
+## Avatar e a minha conta (v0.12.1)
+
+No canto superior direito aparece o avatar de quem entrou: as iniciais do nome numa cor fixa por utilizador (`assets/js/usermenu.js`). Sem acessos ativos mostra um ícone neutro. O menu do avatar mostra nome, utilizador, perfil e hora de entrada, e tem:
+
+- **A minha conta**: perfil, data de criação, último acesso; mudar o próprio nome (`auth.profile`) e a palavra-passe (`auth.password`). Também para só leitura.
+- **Utilizadores e acessos** e **Registo de acessos** (só contabilista): abrem a gestão de utilizadores numa janela, sem sair do ecrã atual. Sem acessos ativos, o item chama-se **Ativar utilizadores e palavra-passe**.
+- **Sair** (antes no rodapé do menu lateral).
+
+O menu abre com clique ou teclado (setas, Escape devolve o foco ao avatar) e fecha ao clicar fora ou mudar de ecrã. À esquerda do avatar fica reservado `#topbar-bell` para o sino de notificações.
+
 ## Registo de autor
 
 Cada operação do registo de auditoria (`audit_log.user`, esquema v11) guarda quem a fez. A tabela de auditoria em **Empresa e cópias** mostra a coluna **Utilizador**. Sem acessos ativos fica vazio.
 
 ## Registo de acessos
 
-Entradas, saídas, tentativas falhadas, entradas recusadas, bloqueios, ativar/desligar acessos, criar/alterar/apagar utilizadores e mudanças de palavra-passe ficam em `<pasta de dados>/acesso-registo.log` (uma linha JSON por evento: `ts` na hora de Cabo Verde, `event`, `user`, `ip`, `details`). O contabilista vê os últimos 300 em **Utilizadores e acessos → Registo de acessos** (`auth.log`). O ficheiro guarda só a metade mais recente quando passa de 1 MB. Fica fora das empresas porque os acessos são da instalação.
+Entradas, saídas, tentativas falhadas, entradas recusadas, bloqueios, ativar/desligar acessos, criar/alterar/apagar utilizadores (também a mudança do próprio nome) e mudanças de palavra-passe ficam em `<pasta de dados>/acesso-registo.log` (uma linha JSON por evento: `ts` na hora de Cabo Verde, `event`, `user`, `ip`, `details`). O contabilista vê os últimos 300 em **Utilizadores e acessos → Registo de acessos** (`auth.log`). O ficheiro guarda só a metade mais recente quando passa de 1 MB. Fica fora das empresas porque os acessos são da instalação.
 
 ## Ficheiro
 

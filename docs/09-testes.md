@@ -44,7 +44,7 @@ php tests/run.php
 
 | `ServerModeTest.php` | Modo servidor (v0.12): variáveis `IDEIA_*` acima do `config.php`, rede local exige utilizadores e não ativa acessos, HTTPS obrigatório, primeiro contabilista com código, acessos que não se desligam, erro interno só com referência, diagnóstico do servidor, proxy de confiança, conflito de edição em vendas e lançamentos |
 
-Estado atual: **136 testes, todos a passar** (v0.12.0).
+Estado atual: **136 testes, todos a passar** (v0.12.1).
 
 ## Teste no browser (Playwright)
 

@@ -97,6 +97,11 @@ Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](
 - Aviso de conflito de edição em vendas, compras, lançamentos e avenças.
 - `tools/backup.php` para o cron; pacote `-servidor.zip`; testes em cada PR com Apache real (`.github/workflows/servidor.yml`). Guia: [21-servidor](21-servidor.md).
 
+## Feito — versão 0.12.1 (avatar e a minha conta)
+
+- Avatar de quem entrou no canto superior direito, com menu: a minha conta (detalhes, nome, palavra-passe), utilizadores e acessos, registo de acessos, sair. Espaço reservado à esquerda para o sino de notificações. Ver [docs/17](17-utilizadores.md).
+- Aviso do Painel sobre uso partilhado atualizado: conflitos de edição avisados (v0.12) e texto próprio no modo servidor.
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

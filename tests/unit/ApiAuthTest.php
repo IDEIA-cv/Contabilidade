@@ -101,6 +101,13 @@ return [
         same(true, callApi('reports.trial', ['c' => $c, 'year' => 2025])['ok'], 'só leitura consulta');
         check(str_contains(callApi('items.save', ['c' => $c], 'POST', ['name' => 'Não', 'price' => '1'], $h)['error'], 'Só leitura'));
         Auth::changePassword('leitura-1', 'nova-pass-1'); // cada um muda a sua
+        // a minha conta (menu do avatar): também quem só consulta muda o próprio nome
+        $r = callApi('auth.profile', [], 'POST', ['name' => '  Lia   Fortes '], $h);
+        same('Lia Fortes', $r['data']['name'] ?? null, 'nome atualizado e espaços normalizados');
+        same('Lia Fortes', Auth::status()['user']['name']);
+        same('leitura', Auth::role(), 'o perfil não muda pela conta');
+        check(str_contains(callApi('auth.profile', [], 'POST', ['name' => ' '], $h)['error'] ?? '', 'Indique o seu nome'));
+        check(str_contains(callApi('auth.profile', [], 'POST', ['name' => 'X', 'role' => 'admin'], $h)['data']['role'] ?? '', 'leitura'), 'o pedido não consegue subir o perfil');
         Auth::logout();
         Auth::login('lia', 'nova-pass-1');
 
