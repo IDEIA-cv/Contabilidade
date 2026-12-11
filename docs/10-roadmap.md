@@ -106,6 +106,13 @@ Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](
 
 - Histórico de atividade por utilizador: filtros (utilizador, área, período, pesquisa), descrições legíveis com ligação, entradas e saídas, Excel. "A minha atividade" no menu do avatar; colaborador e só leitura veem só a sua. Cartão de auditoria de Empresa e cópias com os mesmos filtros. Ver [docs/17](17-utilizadores.md).
 
+## Feito — versão 0.13 (atualizações, notificações e cópias)
+
+- Sino de notificações (empresa e sistema), painel lateral, vista com histórico e filtros; esquema v16.
+- Atualizações dentro da aplicação: manifesto assinado (ECDSA), níveis normal/segurança/fiscal, aviso e confirmação quando as regras fiscais mudaram, bloqueio de escritas durante a atualização, cópia verificada de tudo antes, autoteste, voltar à versão anterior; o lançador portátil troca a pasta `app/`.
+- Cópia de cada empresa antes de qualquer mudança de esquema; segundo destino das cópias (pen, disco, nuvem) e aviso da última cópia fora do computador.
+- Termos de utilização aceites pelo administrador; licença AGPL-3.0 (bibliotecas e-Fatura/SAF-T em Apache-2.0) e CLA. Ver [docs/22](22-atualizacoes-e-notificacoes.md).
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |
@@ -113,7 +120,8 @@ Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](
 | Rever plano de contas, balanço e DR com contabilista certificado (OPACC) | Os mapeamentos são uma primeira versão |
 | Validar a exportação SAF-T no SAFTPRO (saft.efatura.cv) | O ficheiro já cumpre o XSD 1.01_01; falta a validação de negócio da DNRE |
 | Recolher SAF-T reais e anonimizados do Primavera, PHC, Sage e exportações do Vendus | Os testes usam um ficheiro sintético |
-| Confirmar a licença open-source (o plano propõe GPL-3.0 para a aplicação e Apache-2.0 para as bibliotecas de e-Fatura e SAF-T) | Necessário antes de divulgar |
+| Rever os termos de utilização e a licença com um jurista (decidido: AGPL-3.0 na aplicação, Apache-2.0 nas bibliotecas de e-Fatura e SAF-T) | Necessário antes de divulgar |
+| Gerar as chaves de assinatura das atualizações e o ambiente "assinatura" no GitHub ([docs/22](22-atualizacoes-e-notificacoes.md)) | Sem elas, nenhuma instalação recebe atualizações |
 | Piloto com 2 ou 3 gabinetes de contabilidade | Validar fluxos reais |
 | Homologação da e-Fatura com conta de teste e Middleware instalado | Confirmar a resposta do serviço e o fluxo completo de envio |
 

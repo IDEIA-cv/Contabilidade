@@ -71,12 +71,8 @@ foreach (glob(__DIR__ . '/unit/*Test.php') as $file) {
     }
 }
 
-foreach (['backups', 'erros'] as $sub) {
-    array_map('unlink', glob("$tmp/$sub/{,.}[!.]*", GLOB_BRACE) ?: []);
-    @rmdir("$tmp/$sub");
-}
-array_map('unlink', glob("$tmp/*") ?: []);
-@rmdir($tmp);
+\Ideia\Notifications::resetSystem();
+\Ideia\Updates::removeTree($tmp);
 
 echo "\n$passed passaram, $failed falharam\n";
 exit($failed > 0 ? 1 : 0);

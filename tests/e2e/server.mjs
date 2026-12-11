@@ -72,7 +72,12 @@ ok('código errado recusado');
 await page.fill('#setup-code', CODE.toLowerCase());
 await page.fill('#setup-name', 'Contabilista');
 await page.click('.login-card button[type=submit]');
+// termos de utilização (v0.13): o primeiro administrador aceita-os antes de trabalhar
+await page.waitForSelector('.terms-card');
+await page.check('#terms-ok');
+await page.click('.terms-card button[type=submit]');
 await page.waitForSelector('.content h1:has-text("Empresas")');
+ok('termos de utilização aceites pelo primeiro contabilista');
 const foot = await page.textContent('.sidebar-foot');
 if (!foot.includes('no servidor')) fail('rodapé devia dizer "dados guardados no servidor"');
 ok('primeiro contabilista criado');

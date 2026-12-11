@@ -48,4 +48,7 @@ A versão do esquema (`Db::SCHEMA_VERSION`) é independente. O histórico das ve
 
 ## Licença
 
-A licença ainda não está decidida (ver [roadmap](docs/10-roadmap.md)); até lá, confirme com os responsáveis antes de redistribuir.
+- Aplicação: **AGPL-3.0** ([LICENSE](LICENSE)). Quem disponibilizar o programa a outros pela rede (modo servidor) tem de lhes dar o código-fonte, com as alterações.
+- Bibliotecas e-Fatura e SAF-T (`src/Saft/`, `src/Efatura.php`, `src/EfaturaReceived.php`): **Apache-2.0** ([LICENSE-APACHE-2.0](LICENSE-APACHE-2.0)), para poderem ser usadas noutros programas.
+- Contribuições de fora da IDEIA: aceitar o [CLA](CLA.md) no pull request.
+- Os termos de utilização do programa estão em `resources/termos/termos.md` ([docs/22](docs/22-atualizacoes-e-notificacoes.md)).

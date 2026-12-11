@@ -50,6 +50,23 @@ jobs:
           $php = "phpbin\windows\php.exe"
           & $php -c phpbin\windows\php.ini -d extension_dir="$PWD\phpbin\windows\ext" tests\run.php
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      # no Windows uma pasta em uso não se pode mudar de nome: confirma que o lançador troca app/ e reinicia
+      - name: Atualização dentro da aplicação no Windows (browser)
+        shell: pwsh
+        run: |
+          npm init -y | Out-Null
+          npm install --no-audit --no-fund playwright@1 | Out-Null
+          npx playwright install chromium | Out-Null
+          $env:PHP = "$PWD\phpbin\windows\php.exe"
+          $env:PHP_ARGS = "-c|$PWD\phpbin\windows\php.ini|-d|extension_dir=$PWD\phpbin\windows\ext"
+          node tests/e2e/update.mjs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: capturas-atualizacao-windows
+          path: tests/e2e/output/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: php-windows
@@ -108,6 +125,8 @@ jobs:
           IDEIABUGCATCHER_ENDPOINT: ${{ vars.IDEIABUGCATCHER_ENDPOINT }}
           # versões de teste (develop) chegam como "staging"; lançamentos (tags) e main como "production"
           IDEIABUGCATCHER_RELEASE_STAGE: ${{ github.ref == 'refs/heads/develop' && 'staging' || 'production' }}
+          # canal de atualizações do pacote: develop recebe as versões de teste; lançamentos e main, as estáveis
+          IDEIA_CANAL: ${{ github.ref == 'refs/heads/develop' && 'develop' || 'estavel' }}
         run: tools/portable/build.sh phpbin dist
       - uses: actions/upload-artifact@v4
         with:
@@ -127,3 +146,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "IDEIA Contabilidade $GITHUB_REF_NAME" --generate-notes
+
+  # Manifesto de versões assinado (docs/22-atualizacoes-e-notificacoes.md). A chave privada não está no CI do dia a dia:
+  # o segredo IDEIA_UPDATE_SIGNING_KEY pertence ao ambiente "assinatura", que pede aprovação manual (Settings → Environments).
+  # Sem este passo aprovado, as instalações não veem a versão como atualização.
+  manifesto:
+    needs: pacote
+    if: github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: assinatura
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: IDEIA-Contabilidade-portatil
+          path: dist
+      - name: Assinar e publicar manifesto.json
+        env:
+          IDEIA_UPDATE_SIGNING_KEY: ${{ secrets.IDEIA_UPDATE_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$IDEIA_UPDATE_SIGNING_KEY" ]; then echo "::error::Falta o segredo IDEIA_UPDATE_SIGNING_KEY no ambiente assinatura."; exit 1; fi
+          zip=$(ls dist/*-atualizacao.zip)
+          if [ "$GITHUB_REF" = refs/heads/develop ]; then tag=portatil-develop; canal=develop; else tag="$GITHUB_REF_NAME"; canal=estavel; fi
+          php tools/atualizacoes/manifesto.php --zip="$zip" \
+            --url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$(basename "$zip")" --canal="$canal" --out=dist/manifesto.json
+          gh release upload "$tag" dist/manifesto.json --clobber

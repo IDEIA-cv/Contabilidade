@@ -20,7 +20,10 @@ import * as imobilizado from './views/assets.js';
 import * as payroll from './views/payroll.js';
 import * as recurring from './views/recurring.js';
 import * as activity from './views/activity.js';
+import * as notificacoes from './views/notifications.js';
+import * as atualizacoes from './views/updates.js';
 import { attachHelp, helpKey } from './help.js';
+import { initNotifications, hideBell, refreshBell, ensureTerms } from './notifications.js';
 
 export const state = { company: null, info: null, year: null, companies: [] };
 
@@ -61,7 +64,10 @@ function navActive(p, cur, full) {
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
   relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity,
+  notificacoes, atualizacoes,
 };
+/** Ecrãs que também abrem sem empresa (a partir do sino ou da faixa de atualização). */
+const GLOBAL_ROUTES = { notificacoes, atualizacoes };
 
 export function go(path) {
   const hash = '#/' + path.replace(/^#?\/?/, '');
@@ -171,8 +177,14 @@ async function route_() {
       state.company = null; state.info = null; api.company = null;
       state.companies = await api.get('companies.list');
       renderChrome();
-      setCrumbs('Empresas');
-      await home.render({ view, query, state });
+      const global = GLOBAL_ROUTES[parts[0]];
+      if (global) {
+        await global.render({ view, section: parts[0], params: parts.slice(1), query, state });
+      } else {
+        setCrumbs('Empresas');
+        await home.render({ view, query, state });
+      }
+      if (my === routing) refreshBell();
       return;
     }
     const id = parts[1];
@@ -197,7 +209,7 @@ async function route_() {
     view.innerHTML = '<div class="loading">A carregar…</div>';
     if (!mod) { view.innerHTML = '<div class="empty">Página não encontrada.</div>'; return; }
     await mod.render({ view, section, params: parts.slice(3), query, state });
-    if (my === routing) { currentHelp = helpKey(section, parts.slice(3)); attachHelp(view, currentHelp); }
+    if (my === routing) { currentHelp = helpKey(section, parts.slice(3)); attachHelp(view, currentHelp); refreshBell(); }
     view.focus({ preventScroll: true });
   } catch (err) {
     if (err.auth) { view.innerHTML = ''; return; }
@@ -314,7 +326,7 @@ function showBlocked() {
 }
 // 401 da API: volta a ler o estado para mostrar o ecrã certo (entrar, criar o primeiro contabilista ou sem acesso)
 window.addEventListener('ideia:auth', () => { applyAuth(true).catch(showLogin); });
-export async function logout() { await api.post('auth.logout'); renderUserMenu(null); showLogin(); }
+export async function logout() { await api.post('auth.logout'); renderUserMenu(null); hideBell(); showLogin(); }
 
 // impressão sem atributos onclick (a política de segurança de conteúdos bloqueia scripts em linha)
 document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });
@@ -334,6 +346,13 @@ export async function applyAuth(rerouteIfLocked = true) {
     if (a.needs_setup) showSetup();
     else if (a.remote_blocked) showBlocked();
     else showLogin();
+  }
+  if (a.logged) {
+    // termos de utilização aceites antes de trabalhar; depois o sino (notificações e aviso de atualização)
+    await ensureTerms();
+    initNotifications({ go, state });
+  } else {
+    hideBell();
   }
   return a;
 }

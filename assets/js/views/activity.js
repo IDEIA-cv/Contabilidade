@@ -12,6 +12,7 @@ export const ACCESS_EVENTS = {
   entrada: 'Entrou', saida: 'Saiu', 'entrada.falhada': 'Tentativa de entrada falhada', 'entrada.recusada': 'Entrada recusada (utilizador desativado)',
   'utilizador.bloqueado': 'Bloqueado por tentativas falhadas', 'acessos.ativados': 'Acessos ativados', 'acessos.desligados': 'Acessos desligados',
   'utilizador.criado': 'Utilizador criado', 'utilizador.alterado': 'Utilizador alterado', 'utilizador.apagado': 'Utilizador apagado', 'palavra_passe.alterada': 'Mudou a sua palavra-passe',
+  'termos.aceites': 'Aceitou os termos de utilização', 'atualizacao.continuar': 'Continuou uma atualização interrompida ou com autoteste falhado',
 };
 
 export const AREAS = {
@@ -19,7 +20,7 @@ export const AREAS = {
   cobranca: 'Cobranças', pessoal: 'Pessoal', imobilizado: 'Imobilizado', inventario: 'Inventário', iva: 'IVA', irpc: 'IRPC', efatura: 'Fatura eletrónica',
   extrato: 'Bancos (extratos)', banco: 'Bancos (conciliação)', conta: 'Plano de contas', exercicio: 'Exercícios', periodo: 'Exercícios (bloqueios)',
   empresa: 'Empresa', copia: 'Cópias de segurança', anexo: 'Anexos', documentos: 'Exportações', parametros: 'Parâmetros fiscais', registo: 'Gravações de rascunhos',
-  acessos: 'Entradas e utilizadores',
+  acessos: 'Entradas e utilizadores', versao: 'Versão do programa',
 };
 
 const TABLES = { sales_docs: ['um documento de venda', 'vendas/'], purchase_docs: ['um documento de compra', 'compras/'], entries: ['um rascunho de lançamento', 'lancamento/'], sales_recurring: ['uma avença', 'avencas'] };
@@ -29,6 +30,7 @@ const q = (s) => `"${s}"`;
 
 /** Descrição legível de cada operação: [texto, ligação opcional (caminho dentro da empresa)]. */
 const DESCRIBE = {
+  'versao.desatualizada_confirmada': (d) => [`Continuou com a versão ${d.versao} desatualizada (${(d.temas || []).join(', ').toUpperCase()}; já existe a ${d.nova})`, 'atualizacoes'],
   'venda.emitida': (d) => [`Emitiu ${d.doc} (${money(d.total)})`, `vendas/${d.id}`],
   'venda.anulada': (d) => [`Anulou ${d.doc}${d.motivo ? ` · motivo: ${d.motivo}` : ''}`, `vendas/${d.id}`],
   'venda.associada': (d) => [`Associou ${(d.documentos || []).join(' e ')}`, `vendas/${d.id}`],

@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 15;
+    public const SCHEMA_VERSION = 16;
 
     public PDO $pdo;
     public string $path;
@@ -44,6 +44,76 @@ final class Db
         if ($v > self::SCHEMA_VERSION) {
             throw new UserError('Este ficheiro foi criado por uma versão mais recente da aplicação. Atualize a aplicação.');
         }
+        if ($v < self::SCHEMA_VERSION) {
+            // antes de mudar o esquema fica uma cópia verificada do ficheiro como estava (para voltar atrás se for preciso);
+            // a migração corre numa só transação: ou fica toda feita, ou o ficheiro fica como estava
+            $this->backupBeforeMigration($v);
+            $this->transaction(function (): void {
+                $now = (int) ($this->meta('schema_version') ?? 0); // outro pedido pode ter migrado entretanto
+                if ($now < self::SCHEMA_VERSION) {
+                    $this->migrateFrom($now);
+                }
+            });
+        }
+        $this->ensureIndexes();
+    }
+
+    /**
+     * Cópia do ficheiro antes de uma migração de esquema: <cópias>/<empresa>_antes-esquema-v15-v16_<data>.ideia.
+     * Só para ficheiros da pasta de dados (não para ficheiros temporários, ex.: uma cópia a restaurar). Se a cópia
+     * falhar, a migração não corre (o ficheiro fica como estava e o erro é mostrado).
+     */
+    private function backupBeforeMigration(int $from): void
+    {
+        $dir = realpath(dirname($this->path));
+        $data = realpath(Companies::dataDir());
+        if ($dir === false || $data === false || $dir !== $data) {
+            return;
+        }
+        $id = basename($this->path, '.ideia');
+        $backupDir = (string) Config::get('backup_dir', $data . '/backups');
+        if (!is_dir($backupDir) && !@mkdir($backupDir, 0775, true) && !is_dir($backupDir)) {
+            throw new UserError("Não foi possível criar a pasta de cópias ({$backupDir}) antes de atualizar o ficheiro da empresa.");
+        }
+        $prefix = $backupDir . '/' . $id . '_antes-esquema-v' . $from . '-v' . self::SCHEMA_VERSION . '_';
+        if (glob($prefix . '*.ideia')) {
+            return; // já existe (dois pedidos ao mesmo tempo, ou uma migração anterior interrompida)
+        }
+        $target = $prefix . date('Ymd_His') . '.ideia';
+        self::vacuumInto($this->pdo, $target);
+    }
+
+    /**
+     * Cópia consistente do ficheiro aberto (VACUUM INTO) verificada com integrity_check numa ligação à parte
+     * (não se abre a cópia com Db, para não a migrar).
+     */
+    public static function vacuumInto(PDO $pdo, string $target): void
+    {
+        if (is_file($target)) {
+            throw new UserError('Já existe um ficheiro com o nome da cópia: ' . basename($target));
+        }
+        $pdo->exec('VACUUM INTO ' . $pdo->quote($target));
+        if (!self::fileIntegrityOk($target)) {
+            @unlink($target);
+            throw new UserError('A cópia de segurança falhou a verificação de integridade.');
+        }
+    }
+
+    /** integrity_check de um ficheiro SQLite, sem migrações nem alterações. */
+    public static function fileIntegrityOk(string $file): bool
+    {
+        try {
+            $p = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $ok = $p->query('PRAGMA integrity_check')->fetchColumn() === 'ok';
+            $p = null;
+            return $ok;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function migrateFrom(int $v): void
+    {
         if ($v < 11) {
             // v2: anexos; v3: reconciliação bancária; v4: índices; v5: vendas; v6: famílias de artigos; v7: compras;
             // v8: e-Fatura (IUD, estado da comunicação, motivo das notas); v9: IUD dos documentos de compra recebidos;
@@ -135,6 +205,15 @@ final class Db
             }
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
+        if ($v < 16) {
+            // v16: notificações da empresa (eventos e avisos) e o estado de cada uma por utilizador (lida, apagada).
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+    }
+
+    private function ensureIndexes(): void
+    {
         Payroll::seedItems($this);
         $this->pdo->exec('CREATE INDEX IF NOT EXISTS ix_sales_recurring ON sales_docs(recurring_id) WHERE recurring_id IS NOT NULL');
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchase_iud ON purchase_docs(iud) WHERE iud IS NOT NULL');

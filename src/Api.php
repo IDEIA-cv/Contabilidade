@@ -13,7 +13,10 @@ use Ideia\Saft\Importer;
 final class Api
 {
     /** Ações que não precisam de empresa aberta. */
-    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.profile', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
+    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.profile', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio',
+        'terms.status', 'terms.accept', 'notifications.list', 'notifications.count', 'notifications.read', 'notifications.delete',
+        'updates.status', 'updates.check', 'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings',
+        'backup.external_status', 'backup.external_save', 'backup.external_now'];
 
     /** Ações disponíveis sem sessão iniciada (quando há palavra-passe). */
     private const PUBLIC = ['ping', 'auth.status', 'auth.login', 'bugs.report', 'bugs.flush'];
@@ -29,10 +32,12 @@ final class Api
         'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'fiscal.save', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
         // operações fiscais irreversíveis (relatório de testes, N10)
-        'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log'];
+        'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
+        // atualizações e cópias externas (v0.13)
+        'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings', 'backup.external_save'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
-    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted'];
+    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted', 'notifications.read', 'notifications.delete'];
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
@@ -48,12 +53,15 @@ final class Api
         'vat.codes', 'fiscal.params', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
+        'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
 
     public static function handle(): void
     {
         try {
             self::guard();
+            // primeiro pedido depois de trocar a versão: migra as empresas, faz o autoteste e liberta o bloqueio
+            Updates::finishIfNeeded();
             $action = (string) ($_GET['action'] ?? '');
             $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
             if ($action === '') {
@@ -95,16 +103,25 @@ final class Api
                 return;
             }
             self::authorize($action);
+            // durante uma atualização só passam leituras (e as ações do próprio atualizador)
+            Updates::guard($action, $method);
             $db = null;
             if (!in_array($action, self::GLOBAL, true)) {
                 $db = Companies::open((string) ($in['c'] ?? ''));
             }
+            // versão que já não conhece uma regra fiscal em vigor: confirmação antes de emitir, processar ou exportar
+            Updates::requireFiscalConfirm($action, $db, $in);
             $result = self::dispatch($action, $db, $in);
+            Notifications::afterAction($action, $db, $in, $result);
             if ($result instanceof Download) {
                 $result->send();
                 return;
             }
             self::json(['ok' => true, 'data' => $result]);
+        } catch (UpdatingError $e) {
+            self::json(['ok' => false, 'error' => $e->getMessage(), 'updating' => true], 503);
+        } catch (OutdatedError $e) {
+            self::json(['ok' => false, 'error' => $e->getMessage(), 'outdated' => true], 409);
         } catch (UserError $e) {
             self::json(['ok' => false, 'error' => $e->getMessage()], $e->getCode() === 403 ? 403 : 400);
         } catch (\TypeError $e) {
@@ -174,6 +191,43 @@ final class Api
         if ($role !== 'admin' && in_array($action, self::ADMIN, true)) {
             throw new UserError('Esta operação é reservada ao contabilista (administrador). O seu perfil é "' . (Auth::ROLES[$role]['name'] ?? $role) . '".');
         }
+    }
+
+    /** Empresa indicada em ?c= (opcional nas ações globais): a sua ligação, ou null. */
+    private static function companyPdo(array $in): ?\PDO
+    {
+        $id = (string) ($in['c'] ?? '');
+        if ($id === '' || !Companies::validId($id) || !is_file(Companies::path($id))) {
+            return null;
+        }
+        return Companies::open($id)->pdo;
+    }
+
+    /** Contagem do sino (empresa aberta + sistema) e o resumo da atualização para a faixa de aviso. */
+    private static function notificationCount(array $in, bool $refresh = true): array
+    {
+        $id = (string) ($in['c'] ?? '');
+        $company = ['unread' => 0, 'urgent' => 0];
+        if ($id !== '' && Companies::validId($id) && is_file(Companies::path($id))) {
+            $db = Companies::open($id);
+            if ($refresh) {
+                Notifications::refreshCompany($db);
+            }
+            $company = Notifications::count($db->pdo);
+        }
+        if ($refresh) {
+            ExternalBackup::syncNotification();
+        }
+        $system = Notifications::count(Notifications::systemPdo());
+        $u = Updates::status();
+        return [
+            'unread' => $company['unread'] + $system['unread'], 'urgent' => $company['urgent'] + $system['urgent'],
+            'empresa' => $company, 'sistema' => $system,
+            'update' => ['available' => $u['available'], 'level' => $u['level'], 'version' => $u['latest']['versao'] ?? null, 'vigencia' => $u['latest']['vigencia'] ?? null,
+                'resumo' => $u['latest']['resumo'] ?? null, 'expired' => $u['expired'], 'rules_expired' => $u['rules_expired'], 'locked' => $u['locked'],
+                'etapa' => $u['lock']['etapa'] ?? null, 'interrupted' => $u['interrupted'], 'can_update' => $u['can_update'], 'current' => IDEIA_VERSION,
+                'tried_at' => $u['tried_at'], 'enabled' => $u['enabled']],
+        ];
     }
 
     /** Junta a revisão (aviso de conflito de edição) ao registo aberto num editor. */
@@ -801,6 +855,63 @@ final class Api
                 [, $name, $content] = self::upload();
                 return Csv::import($db, (string) ($in['type'] ?? ''), $content, $action === 'csv.import',
                     ['year' => self::int($in, 'year', 0), 'validate' => ($in['validate'] ?? '1') !== '0'], $name);
+
+            // ---------------------------------------------------------------- termos, notificações e atualizações (v0.13)
+            case 'terms.status':
+                return Terms::status();
+            case 'terms.accept':
+                return Terms::accept(self::int($in, 'version', 0));
+            case 'notifications.count':
+                return self::notificationCount($in);
+            case 'notifications.list':
+                $scope = ($in['scope'] ?? 'empresa') === 'sistema' ? 'sistema' : 'empresa';
+                $pdo = $scope === 'sistema' ? Notifications::systemPdo() : self::companyPdo($in);
+                if ($pdo === null) {
+                    return ['rows' => [], 'total' => 0, 'limit' => 50, 'offset' => 0];
+                }
+                return Notifications::list($pdo, $scope, [
+                    'unread' => !empty($in['unread']) && $in['unread'] !== '0', 'history' => !empty($in['history']) && $in['history'] !== '0',
+                    'type' => $in['type'] ?? null, 'from' => $in['from'] ?? null, 'to' => $in['to'] ?? null,
+                    'limit' => self::int($in, 'limit', 50), 'offset' => self::int($in, 'offset', 0),
+                ]);
+            case 'notifications.read':
+            case 'notifications.delete':
+                $n = 0;
+                $all = !empty($in['all']);
+                foreach (['empresa', 'sistema'] as $scope) {
+                    $ids = array_map('intval', (array) ($in['ids'][$scope] ?? []));
+                    if (!$ids && !($all && in_array($in['scope'] ?? 'ambos', [$scope, 'ambos'], true))) {
+                        continue;
+                    }
+                    $pdo = $scope === 'sistema' ? Notifications::systemPdo() : self::companyPdo($in);
+                    if ($pdo !== null) {
+                        $n += $action === 'notifications.read' ? Notifications::markRead($pdo, $ids, $all) : Notifications::delete($pdo, $ids, $all);
+                    }
+                }
+                return ['changed' => $n] + self::notificationCount($in, false);
+            case 'updates.status':
+                $s = Updates::status();
+                // vista Atualizações: mostra já o que impede de atualizar (e-Fatura por enviar, espaço, permissões)
+                if (!empty($in['preflight']) && $s['available'] && !$s['locked'] && Auth::role() === 'admin') {
+                    $s['problems'] = Updates::preflight($s['latest']);
+                }
+                return $s;
+            case 'updates.check':
+                return Updates::check(!empty($in['force']) && $in['force'] !== '0');
+            case 'updates.start':
+                return Updates::start(($in['when'] ?? 'agora') === 'ao_fechar' ? 'ao_fechar' : 'agora');
+            case 'updates.rollback':
+                return Updates::rollback();
+            case 'updates.resume':
+                return Updates::resume();
+            case 'updates.settings':
+                return Updates::setEnabled(filter_var($in['check'] ?? true, FILTER_VALIDATE_BOOLEAN));
+            case 'backup.external_status':
+                return ExternalBackup::status();
+            case 'backup.external_save':
+                return ExternalBackup::save((string) ($in['dir'] ?? ''));
+            case 'backup.external_now':
+                return ExternalBackup::copyAll();
         }
         throw new UserError("Ação desconhecida: {$action}");
     }
