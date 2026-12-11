@@ -13,7 +13,7 @@ export async function render({ view }) {
   try { list = await api.get('portfolio'); } catch (e) { if (!problems.length) throw e; }
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>Empresas</h1><p class="muted">Cada empresa é um ficheiro <span class="mono">.ideia</span> guardado neste computador, em <span class="mono">${esc(ping.data_dir)}</span>.</p></div>
+      <div><h1>Empresas</h1><p class="muted">Cada empresa é um ficheiro <span class="mono">.ideia</span> ${ping.data_dir ? `guardado neste computador, em <span class="mono">${esc(ping.data_dir)}</span>` : ping.mode === 'servidor' ? 'guardado no servidor' : 'guardado no computador onde o programa está instalado'}.</p></div>
       <div class="toolbar">
         <button id="restore" data-admin>Abrir cópia (.ideia)</button>
         <button class="primary" id="create" data-admin>Nova empresa</button>
@@ -39,6 +39,7 @@ export async function render({ view }) {
         <div><h3>Portável</h3><p class="muted">Para mudar de computador, faça uma cópia em "Empresa e cópias" e abra-a no outro computador.</p></div>
         <div><h3>Migração</h3><p class="muted">Importe o histórico por SAF-T (Primavera, PHC, Sage, Vendus…) ou por folhas Excel/CSV.</p></div>
       </div></div>`;
+  probeExposure(view);
   view.querySelectorAll('tr[data-id]').forEach((tr) => { tr.onclick = () => go(`c/${tr.dataset.id}/painel`); });
   view.querySelector('#create').onclick = createDialog;
   view.querySelector('#restore').onclick = restoreDialog;
@@ -95,4 +96,30 @@ function restoreDialog() {
     box.hidden = head !== 'IDEIAENC';
     if (!box.hidden) box.querySelector('input').focus();
   };
+}
+
+/**
+ * Confirma, a partir do browser, que as pastas internas não estão abertas (ex.: Apache sem AllowOverride, que ignora os
+ * .htaccess, ou nginx sem as regras do guia). Qualquer resposta 200 é um alerta para o administrador.
+ */
+async function probeExposure(view) {
+  // só no servidor (internet): cada recusa (403/404) fica na consola do browser, por isso uma vez por sessão
+  if (document.body.dataset.role !== 'admin' || document.body.dataset.mode !== 'servidor') return;
+  try { if (sessionStorage.getItem('ideia.probe')) return; } catch { /* sem armazenamento */ }
+  const paths = ['data/index.html', 'src/Api.php', 'config.sample.php', '.git/HEAD', 'docs/21-servidor.md'];
+  const open = [];
+  await Promise.all(paths.map(async (p) => {
+    try {
+      const r = await fetch(p, { method: 'HEAD', cache: 'no-store', redirect: 'manual' });
+      if (r.status === 200) open.push(p);
+    } catch { /* sem resposta: não está exposto */ }
+  }));
+  if (!open.length) { try { sessionStorage.setItem('ideia.probe', 'ok'); } catch { /* sem armazenamento */ } return; }
+  if (!view.isConnected) return;
+  const box = document.createElement('div');
+  box.className = 'alert bad';
+  box.innerHTML = `<b>Ficheiros internos acessíveis pelo browser:</b> ${open.map((p) => `<span class="mono">${esc(p)}</span>`).join(', ')}.
+    O servidor não está a aplicar as regras do ficheiro .htaccess (no Apache: AllowOverride All; no nginx: as regras do guia de instalação).
+    Corrija antes de guardar dados reais.`;
+  view.querySelector('.page-head')?.after(box);
 }

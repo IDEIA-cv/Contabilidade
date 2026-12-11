@@ -42,6 +42,7 @@ Núcleo contabilístico SNCRF, relatórios legais, IVA, fecho/abertura, importa�
 - **Versão portátil**: copiar a pasta e abrir com "Abrir IDEIA" (Windows, Mac, Linux), PHP incluído, sem XAMPP. Zips gerados pelo GitHub Actions. Ver [02-instalacao](02-instalacao.md).
 - Paginação em vendas, compras, clientes e fornecedores e artigos, com escolha de linhas por página (25/50/100/200, guardada no browser); a exportação Excel leva todas as linhas do filtro.
 - Menu lateral por secções (Vendas, Compras, Fatura eletrónica, Contabilidade, Relatórios, Estatísticas, Dados) com ícone e submenus que abrem e fecham; a secção do ecrã atual abre sozinha e as que o utilizador abre ficam guardadas no browser.
+- Menu de contexto no topo de todos os ecrãs: os submenus da secção atual em separadores, com o ecrã aberto realçado (substitui os separadores próprios das Estatísticas e da e-Fatura); no telemóvel desliza na horizontal.
 
 ## Feito — versão 0.8
 
@@ -81,6 +82,25 @@ Ver [plano e regras](20-pessoal-v0.10-plano.md) e [fiscalidade e pessoal](18-fis
 Esquema v15. Ver [vendas](12-vendas.md#avenças-faturas-recorrentes-v011).
 - Avenças (faturas recorrentes mensais a anuais) geradas em rascunho, sem duplicar, com emissão em lote e aviso no Painel.
 - Lembretes de cobrança aos clientes em atraso em três tons, por email (sem SMTP) ou carta impressa, com registo e aviso no Painel.
+
+## Feito — versão 0.11.2 (revisão de qualidade)
+
+Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](13-avaliacao-qualidade.md).
+
+## Feito — versão 0.12 (servidor online)
+
+- Modo servidor (`IDEIA_MODE=servidor` ou `config.php`): HTTPS e utilizadores obrigatórios, primeiro contabilista com código de instalação, erros sem pormenores internos, `ping` reduzido, envio de erros desligado por omissão.
+- `.htaccess` na raiz com lista branca (só `index.php`, `api.php`, `assets/`), cabeçalhos de segurança e HSTS.
+- Configuração por variáveis de ambiente do servidor; `config.php` mínimo por cima de `config.sample.php`.
+- Rede local: quem entra de outro computador tem sempre de ter utilizador; sessões separadas por instalação.
+- Diagnóstico do servidor (HTTPS, extensões, `display_errors`, pasta de dados no site, ficheiros internos expostos, última cópia fora do servidor).
+- Aviso de conflito de edição em vendas, compras, lançamentos e avenças.
+- `tools/backup.php` para o cron; pacote `-servidor.zip`; testes em cada PR com Apache real (`.github/workflows/servidor.yml`). Guia: [21-servidor](21-servidor.md).
+
+## Feito — versão 0.12.1 (avatar e a minha conta)
+
+- Avatar de quem entrou no canto superior direito, com menu: a minha conta (detalhes, nome, palavra-passe), utilizadores e acessos, registo de acessos, sair. Espaço reservado à esquerda para o sino de notificações. Ver [docs/17](17-utilizadores.md).
+- Aviso do Painel sobre uso partilhado atualizado: conflitos de edição avisados (v0.12) e texto próprio no modo servidor.
 
 ## Próximo — validação (antes de qualquer cliente real)
 

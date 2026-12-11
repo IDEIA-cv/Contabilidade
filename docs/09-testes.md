@@ -38,9 +38,13 @@ php tests/run.php
 
 | `RecurringTest.php` | Avenças (datas dos períodos e último dia do mês, textos {mes}/{ano}/{periodo}, validação como numa fatura sem deixar rascunhos, gerar períodos em atraso sem duplicar, emitir, data de fim, erros por avença) e lembretes de cobrança (faturas vencidas, nível que sobe, um registo por dia, carta) |
 
+| `QualityReviewTest.php` | Revisão de qualidade v0.11.2: valores e quantidades demasiado grandes, email e NIF dos terceiros (também ao alterar), exercícios seguidos e data de bloqueio, taxa negativa no imobilizado, processamento só em exercício aberto, CSV protegido contra fórmulas, IVA do painel, erros da API com dados de tipo errado |
+
 | `ConcurrencyTest.php` | 4 processos PHP a emitir faturas ao mesmo tempo no mesmo ficheiro: nenhuma falha, numeração seguida e cadeia de integridade válida |
 
-Estado atual: **121 testes, todos a passar** (v0.11.1).
+| `ServerModeTest.php` | Modo servidor (v0.12): variáveis `IDEIA_*` acima do `config.php`, rede local exige utilizadores e não ativa acessos, HTTPS obrigatório, primeiro contabilista com código, acessos que não se desligam, erro interno só com referência, diagnóstico do servidor, proxy de confiança, conflito de edição em vendas e lançamentos |
+
+Estado atual: **136 testes, todos a passar** (v0.12.1).
 
 ## Teste no browser (Playwright)
 
@@ -55,6 +59,8 @@ O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pesso
 `node tests/e2e/payroll.mjs` (mesma configuração, empresa de demonstração acabada de criar) testa o Pessoal de ponta a ponta: preencher os Parâmetros fiscais com os valores publicados, trabalhadores com abonos e avisos, processamento com IRPS pela tabela, subsídio de férias com retenção autónoma, IRPS manual, FOS e mapa em Excel, lançamento, pagamento dos salários, do INPS e do IRPS, envio do recibo por email, todos os recibos, transferências (CSV e Excel), cartão das obrigações, recibo e ajuda.
 
 `node tests/e2e/recurring.mjs` testa as avenças e os lembretes: criar uma avença com fim, aviso no Painel, gerar os rascunhos de dois meses com data escolhida, emitir os rascunhos, lembrete a partir das dívidas de clientes (mudar o tom, carta em PDF, registar a carta), lembrete na ficha do cliente e ecrã de telemóvel.
+
+`node tests/e2e/quality.mjs` (v0.11.2) testa o diálogo pelo teclado (o Tab não sai do diálogo, Escape fecha e o foco volta ao botão que o abriu), a mensagem em português quando o servidor não responde e a ajuda nos ecrãs de faturação.
 
 Requer Node.js e o pacote `playwright` com Chromium disponível.
 
@@ -76,6 +82,18 @@ As listas grandes são paginadas no servidor: lançamentos (100 por página), ra
 ## Acessibilidade e ecrãs pequenos
 
 Auditoria com axe-core (WCAG 2 A/AA) em 13 páginas: 0 violações. Em 390 px de largura nenhuma página tem deslocamento horizontal; tabelas largas deslizam dentro do seu contentor. Há foco visível (`:focus-visible`), rótulos em todos os campos e ligações sublinhadas em texto.
+
+## Apache real e modo servidor (v0.12)
+
+O workflow `.github/workflows/servidor.yml` corre em cada pull request e push: testes unitários, depois instala Apache + PHP (módulo),
+monta dois sites (modo local numa subpasta, modo servidor com HTTPS e certificado de teste) e corre `smoke`, `recurring` e `quality`
+no modo local e `tests/e2e/server.mjs` no modo servidor: 22 caminhos internos fechados, cabeçalhos de segurança, HTTP recusado,
+API fechada sem sessão, `ping` reduzido, primeiro contabilista com código de instalação, conflito de edição com dois separadores e
+sair/entrar. Para correr à mão:
+
+```bash
+BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-instalacao.txt) NODE_TLS_REJECT_UNAUTHORIZED=0 node tests/e2e/server.mjs
+```
 
 ## Antes de cada push
 

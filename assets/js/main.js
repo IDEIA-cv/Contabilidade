@@ -1,4 +1,5 @@
 // Arranque da interface: rotas (hash), barra lateral, seletor de empresa e de exercício.
+import { renderUserMenu } from './usermenu.js';
 import { api } from './api.js';
 import { esc, toast } from './util.js';
 import * as home from './views/home.js';
@@ -89,13 +90,20 @@ function renderChrome(route = '') {
   const sw = document.getElementById('company-switch');
   const right = document.getElementById('topbar-right');
   if (!state.company) {
+    renderCtxNav(null);
     nav.innerHTML = '<a href="#/" class="active">Empresas</a>';
     sw.innerHTML = '';
     right.innerHTML = '';
     return;
   }
-  const cur = route || parseHash().parts.slice(2).join('/');
-  const full = location.hash.replace(/^#\/c\/[^/]+\//, '');
+  let cur = route || parseHash().parts.slice(2).join('/');
+  let full = location.hash.replace(/^#\/c\/[^/]+\//, '');
+  // endereço só com a secção (ex.: "estatisticas"): o ecrã aberto é o primeiro submenu dessa secção
+  const items = NAV.flatMap((g) => g.items || []);
+  if (cur && !items.some(([p]) => navActive(p, cur, full))) {
+    const first = items.find(([p]) => p.startsWith(cur + '/'));
+    if (first) { cur = first[0]; full = first[0]; }
+  }
   const opened = openGroups();
   nav.innerHTML = NAV.map((g) => {
     if (!g.items) return `<a href="#/${cpath(g.href)}" class="nav-top ${navActive(g.href, cur, full) ? 'active' : ''}">${icon(g.key)}<span>${g.label}</span></a>`;
@@ -105,6 +113,7 @@ function renderChrome(route = '') {
       <button type="button" class="nav-top" data-group="${g.key}" aria-expanded="${open}" aria-controls="nav-${g.key}">${icon(g.key)}<span>${g.label}</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <div class="nav-sub" id="nav-${g.key}" ${open ? '' : 'hidden'}>${g.items.map(([p, label]) => `<a href="#/${cpath(p)}" class="${navActive(p, cur, full) ? 'active' : ''}" ${navActive(p, cur, full) ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div></div>`;
   }).join('');
+  renderCtxNav(NAV.find((g) => g.items?.some(([p]) => navActive(p, cur, full))), cur, full);
   nav.querySelectorAll('[data-group]').forEach((b) => {
     b.onclick = () => {
       const open = b.getAttribute('aria-expanded') !== 'true';
@@ -128,6 +137,21 @@ function renderChrome(route = '') {
       route_();
     };
   }
+}
+
+/** Menu de contexto no topo do conteúdo: os submenus da secção atual, com o ecrã aberto realçado. */
+function renderCtxNav(group, cur, full) {
+  const el = document.getElementById('ctx-nav');
+  if (!group) { el.hidden = true; el.innerHTML = ''; return; }
+  el.setAttribute('aria-label', `Menu de ${group.label}`);
+  el.innerHTML = `<div class="ctx-nav-in">${group.items.map(([p, label]) => {
+    const on = navActive(p, cur, full);
+    return `<a href="#/${cpath(p)}" class="${on ? 'active' : ''}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
+  }).join('')}</div>`;
+  el.hidden = false;
+  // no telemóvel o menu desliza na horizontal: mostra o separador atual
+  const on = el.querySelector('a.active');
+  if (on && el.scrollWidth > el.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 export function setCrumbs(...items) {
@@ -230,8 +254,66 @@ function showLogin() {
     } finally { btn.disabled = false; }
   };
 }
-window.addEventListener('ideia:auth', showLogin);
-export async function logout() { await api.post('auth.logout'); showLogin(); }
+// modo servidor sem utilizadores: criar o primeiro contabilista com o código de instalação
+function showSetup() {
+  if (loginShown) return;
+  loginShown = true;
+  document.body.classList.add('locked');
+  const box = document.createElement('div');
+  box.className = 'login-screen';
+  box.innerHTML = `<form class="card login-card" aria-labelledby="setup-title">
+      <img src="assets/img/icon.svg" alt="" width="40" height="40">
+      <h1 id="setup-title">Criar o primeiro contabilista</h1>
+      <p class="muted small">Esta instalação está num servidor e ainda não tem utilizadores. Indique o código de instalação
+        (ficheiro <span class="mono">codigo-instalacao.txt</span> na pasta de dados do servidor, ou o valor de <span class="mono">IDEIA_SETUP_CODE</span>)
+        e crie o utilizador do contabilista (administrador). Depois, em "Utilizadores e acessos", crie os restantes.</p>
+      <label for="setup-code">Código de instalação</label>
+      <input id="setup-code" autocomplete="off" autocapitalize="characters" required>
+      <label for="setup-user">Utilizador</label>
+      <input id="setup-user" autocomplete="username" autocapitalize="none" required>
+      <label for="setup-name">Nome</label>
+      <input id="setup-name" autocomplete="name">
+      <label for="setup-pw">Palavra-passe (mínimo 8 caracteres)</label>
+      <input type="password" id="setup-pw" autocomplete="new-password" minlength="8" required>
+      <p class="neg small" id="setup-err" role="alert"></p>
+      <button class="primary" type="submit">Criar e entrar</button></form>`;
+  document.body.appendChild(box);
+  box.querySelector('#setup-code').focus();
+  box.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = box.querySelector('button');
+    btn.disabled = true;
+    const v = (id) => box.querySelector(id).value;
+    try {
+      await api.post('auth.setup', { code: v('#setup-code'), username: v('#setup-user'), name: v('#setup-name') || v('#setup-user'), password: v('#setup-pw') });
+      try { localStorage.setItem('ideia.user', v('#setup-user')); } catch { /* sem armazenamento */ }
+      box.remove();
+      loginShown = false;
+      document.body.classList.remove('locked');
+      await applyAuth(false);
+      route_();
+    } catch (err) {
+      box.querySelector('#setup-err').textContent = err.message;
+    } finally { btn.disabled = false; }
+  };
+}
+// rede local sem utilizadores: noutro computador não se entra (os acessos criam-se no computador da instalação)
+function showBlocked() {
+  if (loginShown) return;
+  loginShown = true;
+  document.body.classList.add('locked');
+  const box = document.createElement('div');
+  box.className = 'login-screen';
+  box.innerHTML = `<div class="card login-card" role="alert">
+      <img src="assets/img/icon.svg" alt="" width="40" height="40">
+      <h1>Acesso pela rede ainda não configurado</h1>
+      <p class="muted">Para usar o programa a partir de outro computador, crie primeiro os utilizadores no computador onde ele está instalado
+        (Empresa e cópias → Utilizadores e acessos). Depois entre aqui com o seu utilizador.</p></div>`;
+  document.body.appendChild(box);
+}
+// 401 da API: volta a ler o estado para mostrar o ecrã certo (entrar, criar o primeiro contabilista ou sem acesso)
+window.addEventListener('ideia:auth', () => { applyAuth(true).catch(showLogin); });
+export async function logout() { await api.post('auth.logout'); renderUserMenu(null); showLogin(); }
 
 // impressão sem atributos onclick (a política de segurança de conteúdos bloqueia scripts em linha)
 document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });
@@ -240,17 +322,18 @@ window.addEventListener('hashchange', route_);
 document.getElementById('menu-btn').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 // (o registo para o IdeiaBugCatcher é feito por assets/js/bugcatcher.js)
 window.addEventListener('unhandledrejection', (e) => { if (!e.reason?.auth) toast(e.reason?.message || String(e.reason), 'bad'); });
-/** Mostra quem está ligado (rodapé do menu) e o perfil (atributo data-role no <body>). Devolve o estado. */
+/** Mostra quem está ligado (avatar no canto superior direito) e o perfil (atributo data-role no <body>). Devolve o estado. */
 export async function applyAuth(rerouteIfLocked = true) {
   const a = await api.get('auth.status');
   state.auth = a;
-  const btn = document.getElementById('logout');
-  btn.hidden = !a.enabled;
-  btn.onclick = logout;
-  const who = document.getElementById('who');
-  if (who) who.innerHTML = a.user ? `<b>${esc(a.user.name)}</b> · ${esc(a.user.role_name)}` : '';
+  renderUserMenu(a, { logout, refresh: () => applyAuth(false) });
   document.body.dataset.role = a.role || 'admin';
-  if (rerouteIfLocked && a.enabled && !a.logged) showLogin();
+  document.body.dataset.mode = a.mode || 'local';
+  if (rerouteIfLocked && !a.logged) {
+    if (a.needs_setup) showSetup();
+    else if (a.remote_blocked) showBlocked();
+    else showLogin();
+  }
   return a;
 }
-applyAuth().then((a) => { if (!(a.enabled && !a.logged)) route_(); }).catch(() => route_());
+applyAuth().then((a) => { if (a.logged) route_(); }).catch(() => route_());

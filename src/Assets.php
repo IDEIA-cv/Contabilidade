@@ -222,7 +222,10 @@ final class Assets
             throw new UserError('As depreciações acumuladas anteriores não podem passar do valor a depreciar.');
         }
         $rate = isset($d['rate_bp']) && $d['rate_bp'] !== '' ? (int) $d['rate_bp'] : (int) round(((float) str_replace(',', '.', (string) ($d['rate'] ?? ''))) * 100);
-        if ($rate <= 0) {
+        if ($rate < 0) {
+            throw new UserError('A taxa anual não pode ser negativa. Deixe em branco para usar a taxa da categoria.');
+        }
+        if ($rate === 0) {
             $rate = self::CATEGORIES[$cat]['rate_bp'];
         }
         if ($rate > 10000) {

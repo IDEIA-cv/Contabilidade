@@ -36,6 +36,33 @@ final class Auth
         return Companies::dataDir() . '/acesso.json';
     }
 
+    private static int $lockDepth = 0;
+
+    /**
+     * Executa uma leitura-alteração-escrita de acesso.json sob um bloqueio exclusivo (acesso.lock), para que dois pedidos
+     * em simultâneo (ex.: duas entradas no servidor) não apaguem a alteração um do outro. Reentrante.
+     */
+    private static function locked(callable $fn): mixed
+    {
+        if (self::$lockDepth > 0) {
+            return $fn();
+        }
+        $h = @fopen(Companies::dataDir() . '/acesso.lock', 'c');
+        if ($h !== false) {
+            flock($h, LOCK_EX);
+        }
+        self::$lockDepth++;
+        try {
+            return $fn();
+        } finally {
+            self::$lockDepth--;
+            if ($h !== false) {
+                flock($h, LOCK_UN);
+                fclose($h);
+            }
+        }
+    }
+
     private static function read(): array
     {
         $f = self::file();
@@ -74,7 +101,7 @@ final class Auth
             $lines = file($f) ?: [];
             @file_put_contents($f, implode('', array_slice($lines, intdiv(count($lines), 2))), LOCK_EX);
         }
-        $row = ['ts' => date('Y-m-d H:i:s'), 'event' => $event, 'user' => $user ?? self::author(), 'ip' => $_SERVER['REMOTE_ADDR'] ?? null] + ($details ? ['details' => $details] : []);
+        $row = ['ts' => date('Y-m-d H:i:s'), 'event' => $event, 'user' => $user ?? self::author(), 'ip' => PHP_SAPI === 'cli' && !isset($_SERVER['REMOTE_ADDR']) ? null : Server::clientIp()] + ($details ? ['details' => $details] : []);
         @file_put_contents($f, json_encode($row, JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
         @chmod($f, 0600);
     }
@@ -98,8 +125,23 @@ final class Auth
         if (session_status() === PHP_SESSION_ACTIVE || PHP_SAPI === 'cli') {
             return;
         }
-        session_name('IDEIASESS');
-        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict', 'secure' => !empty($_SERVER['HTTPS'])]);
+        // Cada instalação tem as suas sessões: nome do cookie ligado à pasta de dados, cookie só para a pasta da aplicação e
+        // ficheiros de sessão dentro da pasta de dados. Assim duas instalações no mesmo servidor (ou duas cópias no XAMPP)
+        // não partilham sessões, e um utilizador com o mesmo nome noutra instalação não entra nesta.
+        $dir = Companies::dataDir();
+        $inst = substr(hash('sha256', realpath($dir) ?: $dir), 0, 10);
+        session_name('IDEIASESS_' . $inst);
+        $path = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/'))), '/') . '/';
+        session_set_cookie_params(['lifetime' => 0, 'path' => $path, 'httponly' => true, 'samesite' => 'Strict', 'secure' => Server::isHttps()]);
+        $sess = $dir . '/sessoes';
+        if ((is_dir($sess) || @mkdir($sess, 0700)) && is_writable($sess)) {
+            session_save_path($sess);
+            // nesta pasta própria a limpeza das sessões antigas é feita pelo PHP (o cron do sistema só limpa a pasta padrão)
+            ini_set('session.gc_probability', '1');
+            ini_set('session.gc_divisor', '100');
+            ini_set('session.gc_maxlifetime', (string) self::IDLE_SECONDS);
+        }
+        ini_set('session.use_strict_mode', '1');
         session_start();
     }
 
@@ -117,7 +159,7 @@ final class Auth
     private static function public(array $u): array
     {
         return ['username' => $u['username'], 'name' => $u['name'] ?? $u['username'], 'role' => $u['role'], 'role_name' => self::ROLES[$u['role']]['name'] ?? $u['role'],
-            'active' => !empty($u['active']), 'last_login' => $u['last_login'] ?? null];
+            'active' => !empty($u['active']), 'last_login' => $u['last_login'] ?? null, 'created_at' => isset($u['created_at']) ? substr((string) $u['created_at'], 0, 10) : null];
     }
 
     /** Utilizador com sessão ativa (null sem acessos configurados ou sem sessão). */
@@ -146,9 +188,13 @@ final class Auth
         return self::$current = self::public($data['users'][$i]);
     }
 
+    /** Sem utilizadores, entra-se diretamente só no modo local e no próprio computador (Server::requiresLogin). */
     public static function loggedIn(): bool
     {
-        return !self::enabled() || self::user() !== null;
+        if (!self::enabled()) {
+            return !Server::requiresLogin();
+        }
+        return self::user() !== null;
     }
 
     /** Perfil efetivo: sem acessos configurados, quem usa a aplicação é o administrador. */
@@ -172,12 +218,36 @@ final class Auth
 
     public static function status(): array
     {
-        $user = self::enabled() ? self::user() : null;
-        return ['enabled' => self::enabled(), 'logged' => self::loggedIn(), 'user' => $user, 'role' => self::role(),
-            'roles' => array_map(static fn($r) => $r['name'], self::ROLES)];
+        $enabled = self::enabled();
+        $user = $enabled ? self::user() : null;
+        if (!$enabled && Server::isServer()) {
+            try {
+                Server::setupCode(); // o código fica pronto na pasta de dados para quem instala o ir buscar
+            } catch (UserError) {
+                // sem permissão de escrita: o diagnóstico e o próprio auth.setup explicam
+            }
+        }
+        return ['enabled' => $enabled, 'logged' => self::loggedIn(), 'user' => $user, 'role' => self::role(),
+            'roles' => array_map(static fn($r) => $r['name'], self::ROLES), 'mode' => Server::mode(),
+            // servidor sem utilizadores: falta criar o primeiro contabilista (com o código de instalação)
+            'needs_setup' => !$enabled && Server::isServer(),
+            // rede local sem utilizadores: quem está noutro computador não pode entrar
+            'remote_blocked' => !$enabled && !Server::isServer() && !Server::isLocalRequest()];
     }
 
     public static function login(string $username, string $password): array
+    {
+        try {
+            return self::locked(static fn() => self::doLogin($username, $password));
+        } catch (UserError $e) {
+            if ($e->getCode() === 1) {
+                usleep(700000); // atrasa tentativas automáticas (fora do bloqueio, para não atrasar as outras pessoas)
+            }
+            throw $e;
+        }
+    }
+
+    private static function doLogin(string $username, string $password): array
     {
         $data = self::read();
         if (!$data['users']) {
@@ -198,8 +268,7 @@ final class Auth
                 }
                 self::write($data);
             }
-            usleep(700000); // atrasa tentativas automáticas
-            throw new UserError('Utilizador ou palavra-passe errados.');
+            throw new UserError('Utilizador ou palavra-passe errados.', 1);
         };
         if ($i === null) {
             $fail();
@@ -211,8 +280,7 @@ final class Auth
         }
         if (empty($u['active'])) {
             self::log('entrada.recusada', ['motivo' => 'desativado'], $u['username']);
-            usleep(700000);
-            throw new UserError('Este utilizador está desativado. Fale com o administrador.');
+            throw new UserError('Este utilizador está desativado. Fale com o administrador.', 1);
         }
         if (!password_verify($password, $u['hash'])) {
             $fail();
@@ -262,22 +330,38 @@ final class Auth
     }
 
     /** Primeiro utilizador (administrador): liga os acessos. Só possível quando ainda não há utilizadores. */
-    public static function setup(string $username, string $name, string $password): array
+    public static function setup(string $username, string $name, string $password, string $code = ''): array
     {
-        $data = self::read();
-        if ($data['users']) {
-            throw new UserError('Os acessos já estão ativos.');
+        if (!Server::isServer() && !Server::isLocalRequest()) {
+            throw new UserError('Os acessos só podem ser ativados no computador onde o programa está instalado.');
         }
-        $u = self::validUser($data, $username, $name, 'admin', $password, true);
-        $data['users'][] = $u;
-        self::write($data);
-        self::start($u);
-        self::log('acessos.ativados');
-        return self::status();
+        return self::locked(static function () use ($username, $name, $password, $code): array {
+            $data = self::read();
+            if ($data['users']) {
+                throw new UserError('Os acessos já estão ativos.');
+            }
+            if (Server::isServer()) {
+                Server::checkSetupCode($code);
+            }
+            $u = self::validUser($data, $username, $name, 'admin', $password, true);
+            $data['users'][] = $u;
+            self::write($data);
+            self::start($u);
+            self::log('acessos.ativados');
+            if (Server::isServer()) {
+                Server::clearSetupCode();
+            }
+            return self::status();
+        });
     }
 
     /** Cria ou altera um utilizador (só administrador). Palavra-passe vazia ao alterar = mantém a atual. */
     public static function saveUser(array $in): array
+    {
+        return self::locked(static fn() => self::saveUserLocked($in));
+    }
+
+    private static function saveUserLocked(array $in): array
     {
         self::requireAdmin();
         $data = self::read();
@@ -311,6 +395,11 @@ final class Auth
 
     public static function deleteUser(string $username): void
     {
+        self::locked(static fn() => self::deleteUserLocked($username));
+    }
+
+    private static function deleteUserLocked(string $username): void
+    {
         self::requireAdmin();
         $data = self::read();
         $i = self::find($data, $username);
@@ -330,7 +419,15 @@ final class Auth
     /** Desliga os acessos (apaga todos os utilizadores): a aplicação volta a abrir sem palavra-passe. */
     public static function disable(string $password): array
     {
+        return self::locked(static fn() => self::disableLocked($password));
+    }
+
+    private static function disableLocked(string $password): array
+    {
         self::requireAdmin();
+        if (Server::isServer()) {
+            throw new UserError('No modo servidor os acessos não podem ser desligados: a aplicação ficaria aberta a qualquer pessoa na internet.');
+        }
         $data = self::read();
         $me = self::$current ? self::find($data, self::$current['username']) : null;
         if ($me === null || !password_verify($password, $data['users'][$me]['hash'])) {
@@ -343,8 +440,37 @@ final class Auth
         return self::status();
     }
 
+    /** O próprio utilizador muda o seu nome (menu do avatar → A minha conta). Perfil e acessos só o administrador muda. */
+    public static function updateProfile(string $name): array
+    {
+        return self::locked(static function () use ($name): array {
+            $data = self::read();
+            $me = self::$current ?? self::user();
+            $i = $me ? self::find($data, $me['username']) : null;
+            if ($i === null) {
+                throw new UserError('Inicie sessão primeiro.');
+            }
+            $name = trim(preg_replace('/\s+/u', ' ', $name));
+            if ($name === '' || mb_strlen($name) > 80) {
+                throw new UserError('Indique o seu nome (até 80 caracteres).');
+            }
+            $old = $data['users'][$i]['name'] ?? '';
+            $data['users'][$i]['name'] = $name;
+            self::write($data);
+            if ($old !== $name) {
+                self::log('utilizador.alterado', ['utilizador' => $data['users'][$i]['username'], 'nome' => $name]);
+            }
+            return self::$current = self::public($data['users'][$i]);
+        });
+    }
+
     /** O próprio utilizador muda a sua palavra-passe. */
     public static function changePassword(string $current, string $new): void
+    {
+        self::locked(static fn() => self::changePasswordLocked($current, $new));
+    }
+
+    private static function changePasswordLocked(string $current, string $new): void
     {
         $data = self::read();
         $me = self::$current ?? self::user();

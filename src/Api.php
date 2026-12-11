@@ -13,10 +13,16 @@ use Ideia\Saft\Importer;
 final class Api
 {
     /** Ações que não precisam de empresa aberta. */
-    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
+    private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.profile', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio'];
 
     /** Ações disponíveis sem sessão iniciada (quando há palavra-passe). */
     private const PUBLIC = ['ping', 'auth.status', 'auth.login', 'bugs.report', 'bugs.flush'];
+
+    /** No servidor (internet) o envio de erros não fica aberto a visitantes anónimos (encheria a fila). */
+    private static function public(): array
+    {
+        return Server::isServer() ? ['ping', 'auth.status', 'auth.login'] : self::PUBLIC;
+    }
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
@@ -26,13 +32,13 @@ final class Api
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
-    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.login', 'backup.encrypted'];
+    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted'];
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
         'ping', 'auth.status', 'auth.users', 'auth.log', 'system.check', 'bugs.status', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
         'reports.trial', 'reports.ledger', 'reports.journal', 'reports.balance', 'reports.income', 'vat.settlement',
-        'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms',
+        'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms', 'stats.debts',
         'chain.verify', 'audit.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
         'bank.accounts', 'bank.template', 'bank.statements', 'bank.pending', 'bank.matches', 'bank.report',
         'items.list', 'items.families', 'sales.debtors', 'sales.customer', 'sales.statement', 'party.statement', 'party.statement_print', 'sales.meta', 'sales.list', 'sales.export_zip', 'sales.get', 'sales.print', 'sales.series', 'sales.summary', 'sales.verify',
@@ -58,6 +64,12 @@ final class Api
                 throw new UserError('Esta ação exige POST.');
             }
             $in = $_GET;
+            // o browser nunca manda listas no endereço (?x[]=1): só um pedido feito à mão, que daria avisos do PHP
+            foreach ($in as $v) {
+                if (is_array($v)) {
+                    throw new UserError('Pedido com dados inválidos.');
+                }
+            }
             if ($method === 'POST') {
                 $ct = $_SERVER['CONTENT_TYPE'] ?? '';
                 if (str_starts_with($ct, 'application/json')) {
@@ -76,8 +88,10 @@ final class Api
                     }
                 }
             }
-            if (!in_array($action, self::PUBLIC, true) && !Auth::loggedIn()) {
-                self::json(['ok' => false, 'auth' => true, 'error' => 'A sessão terminou. Introduza a palavra-passe.'], 401);
+            // primeiro contabilista (modo servidor, ainda sem utilizadores): a única escrita aceite sem sessão
+            $firstSetup = $action === 'auth.setup' && !Auth::enabled();
+            if (!in_array($action, self::public(), true) && !$firstSetup && !Auth::loggedIn()) {
+                self::json(['ok' => false, 'auth' => true, 'error' => Auth::enabled() ? 'A sessão terminou. Introduza a palavra-passe.' : 'É preciso criar o primeiro utilizador antes de usar o programa.'], 401);
                 return;
             }
             self::authorize($action);
@@ -92,12 +106,27 @@ final class Api
             }
             self::json(['ok' => true, 'data' => $result]);
         } catch (UserError $e) {
-            self::json(['ok' => false, 'error' => $e->getMessage()], 400);
+            self::json(['ok' => false, 'error' => $e->getMessage()], $e->getCode() === 403 ? 403 : 400);
+        } catch (\TypeError $e) {
+            // parâmetros com o tipo errado (ex.: lista onde se espera uma data) só chegam de pedidos feitos à mão;
+            // fica registado como erro para não esconder uma falha do próprio programa
+            error_log('[IDEIA] ' . $e);
+            BugCatcher::notify($e, 'warning', false);
+            self::json(['ok' => false, 'error' => 'Pedido com dados inválidos.'], 400);
         } catch (\Throwable $e) {
             error_log('[IDEIA] ' . $e);
             BugCatcher::notify($e, 'error', false);
             $msg = $e->getMessage();
-            if (str_contains($msg, 'readonly database') || str_contains($msg, 'unable to open database')) {
+            $perm = str_contains($msg, 'readonly database') || str_contains($msg, 'unable to open database');
+            if (!Server::exposeDetails()) {
+                // no servidor (ou para outro computador) não se mostram caminhos nem mensagens internas do PHP
+                $ref = Server::errorRef();
+                error_log("[IDEIA] ref {$ref}: {$msg}");
+                self::json(['ok' => false, 'error' => ($perm ? 'A pasta de dados do servidor não tem permissão de escrita. ' : 'Erro interno. ')
+                    . "Indique ao administrador a referência {$ref} (fica no registo de erros do servidor)."], 500);
+                return;
+            }
+            if ($perm) {
                 // causa mais comum no XAMPP: a pasta de dados não pertence ao utilizador do Apache
                 $dir = Companies::dataDir();
                 self::json(['ok' => false, 'error' => "Sem permissão para escrever na pasta de dados ({$dir}). "
@@ -110,9 +139,11 @@ final class Api
 
     private static function guard(): void
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        if (!Config::get('allow_remote', false) && !in_array($ip, ['127.0.0.1', '::1'], true)) {
-            throw new UserError('Acesso permitido apenas a partir deste computador. Altere allow_remote em config.php para usar na rede local.');
+        if (!Config::get('allow_remote', false) && !Server::isLocalRequest()) {
+            throw new UserError('Acesso permitido apenas a partir deste computador. Para usar na rede local, ative allow_remote em config.php (ou IDEIA_ALLOW_REMOTE=1).');
+        }
+        if (Server::requiresHttps()) {
+            throw new UserError('Ligação insegura: este servidor só aceita ligações HTTPS. Abra o endereço começado por https://.', 403);
         }
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'IDEIA') {
             throw new UserError('Pedido recusado (cabeçalho em falta).');
@@ -123,6 +154,7 @@ final class Api
     {
         if (!headers_sent()) { // nos testes (CLI) a saída já começou
             http_response_code($status);
+            Server::headers();
             header('Content-Type: application/json; charset=utf-8');
             header('Cache-Control: no-store');
         }
@@ -132,7 +164,7 @@ final class Api
     /** Permissões por perfil (só quando há utilizadores configurados). */
     private static function authorize(string $action): void
     {
-        if (in_array($action, self::PUBLIC, true) || !Auth::enabled()) {
+        if (in_array($action, self::public(), true) || !Auth::enabled()) {
             return;
         }
         $role = Auth::role();
@@ -144,9 +176,23 @@ final class Api
         }
     }
 
+    /** Junta a revisão (aviso de conflito de edição) ao registo aberto num editor. */
+    private static function withRev(Db $db, string $table, array $row): array
+    {
+        $row['rev'] = Revision::of($db, $table, (int) $row['id']);
+        return $row;
+    }
+
     private static function int(array $in, string $k, int $default): int
     {
         return isset($in[$k]) && $in[$k] !== '' ? (int) $in[$k] : $default;
+    }
+
+    /** Mês 1..12 nos parâmetros from/to. Valores que não são meses (ex.: datas noutras ações) ficam com o valor por omissão. */
+    private static function month(array $in, string $k, int $default): int
+    {
+        $v = isset($in[$k]) && is_scalar($in[$k]) && preg_match('/^\d{1,2}$/', (string) $in[$k]) ? (int) $in[$k] : $default;
+        return $v >= 1 && $v <= 12 ? $v : $default;
     }
 
     private static function upload(string $field = 'file'): array
@@ -162,12 +208,18 @@ final class Api
     private static function dispatch(string $action, ?Db $db, array $in): mixed
     {
         $year = fn() => self::int($in, 'year', (int) ($db?->value('SELECT MAX(year) FROM fiscal_years') ?? date('Y')));
-        $from = self::int($in, 'from', 1);
-        $to = self::int($in, 'to', 12);
+        $from = self::month($in, 'from', 1);
+        $to = self::month($in, 'to', 12);
+        if ($from > $to) {
+            throw new UserError('O mês inicial não pode ser depois do mês final.');
+        }
 
         switch ($action) {
             case 'ping':
-                return ['app' => 'IDEIA Contabilidade', 'version' => IDEIA_VERSION, 'php' => PHP_VERSION, 'sqlite' => (new \PDO('sqlite::memory:'))->query('SELECT sqlite_version()')->fetchColumn(), 'data_dir' => Companies::dataDir()];
+                if (!Server::exposeDetails()) { // no servidor não se revelam versões do PHP nem caminhos de pastas
+                    return ['app' => 'IDEIA Contabilidade', 'version' => IDEIA_VERSION, 'mode' => Server::mode()];
+                }
+                return ['app' => 'IDEIA Contabilidade', 'version' => IDEIA_VERSION, 'mode' => Server::mode(), 'php' => PHP_VERSION, 'sqlite' => (new \PDO('sqlite::memory:'))->query('SELECT sqlite_version()')->fetchColumn(), 'data_dir' => Companies::dataDir()];
 
             // ---------------------------------------------------------------- envio de erros (IdeiaBugCatcher)
             case 'bugs.report':
@@ -191,7 +243,7 @@ final class Api
                 Auth::logout();
                 return true;
             case 'auth.setup':
-                return Auth::setup((string) ($in['username'] ?? ''), (string) ($in['name'] ?? ''), (string) ($in['password'] ?? ''));
+                return Auth::setup((string) ($in['username'] ?? ''), (string) ($in['name'] ?? ''), (string) ($in['password'] ?? ''), (string) ($in['code'] ?? ''));
             case 'auth.users':
                 return ['users' => Auth::users(), 'roles' => Auth::ROLES];
             case 'auth.log':
@@ -203,10 +255,15 @@ final class Api
                 return true;
             case 'auth.disable':
                 return Auth::disable((string) ($in['password'] ?? ''));
+            case 'auth.profile':
+                return Auth::updateProfile((string) ($in['name'] ?? ''));
             case 'auth.password':
                 Auth::changePassword((string) ($in['current'] ?? ''), (string) ($in['password'] ?? ''));
                 return true;
             case 'system.check':
+                if (Server::isServer() && Auth::role() !== 'admin') {
+                    return ['ok' => true, 'checks' => [], 'data_dir' => null, 'mode' => 'servidor']; // pormenores da instalação só para o contabilista
+                }
                 return System::check();
 
             // ---------------------------------------------------------------- empresas
@@ -229,6 +286,7 @@ final class Api
                     'city' => $db->meta('company_city'),
                     'regime' => $db->meta('tax_regime'),
                     'path' => $db->path,
+                    'allow_remote' => (bool) Config::get('allow_remote', false),
                     'years' => Ledger::fiscalYears($db),
                     'journals' => Ledger::journals($db),
                     'vat_codes' => Ledger::vatCodes($db),
@@ -342,9 +400,9 @@ final class Api
                 [$zip, $name] = DocExport::purchases($db, $in);
                 return new Download($zip, $name, 'application/zip');
             case 'sales.get':
-                return Sales::get($db, self::int($in, 'id', 0));
+                return self::withRev($db, 'sales_docs', Sales::get($db, self::int($in, 'id', 0)));
             case 'sales.save':
-                return Sales::save($db, $in);
+                return Revision::save($db, 'sales_docs', $in, static fn() => Sales::save($db, $in));
             case 'sales.issue':
                 return Sales::issue($db, self::int($in, 'id', 0));
             case 'sales.cancel':
@@ -381,11 +439,11 @@ final class Api
             case 'recurring.list':
                 return ['rows' => Recurring::list($db, ($in['as_of'] ?? '') ?: null), 'summary' => Recurring::summary($db), 'frequencies' => Recurring::FREQUENCIES];
             case 'recurring.get':
-                return Recurring::get($db, self::int($in, 'id', 0));
+                return self::withRev($db, 'sales_recurring', Recurring::get($db, self::int($in, 'id', 0)));
             case 'recurring.summary':
                 return Recurring::summary($db);
             case 'recurring.save':
-                return Recurring::save($db, $in);
+                return Revision::save($db, 'sales_recurring', $in, static fn() => Recurring::save($db, $in));
             case 'recurring.delete':
                 Recurring::delete($db, self::int($in, 'id', 0));
                 return ['ok' => true];
@@ -483,9 +541,9 @@ final class Api
             case 'purchases.list':
                 return Purchases::list($db, $in);
             case 'purchases.get':
-                return Purchases::get($db, self::int($in, 'id', 0));
+                return self::withRev($db, 'purchase_docs', Purchases::get($db, self::int($in, 'id', 0)));
             case 'purchases.save':
-                return Purchases::save($db, $in);
+                return Revision::save($db, 'purchase_docs', $in, static fn() => Purchases::save($db, $in));
             case 'purchases.register':
                 return Purchases::register($db, self::int($in, 'id', 0));
             case 'purchases.cancel':
@@ -533,7 +591,7 @@ final class Api
             case 'entries.get':
                 $e = Ledger::getEntry($db, self::int($in, 'id', 0));
                 $e['attachments'] = Attachments::list($db, (int) $e['id']);
-                return $e;
+                return self::withRev($db, 'entries', $e);
             case 'attachments.list':
                 return Attachments::list($db, self::int($in, 'entry_id', 0));
             case 'attachments.upload':
@@ -546,7 +604,7 @@ final class Api
                 Attachments::delete($db, self::int($in, 'id', 0));
                 return true;
             case 'entries.save':
-                return Ledger::saveEntry($db, $in);
+                return Revision::save($db, 'entries', $in, static fn() => Ledger::saveEntry($db, $in));
             case 'entries.validate':
                 return Ledger::validateEntry($db, self::int($in, 'id', 0));
             case 'entries.delete':
@@ -678,6 +736,8 @@ final class Api
                 return BusinessStats::terms($db, $year(), $from, $to);
             case 'stats.top':
                 return Stats::topParties($db, $year(), ($in['kind'] ?? 'C') === 'F' ? 'F' : 'C', self::int($in, 'limit', 10));
+            case 'stats.debts':
+                return Stats::debts($db, $year());
             case 'stats.open':
                 return Stats::openBalances($db, $year(), ($in['kind'] ?? 'C') === 'F' ? 'F' : 'C');
             case 'stats.forecast':
@@ -706,9 +766,11 @@ final class Api
             case 'backup.download':
                 $id = basename($db->path, '.ideia');
                 $file = Companies::backup($id);
+                System::markExternalBackup('descarga');
                 return new Download(file_get_contents($file), basename($file), 'application/octet-stream');
             case 'backup.encrypted':
                 [$content, $name] = Companies::encryptedBackup(basename($db->path, '.ideia'), (string) ($in['password'] ?? ''));
+                System::markExternalBackup('descarga cifrada');
                 return new Download($content, $name, 'application/octet-stream');
 
             // ---------------------------------------------------------------- SAF-T e importação

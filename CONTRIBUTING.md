@@ -28,13 +28,14 @@ Leia por esta ordem: [arquitetura](docs/03-arquitetura.md) (pastas, classes, fro
 - **Lançamentos validados e documentos emitidos não se alteram**: corrigem-se com estorno ou documento de correção (nota de crédito). Uma fatura comunicada à DNRE nunca se anula.
 - **Migrações só aditivas**: um ficheiro `.ideia` antigo tem de abrir sem perder dados.
 - **Permissões no servidor** (`Api::ADMIN`, `Api::READ`); esconder um botão é só ajuda visual.
+- **Os dois modos** (local e servidor, [21-servidor](docs/21-servidor.md)): no modo servidor nenhuma mensagem mostra caminhos, versões ou erros internos do PHP (`Server::exposeDetails()`), e nenhuma ação nova pode ficar aberta sem sessão. Um ficheiro novo na raiz ou fora de `assets/` fica fechado pelo `.htaccess` (lista branca): se o browser precisar dele, acrescente-o à lista e ao `router.php`.
 - **Texto da interface em português europeu (pt-PT)**: "A carregar…", "ficheiro", "utilizador", "guardar", "registo".
 - Taxas legais (INPS, IRPS, IRPC…) **não se escrevem no código**: são parâmetros configuráveis, em branco por omissão.
 
 ## Antes de submeter
 
 1. `php -l` nos ficheiros alterados e `php tests/run.php` (todos a passar). Lógica nova leva testes em `tests/unit/`.
-2. `node tests/e2e/smoke.mjs` se mexeu na interface ou na API (ver [testes](docs/09-testes.md)).
+2. `node tests/e2e/smoke.mjs` se mexeu na interface ou na API (ver [testes](docs/09-testes.md)). O pull request corre também os testes atrás de um Apache real (`.github/workflows/servidor.yml`), nos modos local e servidor.
 3. Atualize a documentação do módulo, a [API](docs/06-api.md), o [modelo de dados](docs/04-modelo-de-dados.md) (se mudou o esquema) e o [roadmap](docs/10-roadmap.md).
 4. Defeitos com causa relevante: escreva um `docs/BUG_REPORT_<data>_<tema>.md` (o que falhou, porquê, correção, verificação).
 5. Mensagens de commit em inglês.

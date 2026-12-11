@@ -30,6 +30,12 @@ async function visit(hash, name, waitFor = '.content h1') {
 const c = `c/${COMPANY}`;
 await visit('', '01-empresas');
 await visit(`${c}/painel`, '02-painel', '.kpi');
+// aviso do uso por várias pessoas: visível na primeira vez, fecha e não volta depois de recarregar
+if (!(await page.isVisible('#shared-notice')) || !(await page.innerText('#shared-notice')).includes('pasta partilhada')) errors.push('[painel] aviso de uso partilhado em falta');
+await page.click('#shared-notice-ok');
+await page.reload();
+await page.waitForSelector('.kpi');
+if (await page.isVisible('#shared-notice')) errors.push('[painel] o aviso de uso partilhado voltou depois de fechado');
 await visit(`${c}/lancamentos`, '03-lancamentos', 'tbody#rows tr');
 await visit(`${c}/contas`, '04-contas');
 await visit(`${c}/terceiros`, '05-terceiros');
@@ -386,8 +392,10 @@ await visit(`${c}/pessoal`, '30-pessoal', '#new-emp');
   await page.waitForSelector('.help-panel:not([hidden])');
   if (!(await page.innerText('.help-panel')).includes('ativo')) errors.push('[ajuda] painel do balanço sem o texto esperado');
   await page.screenshot({ path: `${OUT}29-ajuda-balanco.png`, fullPage: false });
-  for (const p of ['lancamentos', 'contas', 'iva', 'exercicios', 'reconciliacao?account=121', 'imobilizado']) {
-    await visit(`${c}/${p}`, '29-ajuda-' + p.split('?')[0], '.help-btn');
+  for (const p of ['lancamentos', 'contas', 'iva', 'exercicios', 'reconciliacao?account=121', 'imobilizado',
+    // v0.11.2: ajuda também nos ecrãs de faturação e gestão
+    'painel', 'vendas', 'vendas/novo?type=FT', 'artigos', 'compras', 'dividas-fornecedores', 'pagamentos', 'efatura', 'estatisticas/racios']) {
+    await visit(`${c}/${p}`, '29-ajuda-' + p.split('?')[0].replace('/', '-'), '.help-btn');
   }
   await page.click('.help-btn');
   await page.click('.help-close');

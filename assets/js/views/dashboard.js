@@ -1,15 +1,32 @@
 // Painel de gestão: indicadores do ano até ao último mês com movimentos, séries mensais e atalhos.
 import { api } from '../api.js';
 import { state, go, cpath, setCrumbs } from '../main.js';
-import { barChart, hbars } from '../charts.js';
+import { barChart, hbars, pieChart } from '../charts.js';
 import { esc, money, MONTHS, pct, signClass } from '../util.js';
+
+/** Aviso sobre o uso por várias pessoas (pasta partilhada, rede local, gravações em simultâneo); fecha-se uma vez por browser. */
+const NOTICE_KEY = 'ideia.aviso-uso-partilhado.v2';
+function noticeDismissed() { try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } }
+function dismissNotice() { try { localStorage.setItem(NOTICE_KEY, '1'); } catch { /* sem armazenamento: volta a aparecer */ } }
+const sharedNotice = (remote) => `<div class="alert info" id="shared-notice" role="note">
+    <b>Uso por várias pessoas: o que deve saber</b>
+    <ul style="margin:6px 0 8px;padding-left:20px">
+      ${document.body.dataset.mode === 'servidor' ? '' : `<li><b>Não abra os dados numa pasta partilhada</b> (unidade de rede, Dropbox, OneDrive, Google Drive). Se dois computadores abrirem a mesma empresa ao mesmo tempo, o ficheiro pode estragar-se. Guarde cópias de segurança nessas pastas, mas trabalhe numa pasta deste computador.</li>`}
+      ${document.body.dataset.mode === 'servidor'
+        ? '<li><b>Instalação num servidor.</b> Cada pessoa entra com o seu utilizador e palavra-passe, sempre por HTTPS. Termine a sessão (menu do avatar, no canto superior direito) quando usar um computador partilhado.</li>'
+        : remote
+        ? '<li><b>Acesso pela rede ligado.</b> Outros computadores podem entrar neste programa. Use-o só numa rede de confiança e com utilizadores e palavras-passe ativos.</li>'
+        : '<li><b>Só este computador.</b> A versão para PC não aceita ligações de outros computadores da rede. Quem precisar de trabalhar noutro PC deve usar uma cópia de segurança, não o mesmo ficheiro em simultâneo.</li>'}
+      <li><b>Várias janelas ou utilizadores ao mesmo tempo</b> neste programa: as gravações são feitas uma de cada vez, sem perder dados. Se duas pessoas alterarem o mesmo rascunho, a segunda gravação é recusada com um aviso para recarregar; assim ninguém apaga sem saber o trabalho do outro.</li>
+    </ul>
+    <button type="button" id="shared-notice-ok">Percebi, não mostrar mais</button></div>`;
 
 const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: 'relatorios/dr', rl: 'relatorios/dr', mfl: 'relatorios/razao?account=1', iva: 'iva' };
 
 export async function render({ view }) {
   setCrumbs('Painel');
   const y = state.year;
-  const [d, costs, top, info, sales, items, buys, rec, rem] = await Promise.all([
+  const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold] = await Promise.all([
     api.get('stats.dashboard', { year: y }),
     api.get('stats.costs', { year: y }),
     api.get('stats.top', { year: y, kind: 'C', limit: 5 }),
@@ -19,6 +36,8 @@ export async function render({ view }) {
     api.get('purchases.summary', { year: y }),
     api.get('recurring.summary'),
     api.get('reminders.summary'),
+    api.get('stats.debts', { year: y }),
+    api.get('stats.sales', { year: y }),
   ]);
   // primeiros passos para quem começa a faturar: dados da empresa, artigos, primeira fatura
   const steps = [
@@ -31,6 +50,7 @@ export async function render({ view }) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Painel ${y}</h1><p class="muted">Acumulado de janeiro a ${MONTHS[d.to - 1].toLowerCase()}${d.has_previous ? `, comparado com o mesmo período de ${y - 1}` : ''}.</p></div>
       <div class="toolbar"><a class="btn primary" href="#/${cpath('vendas/novo?type=FT')}">Nova fatura</a><a class="btn" href="#/${cpath('vendas/novo?type=OR')}">Novo orçamento</a><a class="btn" href="#/${cpath('lancamento/novo')}">Novo lançamento</a></div></div>
+    ${noticeDismissed() ? '' : sharedNotice(Boolean(info.allow_remote))}
     ${pending.length ? `<div class="card"><h2>Primeiros passos</h2><ol class="steps">${steps.map(([done, label, href]) => `<li class="${done ? 'done' : ''}">${done ? '✓ ' : ''}<a href="#/${cpath(href)}">${esc(label)}</a></li>`).join('')}</ol></div>` : ''}
     ${sales.open ? `<div class="alert ${sales.overdue ? 'warn' : 'info'}">Tem ${money(sales.open)} por receber de clientes${sales.overdue ? `, dos quais <b>${money(sales.overdue)} vencidos</b>` : ''}. <a href="#/${cpath('dividas')}">Ver dívidas de clientes</a></div>` : ''}
     ${rec.periods ? `<div class="alert warn">Há <b>${rec.periods} fatura(s) de avenças</b> por gerar (${rec.due} avença(s)). <a href="#/${cpath('avencas')}">Gerar as faturas das avenças</a></div>` : ''}
@@ -46,6 +66,10 @@ export async function render({ view }) {
         <div class="value ${signClass(k.value)}">${money(k.value)}</div>
         <div class="delta muted">${k.change !== null ? `<span class="${k.change >= 0 ? 'pos' : 'neg'}">${k.change >= 0 ? '▲' : '▼'} ${pct(Math.abs(k.change))}</span> vs ${y - 1}` : esc(k.hint)}</div></div>`).join('')}</div>
     <div class="grid cols-2">
+      <div class="card"><h2>Dívidas em aberto <span class="muted small">saldos das contas 21 e 22 em ${y}</span></h2>${debtTiles(debts, sales, buys)}</div>
+      <div class="card"><h2>Produtos e serviços mais vendidos <a class="small" href="#/${cpath('estatisticas/vendas')}">detalhe</a></h2><div id="sold"></div></div>
+    </div>
+    <div class="grid cols-2">
       <div class="card"><h2>Vendas e gastos por mês <span class="muted small">clique numa barra para ver os lançamentos</span></h2><div id="ch-sales"></div></div>
       <div class="card"><h2>Meios financeiros no fim do mês</h2><div id="ch-cash"></div></div>
     </div>
@@ -60,6 +84,7 @@ export async function render({ view }) {
     </div></div>` : ''}
     <div class="card small muted">Margem bruta: <b>${pct(d.margin_pct)}</b> · Margem líquida: <b>${pct(d.net_margin_pct)}</b> · Indicadores calculados neste computador a partir dos lançamentos validados.</div>`;
 
+  view.querySelector('#shared-notice-ok')?.addEventListener('click', () => { dismissNotice(); view.querySelector('#shared-notice').remove(); });
   view.querySelectorAll('.kpi[data-href]').forEach((k) => { if (k.dataset.href) k.onclick = () => go(cpath(k.dataset.href)); });
   const cut = (arr) => arr.map((v, i) => (i < d.to ? v : null));
   const series = [
@@ -84,4 +109,36 @@ export async function render({ view }) {
   hbars(view.querySelector('#costs'), costs.groups.slice(0, 6).map((g) => ({ label: `${g.code} ${g.name}`, value: g.value, sub: pct(g.pct), code: g.code })),
     { onClick: (it) => go(cpath(`relatorios/razao?account=${it.code}`)) });
   hbars(view.querySelector('#top'), top.rows.map((r) => ({ label: r.name, value: r.value, sub: pct(r.pct) })));
+  const soldEl = view.querySelector('#sold');
+  const slices = topSold(sold.items);
+  if (slices.length) {
+    pieChart(soldEl, slices, { title: 'Produtos e serviços mais vendidos', centerLabel: `vendido em ${y}`, onClick: () => go(cpath('estatisticas/vendas')) });
+  } else {
+    soldEl.innerHTML = `<div class="empty">Ainda não há faturas emitidas em ${y}. <a href="#/${cpath('vendas/novo?type=FT')}">Emitir uma fatura</a></div>`;
+  }
+}
+
+/** Dívida atual: o que os clientes devem, o que se deve a fornecedores e a diferença (lançamentos validados). */
+function debtTiles(debts, sales, buys) {
+  const c = debts.clients, f = debts.suppliers;
+  const tile = (href, label, value, sub, hint, cls = '') => `<a class="debt-row" href="#/${cpath(href)}" title="${esc(hint)}">
+      <span><b>${label}</b><br><span class="small muted">${sub}</span></span><span class="value ${cls}">${money(value)}</span></a>`;
+  const clientSub = sales.overdue ? `<span class="neg">${money(sales.overdue)} vencidos</span>` : `${c.parties} cliente(s) com saldo`;
+  const supSub = buys.overdue ? `<span class="neg">${money(buys.overdue)} vencidos</span>` : (buys.week ? `${money(buys.week)} vencem em 7 dias` : `${f.parties} fornecedor(es) com saldo`);
+  const adv = (a, who) => (a ? ` Há ainda ${money(a)} de adiantamentos ${who}.` : '');
+  return `<div class="debts">
+    ${tile('dividas', 'Clientes devem à empresa', c.owed, clientSub, 'Soma dos saldos devedores dos clientes (conta 21).' + adv(c.advances, 'de clientes'))}
+    ${tile('dividas-fornecedores', 'A empresa deve a fornecedores', f.owed, supSub, 'Soma dos saldos credores dos fornecedores (conta 22).' + adv(f.advances, 'a fornecedores'))}
+    ${tile('relatorios/balancete', 'Diferença (receber − pagar)', debts.net, debts.net >= 0 ? 'a favor da empresa' : 'deve mais do que tem a receber', 'Dívida de clientes menos dívida a fornecedores.', signClass(debts.net))}
+  </div>`;
+}
+
+/** As 6 linhas de artigo com mais vendas (sem IVA) e o resto agrupado em "Outros", com cor fixa por posição. */
+function topSold(rows) {
+  const pos = rows.filter((r) => r.net > 0);
+  const kind = { P: 'produto', S: 'serviço' };
+  const out = pos.slice(0, 6).map((r, i) => ({ label: r.name, value: r.net, sub: kind[r.kind] || '', color: `var(--pie-${i + 1})` }));
+  const rest = pos.slice(6);
+  if (rest.length) out.push({ label: `Outros (${rest.length})`, value: rest.reduce((s, r) => s + r.net, 0), color: 'var(--pie-other)' });
+  return out;
 }

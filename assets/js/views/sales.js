@@ -137,7 +137,7 @@ async function renderList({ view, query }) {
       <div class="table-wrap"><table id="list"><caption class="sr-only">Documentos de venda</caption>
         <thead><tr>${selHead}<th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th class="num">Por receber</th><th>Estado</th></tr></thead>
         <tbody>${res.rows.map(rowHtml).join('') || `<tr><td colspan="7" class="empty">${filtered ? 'Nenhum documento com estes filtros.' : 'Ainda não há documentos. Comece por <b>Nova fatura</b> ou <b>Novo orçamento</b>.'}</td></tr>`}</tbody>
-      </table></div>${pager(res.total, res.offset, res.limit, 'documentos', { sizes: true })}</div>`;
+      </table></div>${pager(res.total, res.offset, res.limit, 'documentos', { sizes: true, bottom: true })}</div>`;
 
   const setQuery = (patch) => {
     const q = { ...f, ...patch };
@@ -246,7 +246,7 @@ async function renderEditor({ view, query }, doc) {
     <div class="card">
       <h2>Artigos</h2>
       <div class="table-wrap"><table class="lines sales-lines">
-        <thead><tr><th style="width:24%">Artigo</th><th>Descrição</th><th class="num" style="width:80px">Qtd.</th><th class="num" style="width:120px">Preço s/ IVA</th><th class="num" style="width:70px">Desc. %</th><th style="width:110px">IVA</th><th class="num" style="width:120px">Total</th><th></th></tr></thead>
+        <thead><tr><th style="width:24%">Artigo</th><th>Descrição</th><th class="num" style="width:80px">Qtd.</th><th class="num" style="width:120px">Preço s/ IVA</th><th class="num" style="width:70px">Desc. %</th><th style="width:110px">IVA</th><th class="num" style="width:120px">Total</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody id="lines"></tbody></table></div>
       <div class="toolbar" style="justify-content:space-between;margin-top:8px">
         <span class="toolbar"><button id="add-line">+ Acrescentar linha</button>${['FT', 'FR', 'TV'].includes(type) ? '<button id="add-advance">Deduzir adiantamento</button>' : ''}<a href="#/${cpath('artigos')}" class="small">Gerir artigos</a></span>
@@ -377,7 +377,7 @@ async function renderEditor({ view, query }, doc) {
     const m = modal({
       title: 'Deduzir adiantamento',
       body: `<p class="small muted">Escolha os adiantamentos a deduzir. É acrescentada uma linha de dedução (base e IVA) por adiantamento.</p>
-        <div class="table-wrap"><table><thead><tr><th></th><th>Documento</th><th>Data</th><th class="num">Por deduzir (sem IVA)</th></tr></thead><tbody>
+        <div class="table-wrap"><table><thead><tr><th><span class="sr-only">Selecionar</span></th><th>Documento</th><th>Data</th><th class="num">Por deduzir (sem IVA)</th></tr></thead><tbody>
         ${advs.map((a) => `<tr><td><input type="checkbox" data-adv="${a.id}" checked aria-label="Deduzir ${esc(a.doc_no)}"></td><td>${esc(a.doc_no)}</td><td>${fmtDate(a.date)}</td><td class="num">${money(a.remaining_net)}</td></tr>`).join('')}</tbody></table></div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Acrescentar', primary: true, onClick: (el) => {
         el.querySelectorAll('[data-adv]:checked').forEach((cb) => {
@@ -398,7 +398,7 @@ async function renderEditor({ view, query }, doc) {
     const c = custByLabel[h.customer];
     if (h.customer && !c) throw Object.assign(new Error('O cliente indicado não existe. Escolha da lista ou crie com "+ Novo".'), { user: true }); // aviso ao utilizador, não é erro da aplicação
     return {
-      id: doc?.id || null, type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null,
+      id: doc?.id || null, rev: doc?.rev || '', type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null,
       customer_name: h.customer_name || '', customer_nif: h.customer_nif || '', reference: h.reference, payment_method: h.payment_method || '', cash_account: h.cash_account || '', issue_reason: h.issue_reason || '',
       delivery_place: h.delivery_place || '', notes: view.querySelector('#notes').value, origin_id: doc?.origin_id || query.origin || null,
       fx_currency: h.fx_currency || '', fx_rate: h.fx_rate || '', is_advance: h.is_advance === true,
@@ -407,7 +407,9 @@ async function renderEditor({ view, query }, doc) {
     };
   };
   const save = async (issue) => {
-    return api.post('sales.save', payload(issue));
+    const r = await api.post('sales.save', payload(issue));
+    if (doc) doc.rev = r.rev; // continua no mesmo ecrã: a próxima gravação compara com esta versão
+    return r;
   };
   view.querySelector('#save').onclick = async () => {
     try { const r = await save(false); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('vendas/' + r.id)); } catch (e) { toast(e, 'bad'); }
@@ -444,7 +446,7 @@ function pickDoc({ title, intro, base, exclude = [], empty = 'Nenhum documento e
     title, wide: true,
     body: `<p class="small muted">${intro}</p>
       <div class="form"><label class="wide">Pesquisar<input id="pick-q" placeholder="N.º do documento, cliente ou NIF" autocomplete="off"></label></div>
-      <div class="table-wrap" style="margin-top:10px;max-height:50vh;overflow:auto" tabindex="0" role="region" aria-label="Documentos"><table><thead><tr><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th></th></tr></thead><tbody id="pick-rows"><tr><td colspan="5" class="loading">A carregar…</td></tr></tbody></table></div>`,
+      <div class="table-wrap" style="margin-top:10px;max-height:50vh;overflow:auto" tabindex="0" role="region" aria-label="Documentos"><table><thead><tr><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="pick-rows"><tr><td colspan="5" class="loading">A carregar…</td></tr></tbody></table></div>`,
     actions: [{ label: 'Cancelar' }],
   });
   const rows = m.el.querySelector('#pick-rows');
@@ -836,7 +838,7 @@ async function renderDebtors({ view, query }) {
     </form></div>
     <div class="print-head"><b>${esc(state.info.name)}</b> · Dívidas de clientes em ${fmtDate(r.as_of)}</div>
     <div class="card"><div class="table-wrap"><table id="debtors"><caption class="sr-only">Dívidas por cliente</caption>
-      <thead><tr><th>Cliente</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th>Último lembrete</th><th class="no-print"></th></tr></thead>
+      <thead><tr><th>Cliente</th><th class="num">Faturas</th>${BUCKETS.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total</th><th>Último lembrete</th><th class="no-print"><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${r.rows.map((x) => `<tr>
         <td>${x.third_party ? `<a href="#/${cpath('cliente/' + x.third_party)}"><b>${esc(x.customer)}</b></a>` : esc(x.customer)}${x.nif ? `<div class="small muted mono">${esc(x.nif)}</div>` : ''}</td>
         <td class="num">${x.docs}</td>
@@ -937,7 +939,7 @@ async function renderCustomer(ctx, id) {
   const box = view.querySelector('#tab');
   if (tab === 'dividas') {
     box.innerHTML = `<div class="card"><div class="table-wrap"><table id="t-open"><caption class="sr-only">Faturas por pagar</caption>
-      <thead><tr><th>Documento</th><th>Data</th><th>Vencimento</th><th class="num">Total</th><th class="num">Em dívida</th><th>Atraso</th><th class="no-print"></th></tr></thead>
+      <thead><tr><th>Documento</th><th>Data</th><th>Vencimento</th><th class="num">Total</th><th class="num">Em dívida</th><th>Atraso</th><th class="no-print"><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${c.open_docs.map((d) => `<tr><td><a href="#/${cpath(docPath + d.id)}">${esc(supplier ? d.supplier_doc || d.doc_no : d.doc_no)}</a></td><td>${fmtDate(d.date)}</td><td>${fmtDate(d.due_date)}</td>
         <td class="num">${money(d.total_cents)}</td><td class="num"><b>${money(d.open_cents)}</b></td>
         <td>${d.days_overdue > 0 ? `<span class="badge ${d.days_overdue > 90 ? 'bad' : 'warn'}">${d.days_overdue} dias</span>` : '<span class="badge">A vencer</span>'}</td>
@@ -1005,7 +1007,7 @@ async function familiesDialog(vats, onChange) {
   const m = modal({
     title: 'Tipos de artigo', wide: true,
     body: `<p class="muted small">Crie os seus próprios tipos de artigo (por exemplo Bebidas, Materiais de construção, Formação, Manutenção). Ao escolher o tipo num artigo novo, o IVA e a conta são preenchidos.</p>
-      <div class="table-wrap"><table><thead><tr><th>Tipo de artigo</th><th>Produtos ou serviços</th><th>IVA</th><th>Conta</th><th class="num">Artigos</th><th></th></tr></thead><tbody id="fam-rows"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Tipo de artigo</th><th>Produtos ou serviços</th><th>IVA</th><th>Conta</th><th class="num">Artigos</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="fam-rows"></tbody></table></div>
       <h3 style="margin-top:16px" id="fam-title">Novo tipo de artigo</h3>
       <div class="form" id="fam-form">
         <input type="hidden" name="id">

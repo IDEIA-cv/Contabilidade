@@ -100,12 +100,12 @@ async function pendentes(el, account, query, link) {
       <span class="muted small">Os movimentos contabilísticos anteriores consideram-se incluídos no saldo inicial do extrato.</span></div>
     <div class="grid cols-2">
       <div class="card"><h2>Extrato do banco <span class="muted small">${p.bank.length} por conciliar</span></h2><div class="table-wrap"><table id="tb-bank">
-        <thead><tr><th></th><th>Data</th><th>Descritivo</th><th class="num">Montante</th></tr></thead><tbody>
+        <thead><tr><th><span class="sr-only">Selecionar</span></th><th>Data</th><th>Descritivo</th><th class="num">Montante</th></tr></thead><tbody>
         ${p.bank.map((b) => `<tr><td><input type="checkbox" data-bank="${b.id}" data-amt="${b.amount_cents}" aria-label="Selecionar ${esc(b.description)} de ${fmtDate(b.date)}, ${money(b.amount_cents)}"></td><td>${fmtDate(b.date)}</td>
           <td>${esc(b.description)}${b.reference ? ` <span class="muted small">${esc(b.reference)}</span>` : ''}</td><td class="num ${signClass(b.amount_cents)}">${money(b.amount_cents)}</td></tr>`).join('')
           || '<tr><td colspan="4" class="empty">Tudo conciliado.</td></tr>'}</tbody></table></div></div>
       <div class="card"><h2>Contabilidade <span class="muted small">${p.ledger.length} por conciliar</span></h2><div class="table-wrap"><table id="tb-ledger">
-        <thead><tr><th></th><th>Data</th><th>Lançamento</th><th class="num">Montante</th></tr></thead><tbody>
+        <thead><tr><th><span class="sr-only">Selecionar</span></th><th>Data</th><th>Lançamento</th><th class="num">Montante</th></tr></thead><tbody>
         ${p.ledger.map((l) => `<tr><td><input type="checkbox" data-ledger="${l.id}" data-amt="${l.amount_cents}" aria-label="Selecionar ${esc(l.journal)} ${l.number} de ${fmtDate(l.date)}, ${money(l.amount_cents)}"></td><td>${fmtDate(l.date)}</td>
           <td><a href="#/${cpath('lancamento/' + l.entry_id)}">${esc(l.journal)} ${l.number}</a> ${esc(l.description)}${l.document ? ` <span class="muted small">${esc(l.document)}</span>` : ''}</td>
           <td class="num ${signClass(l.amount_cents)}">${money(l.amount_cents)}</td></tr>`).join('')
@@ -170,7 +170,7 @@ async function createEntryDialog(account, line, done) {
 async function conciliados(el, account, query, link) {
   const ms = await api.get('bank.matches', { account });
   el.innerHTML = `<div class="card"><h2>Conciliações <span class="muted small">últimas 100</span></h2><div class="table-wrap"><table>
-    <thead><tr><th>Extrato</th><th>Contabilidade</th><th class="num">Valor</th><th>Tipo</th><th></th></tr></thead><tbody>
+    <thead><tr><th>Extrato</th><th>Contabilidade</th><th class="num">Valor</th><th>Tipo</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
     ${ms.map((m) => `<tr><td>${m.bank.map((b) => `${fmtDate(b.date)} ${esc(b.description)}`).join('<br>')}</td>
       <td>${m.ledger.map((l) => `${fmtDate(l.date)} <a href="#/${cpath('lancamento/' + l.entry_id)}">${esc(l.journal)} ${l.number}</a> ${esc(l.description)}`).join('<br>')}</td>
       <td class="num">${money(m.bank.reduce((s, b) => s + Number(b.amount_cents), 0))}</td>
@@ -213,7 +213,7 @@ async function mapa(el, account, query, link) {
 async function extratos(el, account, query, link) {
   const st = await api.get('bank.statements', { account });
   el.innerHTML = `<div class="card"><h2>Extratos importados</h2><div class="table-wrap"><table>
-    <thead><tr><th>Importado em</th><th>Ficheiro</th><th>Período</th><th class="num">Movimentos</th><th class="num">Conciliados</th><th class="num">Saldo inicial</th><th></th></tr></thead><tbody>
+    <thead><tr><th>Importado em</th><th>Ficheiro</th><th>Período</th><th class="num">Movimentos</th><th class="num">Conciliados</th><th class="num">Saldo inicial</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
     ${st.map((s) => `<tr><td>${esc(s.imported_at)}</td><td>${esc(s.filename || '')}</td><td>${fmtDate(s.date_from)} a ${fmtDate(s.date_to)}</td><td class="num">${s.lines}</td><td class="num">${s.matched}</td>
       <td class="num">${s.opening_cents !== null ? money(s.opening_cents) : '—'}</td><td class="num"><button class="icon-btn small danger" data-del="${s.id}">apagar</button></td></tr>`).join('')
       || '<tr><td colspan="7" class="empty">Nenhum extrato importado.</td></tr>'}</tbody></table></div>

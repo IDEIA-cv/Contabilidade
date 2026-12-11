@@ -1,6 +1,6 @@
 # Documentação técnica — IDEIA Contabilidade
 
-Software de contabilidade open-source para empresas de Cabo Verde, que funciona **no computador do utilizador** (PC ou Mac, sem cloud), com a base de dados num único ficheiro portátil por empresa.
+Software de contabilidade open-source para empresas de Cabo Verde, que funciona **no computador do utilizador** (PC ou Mac, sem cloud) ou, desde a v0.12, num servidor próprio ([21](21-servidor.md)), com a base de dados num único ficheiro portátil por empresa.
 
 Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se está a chegar ao projeto.
 
@@ -26,6 +26,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 17 | [Utilizadores e perfis](17-utilizadores.md) | Acessos, perfis contabilista/colaborador/só leitura, autor na auditoria |
 | 18 | [Fiscalidade e pessoal](18-fiscalidade-e-pessoal.md) | Códigos de IVA, retenção, câmbio, adiantamentos, devoluções, salários, estimativa de IRPC, parâmetros fiscais |
 | 19 | [Envio de erros](19-envio-de-erros.md) | IdeiaBugCatcher: fila local, envio quando há internet, o que é (e não é) enviado, chave no pacote portátil |
+| 21 | [Servidor online](21-servidor.md) | Instalar em Apache/cPanel ou na nuvem: modo servidor, HTTPS, pasta de dados, primeiro contabilista, cópias por cron, nginx |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |
 

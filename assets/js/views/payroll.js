@@ -68,7 +68,7 @@ function itemsEditor(container, types, items) {
   const row = (it = {}) => `<tr><td><select name="item_id" aria-label="Tipo de abono">${opts(it.item_id)}</select><div class="small muted" data-flags>${flags(it.item_id)}</div></td>
     <td><input name="amount" class="num" style="width:9em" inputmode="decimal" aria-label="Valor do abono" value="${it.amount_cents !== undefined ? money(it.amount_cents) : ''}"></td>
     <td><button type="button" class="link-btn" data-rm aria-label="Retirar abono">Retirar</button></td></tr>`;
-  container.innerHTML = `<table class="compact"><thead><tr><th>Abono</th><th class="num">Valor mensal</th><th></th></tr></thead><tbody>${items.map(row).join('')}</tbody></table>
+  container.innerHTML = `<table class="compact"><thead><tr><th>Abono</th><th class="num">Valor mensal</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>${items.map(row).join('')}</tbody></table>
     <button type="button" class="link-btn" data-add>+ Acrescentar abono</button>`;
   const tbody = container.querySelector('tbody');
   const bind = () => tbody.querySelectorAll('tr').forEach((tr) => {
@@ -97,7 +97,7 @@ async function renderHome({ view }) {
     ${fp.min_wage_cents.value === null ? `<div class="alert info small">Indique o salário mínimo nacional em ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
     <div class="card" id="obligations"><h2>Obrigações do dia 15 <span class="muted small">${state.year}</span></h2>
       ${obligations.length ? `<div class="table-wrap"><table>
-        <thead><tr><th>Mês</th><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Mês</th><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${obligations.map((o, i) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + o.run_id)}">${MONTHS_FULL[o.month - 1]} ${o.year}</a></td><td>${esc(o.label)}</td>
           <td class="num">${money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
           <td>${o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : `<button class="link-btn" data-pay data-ob="${i}">Registar pagamento</button>`}</td></tr>`).join('')}</tbody></table></div>
@@ -109,14 +109,14 @@ async function renderHome({ view }) {
         <td class="num">${money(r.gross)}</td><td class="num">${money(r.net)}</td><td>${r.status === 'lancado' ? `<span class="badge good">Lançado</span>${r.payment_entry_id ? ' <span class="badge">Pago</span>' : ''}` : '<span class="badge warn">Rascunho</span>'}</td></tr>`).join('')
         || '<tr><td colspan="6" class="empty">Ainda não há processamentos neste exercício.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Trabalhadores</h2><div class="table-wrap"><table id="emps">
-      <thead><tr><th>Nome</th><th>NIF</th><th>INPS</th><th>Função</th><th class="num">Vencimento base</th><th class="num">Abonos fixos</th><th>IRPS</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Nome</th><th>NIF</th><th>INPS</th><th>Função</th><th class="num">Vencimento base</th><th class="num">Abonos fixos</th><th>IRPS</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${emps.map((e) => `<tr><td>${esc(e.name)}${warnBadge(e.warnings)}${warnList(e.warnings)}</td><td class="mono">${esc(e.nif || '')}</td><td class="mono">${esc(e.inps_number || '')}</td><td>${esc(e.role || '')}</td>
         <td class="num">${money(e.base_cents)}</td><td class="num" title="${esc(e.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(e.allowance_cents)}${e.items.length ? ` <span class="small muted">(${e.items.length})</span>` : ''}</td><td>${irpsLabel(e)}</td>
         <td>${Number(e.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td><td><button class="link-btn" data-edit="${e.id}">Alterar</button></td></tr>`).join('')
         || '<tr><td colspan="9" class="empty">Ainda não há trabalhadores.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Tipos de abono</h2>
       <p class="small muted">Indique para cada abono se conta para a base do INPS e do IRPS e se tem retenção autónoma (subsídios de férias e de Natal, prémios: o IRPS é calculado à parte, sem somar ao mês). Confirme a incidência com o contabilista.</p>
-      <div class="table-wrap"><table><thead><tr><th>Abono</th><th>INPS</th><th>IRPS</th><th>Retenção autónoma</th><th>Estado</th><th></th></tr></thead>
+      <div class="table-wrap"><table><thead><tr><th>Abono</th><th>INPS</th><th>IRPS</th><th>Retenção autónoma</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${types.map((t) => `<tr><td>${esc(t.name)}</td><td>${yes(t.inps)}</td><td>${yes(t.irps)}</td><td>${yes(t.irps_separate)}</td><td>${Number(t.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td>
         <td><button class="link-btn" data-admin data-item="${t.id}">Alterar</button></td></tr>`).join('')}</tbody></table></div>
       <div class="toolbar" style="margin-top:8px"><button id="new-item" data-admin>Novo tipo de abono</button></div></div>`;
@@ -216,7 +216,7 @@ async function renderRun({ view }, id) {
     ${!r.min_wage_set ? `<div class="alert info small">Indique o salário mínimo em <a href="#/${cpath('empresa')}">Parâmetros fiscais</a> para ser avisado de vencimentos abaixo dele.</div>` : ''}
     <div class="card"><div class="table-wrap"><table id="tbl">
       <thead><tr><th>Trabalhador</th><th class="num">Base</th><th class="num">Abonos</th><th class="num">Faltas</th><th class="num">Ilíquido</th>
-        <th class="num">Base INPS</th><th class="num">INPS trab.</th><th class="num">IRPS</th><th class="num">Outros desc.</th><th class="num">Líquido</th><th class="num">INPS entidade</th><th></th></tr></thead>
+        <th class="num">Base INPS</th><th class="num">INPS trab.</th><th class="num">IRPS</th><th class="num">Outros desc.</th><th class="num">Líquido</th><th class="num">INPS entidade</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}<div class="small muted mono" style="white-space:nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
         <td class="num">${cell(l, 'base')}</td>
         <td class="num" title="${esc(l.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(l.allowance_cents + Number(l.other_cents || 0))}<div class="small">${draft ? `<button class="link-btn" data-items="${l.id}" aria-label="Abonos de ${esc(l.name)}">${l.items.length ? `${l.items.length} abono${l.items.length > 1 ? 's' : ''}` : 'acrescentar'}</button>` : (l.items.length ? `<span class="muted">${l.items.length} abono${l.items.length > 1 ? 's' : ''}</span>` : '')}</div></td>
@@ -229,7 +229,7 @@ async function renderRun({ view }, id) {
       ${draft ? '<p class="small muted">Altere os valores e saia do campo para recalcular. O IRPS em branco é calculado (tabela de retenção ou taxa da ficha); os abonos com retenção autónoma são retidos à parte.</p>' : ''}
       <p class="small">${r.entry ? `Lançamento <a href="#/${cpath('lancamento/' + r.entry.id)}">${esc(r.entry.journal)}/${r.entry.number}</a>` : ''}${r.payment_entry ? ` · pagamento <a href="#/${cpath('lancamento/' + r.payment_entry.id)}">${esc(r.payment_entry.journal)}/${r.payment_entry.number}</a>` : ''}</p></div>
     <div class="card" id="run-obligations"><h2>Obrigações do dia 15</h2>
-      <div class="table-wrap"><table><thead><tr><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th></th></tr></thead>
+      <div class="table-wrap"><table><thead><tr><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${obRow(r.obligations.inps)}${obRow(r.obligations.irps)}</tbody></table></div>
       ${draft ? '<p class="small muted">Os pagamentos ficam disponíveis depois de lançar o processamento.</p>' : ''}</div>`;
 

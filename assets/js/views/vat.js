@@ -62,7 +62,7 @@ async function renderCodes(view) {
     <div class="page-head"><div><h1>Códigos de IVA</h1><p class="muted">Taxas usadas nas vendas, nas compras e nos lançamentos. O código vai para o SAF-T (até 10 letras ou algarismos). Confirme as taxas em vigor com o contabilista.</p></div>
       <div class="toolbar"><button class="primary" id="new" data-admin>Novo código</button></div></div>
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th class="num">Taxa</th><th>Compras</th><th>Conta</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th class="num">Taxa</th><th>Compras</th><th>Conta</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${codes.map((c) => `<tr><td class="mono">${esc(c.code)}</td><td>${esc(c.name)}</td><td>${KINDS[c.kind]}</td><td class="num">${(c.rate_bp / 100).toLocaleString('pt-PT')}%</td>
         <td class="small">${c.kind === 'dedutivel' ? [Number(c.reverse_charge) ? 'autoliquidação' : '', Number(c.deductible_bp) < 10000 ? (Number(c.deductible_bp) ? `${Number(c.deductible_bp) / 100}% dedutível` : 'não dedutível') : ''].filter(Boolean).join(' · ') || 'dedutível' : ''}</td>
         <td class="mono">${esc(c.account || '')}</td><td>${Number(c.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Desativado</span>'}${Number(c.used) ? ' <span class="small muted">usado</span>' : ''}</td>

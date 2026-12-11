@@ -38,7 +38,7 @@ Como funciona (`tools/portable/`):
 - Só escuta em `127.0.0.1`. No Mac e no Linux usa 4 processos (`PHP_CLI_SERVER_WORKERS`).
 - PHP incluído: Windows, a versão oficial de windows.php.net (8.3 NTS x64) com o runtime do Visual C++ ao lado; Mac e Linux, os binários estáticos do projeto static-php-cli (extensões "common").
 
-Os zips são montados pelo GitHub Actions (`.github/workflows/portatil.yml`): descarrega o PHP, verifica as extensões, corre os testes com esse PHP e testa o lançador. Localmente: `tools/portable/build.sh <pasta-php> dist`.
+Os zips são montados pelo GitHub Actions (`.github/workflows/portatil.yml`): descarrega o PHP, verifica as extensões, corre os testes com esse PHP e testa o lançador. Localmente: `tools/portable/build.sh <pasta-php> dist`. O mesmo script monta `IDEIA-Contabilidade-<versão>-servidor.zip` (só a aplicação, sem PHP nem lançadores) para instalar num servidor ([21-servidor](21-servidor.md)).
 
 Para usar o lançador com o PHP do sistema, a partir do repositório: `php tools/portable/launcher.php` (usa a pasta de dados do `config.php`).
 
@@ -54,6 +54,8 @@ Para usar o lançador com o PHP do sistema, a partir do repositório: `php tools
    ```
 
 3. Inicie o Apache no XAMPP e abra <http://localhost/contabilidade/>.
+
+As pastas internas (`data/`, `src/`, `database/`, `tests/`, `tools/`, `docs/`, `resources/`) têm um `.htaccess` que as fecha ao browser (v0.11.2). Os scripts de linha de comandos (`tools/bench.php`, `tools/seed-demo.php`, `tests/run.php`) também recusam ser chamados por um servidor web, mesmo que o Apache ignore os `.htaccess` (`AllowOverride None`).
 
 ## Opção B — XAMPP no Windows
 
@@ -73,14 +75,20 @@ Abra <http://127.0.0.1:8765/>.
 
 ## Configuração (`config.php`)
 
-Copie `config.sample.php` para `config.php` (este ficheiro não vai para o Git) e ajuste:
+Para instalar num servidor (Apache/cPanel, nuvem) veja [21-servidor](21-servidor.md).
+
+Crie `config.php` (este ficheiro não vai para o Git nem para os pacotes) só com as chaves que mudam; as restantes vêm de
+`config.sample.php` (desde a v0.12). As variáveis de ambiente `IDEIA_*` do servidor ganham a ambos.
 
 | Chave | Por omissão | Significado |
 |-------|-------------|-------------|
 | `data_dir` | `./data` | Pasta onde ficam os ficheiros `.ideia` das empresas |
 | `backup_dir` | `./data/backups` | Pasta das cópias de segurança |
 | `auto_backup` | `true` | Cópia automática diária ao abrir a empresa, só se houve alterações; mantém as 14 mais recentes (`<id>_<data>_auto.ideia`). As cópias manuais nunca são apagadas |
-| `allow_remote` | `false` | Se `false`, a API só responde a pedidos de `127.0.0.1`/`::1` |
+| `mode` | `local` | `servidor`: utilizadores, palavra-passe e HTTPS obrigatórios ([21-servidor](21-servidor.md)) |
+| `allow_remote` | `false` | Se `false`, a API só responde a pedidos de `127.0.0.1`/`::1`. Com `true` (rede local), quem entra de outro computador tem de ter utilizador |
+| `trusted_proxies` | `[]` | IPs do proxy à frente do PHP, para confiar em `X-Forwarded-For`/`-Proto` |
+| `setup_code` | `''` | Modo servidor: código do primeiro contabilista (vazio = gerado em `<dados>/codigo-instalacao.txt`) |
 | `currency` | `CVE` | Moeda (informativa nesta versão) |
 | `country` | `CV` | País |
 
@@ -88,7 +96,7 @@ Sem `config.php`, usam-se os valores por omissão.
 
 ## Segurança
 
-- `data/.htaccess` nega o acesso direto aos ficheiros das empresas pelo Apache.
+- O `.htaccess` da raiz (v0.12) só deixa abrir `index.php`, `api.php` e `assets/`; `data/.htaccess` e as outras pastas internas têm ainda o seu próprio `.htaccess`.
 - A API recusa pedidos que não venham da própria máquina (a não ser com `allow_remote`) e exige o cabeçalho `X-Requested-With: IDEIA` em todos os POST (proteção contra CSRF de outros sites abertos no browser).
 - **Não trabalhe com a pasta `data/` dentro de Google Drive, OneDrive ou Dropbox**: o SQLite pode corromper-se com sincronização a meio de uma escrita. Sincronize apenas as cópias de segurança.
 

@@ -1,0 +1,19 @@
+IDEIA Contabilidade — pacote para servidor (Apache / cPanel / nuvem)
+====================================================================
+
+Guia completo: contabilidade/docs/21-servidor.md (também no repositório).
+
+Resumo:
+1. Crie um subdomínio (ex.: contabilidade.empresa.cv) com HTTPS (Let's Encrypt / AutoSSL).
+2. Copie o CONTEÚDO da pasta "contabilidade" para a pasta pública do subdomínio.
+3. Crie a pasta de dados FORA da pasta pública (ex.: /home/conta/ideia-dados), com permissão de escrita para o PHP.
+4. Na pasta do site crie o ficheiro config.php com:
+       <?php return ['mode' => 'servidor', 'data_dir' => '/home/conta/ideia-dados'];
+   (o config.php não vem nos pacotes: as atualizações não o apagam. Em alternativa, use SetEnv IDEIA_MODE /
+   IDEIA_DATA_DIR na configuração do Apache.)
+5. Abra https://contabilidade.empresa.cv: crie o primeiro contabilista com o código de instalação que está
+   no ficheiro ideia-dados/codigo-instalacao.txt (criado quando a página abre pela primeira vez).
+6. Configure no cron a cópia diária: php .../tools/backup.php --dados=/home/conta/ideia-dados --destino=/home/conta/copias-ideia
+7. Em "Empresas", confirme que o diagnóstico não mostra avisos.
+
+Atualizar: substitua os ficheiros da aplicação, mantendo o config.php (os dados estão noutra pasta e não são tocados).
