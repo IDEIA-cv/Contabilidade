@@ -35,6 +35,8 @@ final class Payroll
         ['TURN', 'Subsídio de turno', 1, 1, 0],
         // v20: complemento da empresa nas baixas e na maternidade (arts. 211.º e 212.º); incidência a confirmar
         ['CBAI', 'Complemento de baixa (art. 211.º)', 1, 1, 0],
+        // v21: férias vencidas e proporcionais pagas na saída (art. 62.º); incidência a confirmar
+        ['FERC', 'Férias pagas na cessação (art. 62.º)', 1, 1, 0],
     ];
 
     /**
@@ -44,6 +46,7 @@ final class Payroll
     public const ITEM_DEFAULTS = [
         'HEXT' => ['prorate' => 0, 'hourly' => 0], 'PREM' => ['prorate' => 0, 'hourly' => 0], 'FER' => ['prorate' => 0, 'hourly' => 0], 'NAT' => ['prorate' => 0, 'hourly' => 0],
         'ISEN' => ['min_base_bp' => 2000], 'NOCT' => ['min_base_bp' => 2500], 'CBAI' => ['prorate' => 0, 'hourly' => 0],
+        'FERC' => ['prorate' => 0, 'hourly' => 0],
     ];
 
     /** Artigo do Código Laboral de cada mínimo legal, para os avisos. */

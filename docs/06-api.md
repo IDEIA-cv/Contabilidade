@@ -203,6 +203,13 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `payroll.pay` | POST | `id`, `date`, `payment_method`, `cash_account?` |
 | `payroll.payslip` | GET | `line` — recibo de vencimento (HTML) |
 | `payroll.attendance` | GET | `year`, `employee_id?` — faltas e horas extra do ano, tipos de ausência, acréscimos e avisos (v0.20) |
+| `payroll.leave` | GET | `year` — saldo de férias de cada trabalhador, períodos, 13.º mês proposto e acertos (v0.22) |
+| `payroll.leave_adjust` | POST | `employee_id`, `year`, `kind` (inicial, gozado, dinheiro, ajuste), `days`, `notes` — acerto do saldo; devolve o saldo |
+| `payroll.leave_adjust_delete` | POST | `id` |
+| `payroll.absence_swap` | POST | `id`, `swap` (1/0) — troca uma falta que desconta por férias (art. 191.º, até 1/3); devolve `runs` e `balance` |
+| `payroll.christmas` | POST | `id` (processamento em rascunho) — propõe o 13.º mês pela assiduidade (art. 206.º) |
+| `payroll.exit_leave` | POST | `id` (processamento em rascunho) — propõe as férias da saída de quem sai nesse mês (art. 62.º) |
+| `payroll.import_preview` / `payroll.import` | POST (multipart, admin) | `file` (.xlsx ou .csv), `year` (saldos de férias), `map?` (JSON campo → coluna) — pré-visualiza ou grava tudo ou nada |
 | `payroll.absence_save` | POST | `id?`, `employee_id`, `kind`, `date_from`, `date_to?`, `hours?` (parte do dia), `certificate?`, `inps_subsidy?`, `notes?` — divide por mês; devolve os processamentos em rascunho atualizados |
 | `payroll.overtime_save` | POST | `id?`, `employee_id`, `date`, `hours`, `night?`, `notes?` |
 | `payroll.absence_delete` / `payroll.overtime_delete` | POST | `id` (recusado se já entrou num processamento lançado) |

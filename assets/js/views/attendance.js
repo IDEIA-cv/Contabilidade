@@ -40,7 +40,7 @@ export async function render({ view }) {
   const missing = ['overtime_bp', 'overtime_rest_bp', 'night_bp'].filter((k) => d.labour[k] === null);
   view.innerHTML = `
     <div class="page-head"><div><h1>Faltas e horas extra</h1><p class="muted">Registe as ausências e as horas extra de cada trabalhador. Entram sozinhas no processamento do mês (em rascunho); as de um mês já lançado entram no mês seguinte como acerto. Valor-hora = retribuição × 12 ÷ (52 × horas semanais) (art. 210.º).</p></div>
-      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><a class="btn" href="#/${cpath('calendario/feriados')}">Feriados e dias de trabalho</a>
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><a class="btn" href="#/${cpath('pessoal/ferias')}">Férias</a><a class="btn" href="#/${cpath('calendario/feriados')}">Feriados e dias de trabalho</a>
         <button id="new-ot" data-new>Registar horas extra</button><button class="primary" id="new-abs" data-new>Registar ausência</button></div></div>
     ${missing.length ? `<div class="alert warn">Faltam os acréscimos das horas extra nos Parâmetros fiscais (${missing.length === 3 ? 'todos' : missing.length}). Sem eles, as horas extra registadas não entram no processamento. Use Pessoal → Configurar (passo "Horário e acréscimos").</div>` : ''}
     <p class="small muted">Em ${year}: ${d.labour.week_hours ?? 44} h por semana${d.labour.week_hours === null ? ' (valor legal por omissão)' : ''} · horas extra em dia de trabalho ${pctBp(d.labour.overtime_bp)} · descanso ou feriado ${pctBp(d.labour.overtime_rest_bp)} · nocturno ${pctBp(d.labour.night_bp)}.</p>
@@ -50,8 +50,8 @@ export async function render({ view }) {
       <thead><tr><th>Trabalhador</th><th>Tipo</th><th>Datas</th><th class="num">Dias / horas</th><th>Efeito</th><th>Processamento</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${d.absences.map((a) => `<tr><td>${esc(a.name)}</td><td>${esc(a.label)}<div class="small muted">${esc(a.article)}${a.kind === 'doenca' ? (Number(a.certificate) ? ' · com atestado' : ' · sem atestado') : ''}${a.inps_subsidy_cents !== null ? ' · subsídio INPS ' + money(a.inps_subsidy_cents) : ''}</div>${a.notes ? `<div class="small">${esc(a.notes)}</div>` : ''}</td>
         <td>${fmtDate(a.date_from)}${a.date_to !== a.date_from ? ' a ' + fmtDate(a.date_to) : ''}${a.excluded.length ? `<div class="small muted" title="${esc(a.excluded.map((x) => `${fmtDate(x.date)}: ${x.reason}`).join('\n'))}">${a.excluded.length} dia${a.excluded.length > 1 ? 's' : ''} sem trabalho não contado${a.excluded.length > 1 ? 's' : ''}</div>` : ''}</td>
-        <td class="num">${a.minutes !== null ? hm(Number(a.minutes)) : `${a.workdays} d`}</td><td>${PAY[a.pay] || ''}</td><td>${where(a)}</td>
-        <td style="white-space:nowrap">${a.locked ? '' : `<button class="link-btn" data-edit data-abs="${a.id}">Alterar</button> · <button class="link-btn" data-del data-dabs="${a.id}">Apagar</button>`}</td></tr>`).join('')
+        <td class="num">${a.minutes !== null ? hm(Number(a.minutes)) : `${a.workdays} d`}</td><td>${Number(a.leave_swap) ? '<span class="badge good" title="Trocada por dias de férias a pedido do trabalhador (art. 191.º): não desconta e tira os dias ao saldo de férias">Trocada por férias</span>' : PAY[a.pay] || ''}</td><td>${where(a)}</td>
+        <td style="white-space:nowrap">${a.locked ? '' : `<button class="link-btn" data-edit data-abs="${a.id}">Alterar</button> · <button class="link-btn" data-del data-dabs="${a.id}">Apagar</button>${a.pay === 'desconta' && a.minutes === null ? ` · <button class="link-btn" data-edit data-swap="${a.id}" data-on="${Number(a.leave_swap) ? 0 : 1}" title="A pedido do trabalhador, a falta não desconta e tira os dias às férias (até 1/3 das férias do ano, art. 191.º)">${Number(a.leave_swap) ? 'Desfazer troca' : 'Trocar por férias'}</button>` : ''}`}</td></tr>`).join('')
         || '<tr><td colspan="7" class="empty">Sem ausências registadas.</td></tr>'}</tbody></table></div>
       <p class="small muted">Descontam: faltas injustificadas (art. 190.º), assistência à família e autorizadas sem retribuição (art. 189.º), e as baixas e a licença de maternidade, que o INPS paga. * Quem paga a licença de paternidade ainda não está confirmado.</p></div>
     <div class="card"><h2>Horas extra de ${year}</h2><div class="table-wrap"><table id="ot">
@@ -119,6 +119,17 @@ export async function render({ view }) {
     if (!(await confirmDialog(`Apagar ${label}`, 'O registo é apagado e o processamento em rascunho do mês é atualizado.', 'Apagar'))) return;
     try { await api.post(what, { id }); toast('Registo apagado.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   };
+  view.querySelectorAll('[data-swap]').forEach((b) => {
+    b.onclick = async () => {
+      const on = b.dataset.on === '1';
+      if (on && !(await confirmDialog('Trocar por férias', 'A pedido do trabalhador, esta falta deixa de descontar na retribuição e os dias saem do saldo de férias do ano (no máximo 1/3 das férias, art. 191.º). Peça o pedido por escrito.', 'Trocar'))) return;
+      try {
+        const r = await api.post('payroll.absence_swap', { id: b.dataset.swap, swap: on ? 1 : 0 });
+        saved(r, on ? `Falta trocada por férias (saldo: ${r.balance.end} dias)` : 'Troca desfeita');
+        reload();
+      } catch (e) { toast(e, 'bad'); }
+    };
+  });
   view.querySelectorAll('[data-dabs]').forEach((b) => { b.onclick = del('payroll.absence_delete', b.dataset.dabs, 'ausência'); });
   view.querySelectorAll('[data-dot]').forEach((b) => { b.onclick = del('payroll.overtime_delete', b.dataset.dot, 'horas extra'); });
 }

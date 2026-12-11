@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 20;
+    public const SCHEMA_VERSION = 21;
 
     public PDO $pdo;
     public string $path;
@@ -269,6 +269,14 @@ final class Db
             $add('payroll_line_items', ['source' => 'TEXT', 'minutes' => 'INTEGER', 'hourly_cents' => 'INTEGER', 'uplift_bp' => 'INTEGER']);
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             Payroll::migrateV20($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 21) {
+            // v21: Pessoal fase B2: saldo de férias (acertos por trabalhador e ano) e faltas trocadas por férias (art. 191.º).
+            if (!in_array('leave_swap', array_column($this->all('PRAGMA table_info(employee_absences)'), 'name'), true)) {
+                $this->pdo->exec('ALTER TABLE employee_absences ADD COLUMN leave_swap INTEGER NOT NULL DEFAULT 0');
+            }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

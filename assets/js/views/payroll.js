@@ -17,9 +17,13 @@ export async function render(ctx) {
   if (ctx.params?.[0] === 'processamento' && ctx.params[1]) return renderRun(ctx, Number(ctx.params[1]));
   if (ctx.params?.[0] === 'simulador') return renderSimulator(ctx);
   if (ctx.params?.[0] === 'faltas') return (await import('./attendance.js')).render(ctx);
+  if (ctx.params?.[0] === 'ferias') return (await import('./leave.js')).render(ctx);
+  if (ctx.params?.[0] === 'importar') return (await import('./payroll-import.js')).render(ctx);
   return renderHome(ctx);
 }
 
+// passo "Horário e acréscimos" do assistente (v0.20) e férias (v0.22)
+const LABOUR_KEYS = ['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp', 'leave_days', 'leave_max_days'];
 const pct = (bp) => (Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + '%';
 const yes = (v) => (Number(v) ? 'Sim' : 'Não');
 const STATUS = {
@@ -113,7 +117,7 @@ async function renderHome({ view }) {
   const open = obligations.filter((o) => o.status !== 'pago');
   view.innerHTML = `
     <div class="page-head"><div><h1>Pessoal</h1><p class="muted">Trabalhadores e processamento mensal de salários: INPS pelas taxas e IRPS pela tabela de retenção dos Parâmetros fiscais (ou por uma taxa fixa na ficha). INPS e IRPS do mês entregam-se até ao dia 15 do mês seguinte.</p></div>
-      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/faltas')}">Faltas e horas extra</a><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal/faltas')}">Faltas e horas extra</a><a class="btn" href="#/${cpath('pessoal/ferias')}">Férias e 13.º mês</a><a class="btn" href="#/${cpath('pessoal/simulador')}">Simulador de custo</a>${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<a class="btn" href="#/${cpath('pessoal/importar')}" data-admin title="Trabalhadores e saldos de férias de uma folha de Excel ou CSV">Importar</a><button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
     ${setup.needed && !setup.can_save ? '<div class="alert warn">Os parâmetros fiscais do Pessoal (taxas de INPS e tabela de IRPS) ainda não estão configurados. Peça ao administrador para configurar os parâmetros.</div>' : ''}
     ${missingInps.length && setup.can_save ? `<div class="alert warn">Defina primeiro ${setup.rempe ? 'a taxa de INPS do trabalhador' : 'as taxas de INPS (trabalhador e entidade)'} com ${params}.</div>` : ''}
     ${setup.rempe ? '<div class="alert info small">Empresa no REMPE: o INPS da entidade empregadora está incluído no Tributo Especial Unificado (art. 24.º da Lei n.º 70/VIII/2014). Os processamentos só calculam a parte do trabalhador e a retenção de IRPS.</div>' : ''}
@@ -263,7 +267,7 @@ async function renderRun({ view }, id) {
     <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge">Pago</span>' : ''}
       <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${Number(r.inps_employer_bp) === 0 && state.info?.regime === 'rempe' ? '0% (incluído no TEU)' : pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button><button id="slips">Recibos (todos)</button><button id="transfers">Transferências bancárias</button>
-        ${draft ? '<button id="sync" data-edit title="Volta a ler as faltas e horas extra registadas">Atualizar faltas e horas</button><button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
+        ${draft && r.lines.some((l) => l.end_date && l.end_date.slice(0, 7) === `${r.year}-${String(r.month).padStart(2, '0')}`) ? '<button id="exit-leave" data-edit title="Férias vencidas e não gozadas e proporcionais do ano de quem sai neste mês (art. 62.º)">Propor férias da saída</button>' : ''}${draft ? '<button id="christmas" data-edit title="Põe no abono Subsídio de Natal o 13.º mês de cada trabalhador pela assiduidade dos 12 meses (art. 206.º). Só se a empresa o paga.">Propor 13.º mês</button><button id="sync" data-edit title="Volta a ler as faltas e horas extra registadas">Atualizar faltas e horas</button><button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
         ${!draft && !r.payment_entry ? '<button id="unpost" class="danger" data-undo>Anular lançamento</button><button class="primary" id="pay" data-pay>Registar pagamento</button>' : ''}</div></div>
     ${warned.length ? `<div class="alert warn" id="warnings"><b>${r.warnings_count} aviso${r.warnings_count > 1 ? 's' : ''}</b> (não impedem o lançamento):<br>${warned.map((l) => `${esc(l.name)}: ${l.warnings.map(esc).join(' ')}`).join('<br>')}</div>` : ''}
     ${!r.min_wage_set ? `<div class="alert info small">Indique o salário mínimo em <a href="#/${cpath('empresa')}">Parâmetros fiscais</a> para ser avisado de vencimentos abaixo dele.</div>` : ''}
@@ -364,6 +368,33 @@ async function renderRun({ view }, id) {
         `transferencias_${r.year}_${String(r.month).padStart(2, '0')}.xlsx`, { sheet: 'Transferências', title: `${state.info.name} · Transferências dos salários de ${label}` });
     }
   };
+  view.querySelector('#exit-leave')?.addEventListener('click', async () => {
+    if (!(await confirmDialog('Propor férias da saída', 'A quem sai neste mês, o abono "Férias pagas na cessação" passa a ter as férias vencidas e não gozadas e as proporcionais do ano (art. 62.º), ao valor de um dia de trabalho (art. 55.º). Substitui o valor que lá estiver; pode alterá-lo depois. Regra a confirmar com o contabilista.', 'Propor'))) return;
+    try {
+      const x = await api.post('payroll.exit_leave', { id });
+      modal({
+        title: 'Férias da saída propostas',
+        body: `<div class="table-wrap"><table><thead><tr><th>Trabalhador</th><th>Saída</th><th class="num">Vencidas por gozar</th><th class="num">Proporcionais</th><th class="num">Valor do dia</th><th class="num">Valor</th></tr></thead>
+          <tbody>${x.proposals.map((p) => `<tr><td>${esc(p.name)}</td><td>${fmtDate(p.end_date)}</td><td class="num">${p.available}</td><td class="num">${p.proportional}</td><td class="num">${money(p.day_cents)}</td><td class="num">${money(p.amount_cents)}</td></tr>`).join('')}</tbody></table></div>`,
+        actions: [{ label: 'Fechar', primary: true }],
+      });
+      reload();
+    } catch (e) { toast(e, 'bad'); }
+  });
+  view.querySelector('#christmas')?.addEventListener('click', async () => {
+    if (!(await confirmDialog('Propor 13.º mês', 'Em cada trabalhador, o abono "Subsídio de Natal" passa ao valor pela assiduidade dos 12 meses até ao fim deste mês (art. 206.º: até 3 faltas 100%, 4 a 6 75%, 7 a 10 50%, mais de 10 nada; injustificadas a dobrar). Substitui o valor que lá estiver; pode alterá-lo depois. O 13.º mês não é obrigatório.', 'Propor'))) return;
+    try {
+      const c = await api.post('payroll.christmas', { id });
+      modal({
+        title: '13.º mês proposto',
+        body: `<div class="table-wrap"><table><thead><tr><th>Trabalhador</th><th class="num">Faltas que contam</th><th class="num">Percentagem</th><th class="num">Valor</th></tr></thead>
+          <tbody>${c.proposals.map((p) => `<tr><td>${esc(p.name)}</td><td class="num">${Number(p.absences).toLocaleString('pt-PT')}</td><td class="num">${pct(p.percent_bp)}</td><td class="num">${money(p.amount_cents)}</td></tr>`).join('')}</tbody></table></div>
+          <p class="small muted">O detalhe está em <a href="#/${cpath('pessoal/ferias')}">Férias e 13.º mês</a>. O IRPS do subsídio é retido à parte.</p>`,
+        actions: [{ label: 'Fechar', primary: true }],
+      });
+      reload();
+    } catch (e) { toast(e, 'bad'); }
+  });
   view.querySelector('#sync')?.addEventListener('click', async () => {
     try { await api.post('payroll.sync', { id }); toast('Faltas e horas extra atualizadas.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   });
@@ -447,9 +478,9 @@ async function setupWizard(fp, after) {
     { title: 'Salário mínimo', html: `<p>Serve para avisar de vencimentos abaixo do mínimo (proporcional às horas em tempo parcial).</p><div class="form">
         <label>${esc(fp.min_wage_cents.label)}<input name="min_wage_cents" class="num" inputmode="decimal" value="${fp.min_wage_cents.value !== null ? money(fp.min_wage_cents.value) : ''}" placeholder="por definir"></label></div>`,
       keys: ['min_wage_cents'] },
-    { title: 'Horário e acréscimos', html: `<p>Servem para o valor-hora (faltas) e para as horas extra (Código Laboral). São mínimos legais: a convenção coletiva ou o contrato podem dar mais.</p><div class="form">
-        ${['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp'].map((k) => (fp[k] ? `<label>${esc(fp[k].label)}${fp[k].type === 'rate' ? ' (%)' : ''}<input name="${k}" class="num" inputmode="decimal" value="${fp[k].value === null ? '' : (fp[k].type === 'rate' ? rate(k) : fp[k].value)}" placeholder="por definir"></label>` : '')).join('')}</div>`,
-      keys: ['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp'] },
+    { title: 'Horário e acréscimos', html: `<p>Servem para o valor-hora (faltas), para as horas extra e para o saldo de férias (Código Laboral). São mínimos legais: a convenção coletiva ou o contrato podem dar mais.</p><div class="form">
+        ${LABOUR_KEYS.map((k) => (fp[k] ? `<label>${esc(fp[k].label)}${fp[k].type === 'rate' ? ' (%)' : ''}<input name="${k}" class="num" inputmode="decimal" value="${fp[k].value === null ? '' : (fp[k].type === 'rate' ? rate(k) : fp[k].value)}" placeholder="por definir"></label>` : '')).join('')}</div>`,
+      keys: LABOUR_KEYS },
     { title: 'Feriados', html: `<p>Os feriados contam para os prazos legais (salários, INPS e IRPS) e para os dias de falta. O Código Laboral não os fixa: a lista sugerida tem de ser confirmada no diploma em vigor.</p>
         <div id="wz-hol" class="small muted">A carregar…</div>`, keys: [] },
     { title: 'Resumo', html: '<div id="wz-summary"></div>', keys: [] },
@@ -482,7 +513,7 @@ async function setupWizard(fp, after) {
       ${row(fp.inps_employee_bp.label, v.inps_employee_bp && v.inps_employee_bp + '%')}${row(fp.inps_employer_bp.label, v.inps_employer_bp && v.inps_employer_bp + '%')}
       ${row(fp.irps_table.label, t && t.brackets.filter((b) => b.rate).map((b) => `${b.rate}%${b.upto ? ' até ' + b.upto : ''}`).join(' · '))}
       ${row(fp.min_wage_cents.label, v.min_wage_cents)}
-      ${['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp'].filter((k) => fp[k]).map((k) => row(fp[k].label, v[k] && v[k] + (fp[k].type === 'rate' ? '%' : ' h'))).join('')}
+      ${LABOUR_KEYS.filter((k) => fp[k]).map((k) => row(fp[k].label, v[k] && v[k] + (fp[k].type === 'rate' ? '%' : k === 'work_week_hours' ? ' h' : ' dias'))).join('')}
       ${row(`Feriados de ${holYear}`, hol ? (hol.missing.length ? (el.querySelector('#wz-hol-fill')?.checked ? `${hol.missing.length} a gravar` : 'não gravar agora') : `${hol.holidays.length} gravados`) : '')}</tbody></table>
       <p class="small muted">Os valores valem desde já e ficam no histórico das regras fiscais (Empresa e cópias → Parâmetros fiscais).</p>`;
   };
