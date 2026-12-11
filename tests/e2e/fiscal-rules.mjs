@@ -61,26 +61,31 @@ await page.click('.modal footer button.primary');
 await page.waitForFunction(() => document.querySelectorAll('#fiscal-rules tbody tr').length && ![...document.querySelectorAll('#fiscal-rules tbody tr')].some((tr) => tr.innerText.includes('01/01/2026')));
 check((await api('fiscal.params', { date: '2026-06-01' })).inps_employee_bp?.value === 850, 'apagar: a regra anterior volta a valer');
 
-// 2. Códigos de IVA: nova taxa a partir de 20/12/2025 para o NOR
-await goto(`${c}/iva/codigos`, '[data-rate="NOR"]');
-await page.click('[data-rate="NOR"]');
-await page.fill('.modal [name=rate]', '16');
+// 2. Códigos de IVA: código próprio do teste (os outros testes podem ter usado o NOR em qualquer data de 2025),
+//    nova taxa a partir de 20/12/2025
+const made = await api('vat.code_save', {}, { new: '1', code: 'E2E10', name: 'Teste E2E 10%', kind: 'liquidado', rate: '10', account: '2433' });
+check(made.code === 'E2E10', 'código de teste criado');
+await goto(`${c}/iva/codigos`, '[data-rate="E2E10"]');
+await page.click('[data-rate="E2E10"]');
+await page.fill('.modal [name=rate]', '12');
 await page.fill('.modal [name=from]', '2025-12-20');
-await page.fill('.modal [name=new_code]', 'NOR16');
+await page.fill('.modal [name=new_code]', 'E2E12');
 await shot('nova-taxa');
 await page.click('.modal footer button.primary');
-await page.waitForSelector('tr:has-text("NOR16")');
-const nor = await page.locator('tbody tr:has(td.mono:text-is("NOR"))').innerText();
-const nor16 = await page.locator('tbody tr:has(td.mono:text-is("NOR16"))').innerText();
-check(nor.includes('até 19/12/2025'), 'NOR em vigor até 19/12/2025');
-check(nor16.includes('desde 20/12/2025') && nor16.includes('16%'), 'NOR16 desde 20/12/2025');
+await page.waitForSelector('tr:has-text("E2E12")');
+const oldRow = await page.locator('tbody tr:has(td.mono:text-is("E2E10"))').innerText();
+const newRow = await page.locator('tbody tr:has(td.mono:text-is("E2E12"))').innerText();
+check(oldRow.includes('até 19/12/2025'), 'código antigo em vigor até 19/12/2025');
+check(newRow.includes('desde 20/12/2025') && newRow.includes('12%'), 'código novo desde 20/12/2025');
 await shot('codigos');
 const cli = (await api('thirdparties.list')).find((t) => String(t.kind).includes('C'))?.id;
 const line = (code) => [{ description: 'Serviço E2E', price: '100', vat_code: code }];
-const bad = await api('sales.save', {}, { type: 'FT', date: '2025-12-21', third_party: cli, lines: line('NOR') });
-check(String(bad.error || '').includes('Use o código NOR16'), 'fatura de dezembro com o código antigo recusada com o código a usar');
-const ok = await api('sales.save', {}, { type: 'FT', date: '2025-12-21', third_party: cli, lines: line('NOR16') });
-check(ok.total_cents === 11600, 'fatura de dezembro com 16%');
+const bad = await api('sales.save', {}, { type: 'FT', date: '2025-12-21', third_party: cli, lines: line('E2E10') });
+check(String(bad.error || '').includes('Use o código E2E12'), 'fatura depois da data com o código antigo recusada com o código a usar');
+const early = await api('sales.save', {}, { type: 'FT', date: '2025-12-19', third_party: cli, lines: line('E2E12') });
+check(String(early.error || '').includes('Use o código E2E10'), 'fatura antes da data com o código novo recusada');
+const ok = await api('sales.save', {}, { type: 'FT', date: '2025-12-21', third_party: cli, lines: line('E2E12') });
+check(ok.total_cents === 11200, 'fatura de 21/12 com 12%');
 
 check(errors.length === 0, 'sem erros na consola');
 await browser.close();
