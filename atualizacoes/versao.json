@@ -1,15 +1,15 @@
 {
-  "versao": "0.20.0",
+  "versao": "0.21.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Pessoal conforme o Código Laboral (fase B1): feriados com histórico, dias de trabalho da empresa, registo de faltas e horas extra calculadas pelo valor-hora, baixas com complemento e prazos com os feriados.",
+  "resumo": "Prestação de contas: Balanço com o ano anterior, Anexo, relatório de gestão e modelo de ata, prontos a imprimir e assinar.",
   "novidades": [
-    "Novo ecrã \"Faltas e horas extra\" (Pessoal): ausências por tipo (art. 186.º, licenças parentais) e horas extra com o tipo de dia do calendário; entram sozinhas no processamento do mês",
-    "Faltas e horas extra calculadas pelo valor-hora do art. 210.º (retribuição × 12 ÷ (52 × horas semanais)), com os acréscimos de 35%, 100% e 25% (a confirmar nos Parâmetros fiscais)",
-    "Baixa por doença: a empresa paga os 3 primeiros dias (até 15 por ano) e o complemento do subsídio do INPS nos primeiros 90 dias (art. 211.º)",
-    "Novo ecrã \"Feriados e dias de trabalho\" (Calendário): feriados com histórico, lista sugerida gravada só a pedido, dias da semana em que a empresa trabalha e feriados em que não fecha",
-    "Prazos dos salários, do INPS e do IRPS contam os feriados gravados e ficam guardados ao lançar; uma falta registada depois de lançar entra no mês seguinte como acerto",
-    "Assistente do Pessoal com os passos \"Horário e acréscimos\" e \"Feriados\"; avisos dos limites das horas extra (art. 161.º) e das faltas"
+    "Balanço com a coluna do ano anterior (N-1) quando esse exercício existe",
+    "Novo ecrã \"Prestação de contas\" (Dados e configuração, ou \"Preparar\" na lista de exercícios): gerência ou administração com cargos e datas, textos do Anexo e do relatório de gestão",
+    "Pacote de contas para imprimir: capa, Balanço, Demonstração de Resultados, Anexo com notas preenchidas pelo programa, relatório de gestão com os pontos do art. 72.º, data e assinaturas",
+    "Modelo de ata de aprovação das contas e da aplicação de resultados, ou decisão do sócio único nas sociedades unipessoais",
+    "Remuneração dos membros da gerência no Anexo, ligada à ficha do trabalhador (só para quem tem acesso aos salários)",
+    "O antigo relatório de gestão passa a chamar-se \"Relatório de atividade (indicadores)\""
   ],
   "minima_correta": {},
   "etapas_dias": 0

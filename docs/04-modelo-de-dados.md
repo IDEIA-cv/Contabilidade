@@ -18,7 +18,7 @@ budgets (account, year, month)     meta (chave/valor)     audit_log     import_l
 
 ### `meta`
 Chave/valor da empresa: `app` (= `ideia-contabilidade`, usado para reconhecer ficheiros no restauro), `schema_version`, `company_name`, `company_nif`, `company_address`, `company_city`, `tax_regime` (`contabilidade_organizada` ou `rempe`: o regime de hoje), `regime_history` (v0.17: JSON `[{from, regime, category, by, at}]`, o regime com data; ver [docs/26](26-rempe.md)), `custom_indicators` (JSON com as fórmulas próprias), `created_at`.
-Desde a v0.16 (sem mudar o esquema), dados legais para as menções obrigatórias ([análise do CC e do CSC](25-codigo-comercial-sociedades.md)): `company_legal_form` (`lda`, `unipessoal`, `sa`, `ei`, `ace`, `outra`), `company_capital_cents`, `company_capital_paid_cents`, `company_registry_no`, `company_registry_office`, `company_establishment`, `company_liquidation` (data), `company_supervision` (`1` = tem conselho fiscal, fiscal único ou auditor) e `contas_anuais` (JSON `{ano: {approved, minutes, deposited}}`).
+Desde a v0.16 (sem mudar o esquema), dados legais para as menções obrigatórias ([análise do CC e do CSC](25-codigo-comercial-sociedades.md)): `company_legal_form` (`lda`, `unipessoal`, `sa`, `ei`, `ace`, `outra`), `company_capital_cents`, `company_capital_paid_cents`, `company_registry_no`, `company_registry_office`, `company_establishment`, `company_liquidation` (data), `company_supervision` (`1` = tem conselho fiscal, fiscal único ou auditor) e `contas_anuais` (JSON `{ano: {approved, minutes, deposited}}`). Desde a v0.21: `company_managers` (JSON, lista de {name, role, since, until, employee_id}) e `contas_textos` (JSON `{ano: {chave: texto, absent: {nome: razão}}}`).
 
 ### Sócios e aplicação de resultados (v19)
 

@@ -67,7 +67,7 @@ await page.fill('.modal [name=name]', 'Carla Teste');
 await page.fill('.modal [name=nominal]', '50');
 await page.click('.modal button.primary');
 await page.waitForSelector('.modal', { state: 'detached' });
-await page.waitForSelector('.alert.warn');
+await page.waitForSelector('.alert.warn:has-text("inferior ao mínimo")', { timeout: 10000 }).catch(() => {});
 const warns = await page.locator('.alert.warn').allInnerTexts();
 if (!warns.some((w) => w.includes('inferior ao mínimo'))) fail(`sem aviso da quota mínima: ${warns.join(' | ')}`); else ok('aviso da quota mínima (art. 185.º)');
 const carla = (await api('partners.list', { c: COMPANY })).data.partners.find((p) => p.name === 'Carla Teste');

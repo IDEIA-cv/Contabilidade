@@ -65,6 +65,11 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | `capital.sync` | POST (admin) | `year`: o capital social e realizado dos dados legais passam a ser os da contabilidade |
 | `profits.preview` | GET | `year` (fechado, com o seguinte aberto): lucro, prejuízos cobertos, reserva legal mínima, distribuível, limites dos arts. 40.º e 254.º, dividendo mínimo e proposta |
 | `profits.post` / `profits.undo` | POST (admin) | `year`, `date`, `minutes`, `legal_reserve`, `other_reserves`, `dividends`, `below_min_reason?` / `year`, `date?`: regista a aplicação (lançamento 56 → 551/552/264) ou anula-a por estorno |
+| `contas.get` | GET | `year`: textos do Anexo e do relatório de gestão (com títulos e textos por omissão), estado (`closed`, `society`, `missing`), gerência, cargos e trabalhadores (v0.21) |
+| `contas.save` | POST (admin) | `year`, `texts` (objeto chave → texto, até 8000 caracteres; `absent` = {nome: razão}) |
+| `company.managers` | POST (admin) | `managers`: lista de {`name`, `role`, `since`, `until?`, `employee_id?`} |
+| `contas.print` | GET | `year`: pacote de contas em HTML para imprimir (`contas-ANO.html`) |
+| `contas.minutes` | GET | `year`: modelo de ata em HTML (`ata-contas-ANO.html`); só sociedades |
 | `years.accounts` | POST (admin) | `year`, `approved?`, `minutes?`, `deposited?` (datas vazias limpam): regista a aprovação e o depósito das contas anuais (v0.16); tira o prazo do Calendário |
 
 ## Lançamentos
@@ -242,7 +247,7 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `reports.trial` | GET | `year`, `from`, `to`, `level?` |
 | `reports.ledger` | GET | `account`, `year`, `from`, `to` |
 | `reports.journal` | GET | `year`, `from`, `to`, `journal?` |
-| `reports.balance` | GET | `year`, `to` |
+| `reports.balance` | GET | `year`, `to`; desde a v0.21 devolve também `previous` (Balanço do exercício anterior, se existir) |
 | `reports.income` | GET | `year`, `from`, `to` (inclui `previous` se existir o ano anterior) |
 | `vat.settlement` | GET | `year`, `from`, `to` |
 | `vat.post` | POST | `year`, `from`, `to` |

@@ -5,7 +5,7 @@ import { barChart, hbars } from '../charts.js';
 import { esc, money, pct, MONTHS, MONTHS_FULL, signClass, toast, modal, tableToCsv, fmtDate, monthOptions } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 
-const TABS = [['racios', 'Rácios'], ['vendas', 'Vendas e artigos'], ['compras', 'Compras'], ['prazos', 'Prazos de pagamento'], ['gastos', 'Gastos'], ['terceiros', 'Clientes e fornecedores'], ['orcamento', 'Orçamento'], ['previsao', 'Previsão'], ['indicadores', 'Indicadores próprios'], ['relatorio', 'Relatório de gestão']];
+const TABS = [['racios', 'Rácios'], ['vendas', 'Vendas e artigos'], ['compras', 'Compras'], ['prazos', 'Prazos de pagamento'], ['gastos', 'Gastos'], ['terceiros', 'Clientes e fornecedores'], ['orcamento', 'Orçamento'], ['previsao', 'Previsão'], ['indicadores', 'Indicadores próprios'], ['relatorio', 'Relatório de atividade']];
 
 export async function render({ view, params, query = {} }) {
   const tab = params[0] || 'racios';
@@ -147,7 +147,7 @@ async function relatorio(el) {
   const to = d.to;
   const cut = (arr) => arr.map((v, i) => (i < to ? v : null));
   el.innerHTML = `<div class="toolbar no-print" style="margin-bottom:12px"><button class="primary ro-ok" data-print>Imprimir / guardar em PDF</button></div>
-    <div class="card"><h2>Relatório de gestão · ${esc(state.info.name)}</h2>
+    <div class="card"><h2>Relatório de atividade (indicadores) · ${esc(state.info.name)}</h2><p class="small muted">Para o relatório de gestão legal (art. 72.º do Código das Sociedades Comerciais), use Dados e configuração → Prestação de contas.</p>
       <p class="small">${esc(state.info.identity || `NIF ${state.info.nif || '—'}`)}</p>
       <p class="muted">Janeiro a ${MONTHS_FULL[to - 1].toLowerCase()} de ${y} · gerado em ${fmtDate(new Date().toISOString())}</p>
       <div class="kpis">${d.kpis.map((k) => `<div class="kpi"><div class="label">${esc(k.label)}</div><div class="value ${signClass(k.value)}">${money(k.value)}</div><div class="delta muted">${k.change !== null ? `${k.change >= 0 ? '▲' : '▼'} ${pct(Math.abs(k.change))} vs ${y - 1}` : ''}</div></div>`).join('')}</div>

@@ -16,24 +16,6 @@ use Ideia\Reminders;
 use Ideia\Sales;
 use Ideia\SalesPrint;
 
-/** Dados legais completos de uma Lda (capital 1.000.000, metade realizada). */
-function legalLda(\Ideia\Db $db): void
-{
-    $db->setMeta('company_name', 'Construções Atlântico, Lda');
-    $db->setMeta('company_address', 'Avenida Cidade de Lisboa');
-    $db->setMeta('company_city', 'Praia');
-    Company::saveLegal($db, ['legal_form' => 'lda', 'capital' => '1 000 000', 'capital_paid' => '500 000,00', 'registry_no' => '1234/2019', 'registry_office' => 'Praia']);
-}
-
-/** Confirma as regras do pacote cv-sociedades-2019 (limites do CSC) nesta empresa. */
-function confirmSociedadesPack(\Ideia\Db $db): void
-{
-    foreach (FiscalParams::pendingRules($db) as $r) {
-        if ($r['pack'] === 'cv-sociedades-2019') {
-            FiscalParams::decideRule($db, $r['id'], true);
-        }
-    }
-}
 
 return [
     'dados legais: bloco de identificação, menções em falta e avisos da firma' => function () {

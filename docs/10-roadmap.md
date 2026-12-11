@@ -215,3 +215,13 @@ Fase B1 e ponto 1 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md), es
 - Assistente do Pessoal com os passos "Horário e acréscimos" e "Feriados".
 - Próximo no Pessoal: fase B2 (saldo de férias e 13.º mês).
 
+## Feito — versão 0.21.0 (Código Comercial e das Sociedades, fase 3: prestação de contas)
+
+Fase 3 da [análise do CC e do CSC](25-codigo-comercial-sociedades.md) (pontos 15, 16, 17, 18 e 20), sem mudar o esquema.
+- Balanço com a coluna do exercício anterior (`reports.balance` devolve `previous`).
+- `src/AccountsPack.php`: gerência ou administração (`company_managers`, com cargo, datas e ligação opcional ao trabalhador), textos do Anexo e do relatório de gestão por ano (`contas_textos`), estado do que falta.
+- Pacote de contas para imprimir (`contas.print`): capa, Balanço e DR com N-1, Anexo (identificação, referencial, políticas, imobilizado 41–45, inventários, Estado, capital próprio e aplicação do ano anterior, pessoal médio e remuneração dos órgãos sociais, partes relacionadas, notas de texto), relatório de gestão com os pontos do art. 72.º (ou "relatório da atividade" no empresário individual), local, data e assinaturas, com a razão de quem não assina; "Rascunho" enquanto o ano não estiver fechado.
+- Modelo de ata (`contas.minutes`): aprovação das contas e da aplicação de resultados, ou decisão do sócio único (art. 230.º).
+- Ecrã "Prestação de contas" (Dados e configuração e "Preparar" em Exercícios). O antigo relatório de gestão chama-se agora "Relatório de atividade (indicadores)".
+- Modelo das notas do Anexo a validar com contabilista certificado.
+- Próximo: fase 4 (arquivo do ano, revisão legal de contas nas Lda, subcontas a confirmar).
