@@ -1,0 +1,16 @@
+# Pacotes de regras fiscais
+
+Cada ficheiro `*.json` desta pasta é um pacote de regras publicado pela IDEIA com a aplicação (docs/18 e docs/22).
+
+```json
+{ "id": "cv-2027", "titulo": "Orçamento do Estado 2027", "fonte": "Lei n.º …",
+  "regras": [ { "chave": "inps_employer_bp", "vigente_de": "2027-01-01", "valor": 1650, "fonte": "Portaria …" } ] }
+```
+
+- `chave`: `irpc_rate_bp`, `inps_employee_bp`, `inps_employer_bp` (pontos base: 1600 = 16%), `irps_table` (escalões), `min_wage_cents` (centavos).
+- `vigente_de`: primeiro dia em que a regra vale. `null` = valor em vigor sem data conhecida: só preenche parâmetros vazios.
+- Nada é gravado sozinho: a empresa vê "Regras fiscais novas a partir de …" e o contabilista confirma ou ignora cada regra.
+  Ao confirmar, a regra anterior fecha na véspera; os documentos e processamentos já fechados guardam os valores usados.
+- Uma versão que traz um pacote com regras novas é publicada com o nível `fiscal` e a `vigencia` igual à data mais próxima
+  (atualizacoes/versao.json), para o aviso de atualização começar a contar.
+- Cada regra nova precisa de testes na fronteira (31/12 e 01/01) em `tests/unit/FiscalRulesTest.php`.

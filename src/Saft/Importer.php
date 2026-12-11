@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+// SPDX-License-Identifier: Apache-2.0 (biblioteca e-Fatura/SAF-T: ver LICENSE-APACHE-2.0)
 
 namespace Ideia\Saft;
 

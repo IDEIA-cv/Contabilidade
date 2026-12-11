@@ -88,7 +88,8 @@ async function company({ view }) {
           if (p.type === 'money') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? money(p.value) : ''}" placeholder="por definir"></label>`;
           if (p.type === 'table') return irpsTableEditor(k, p);
           return `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`;
-        }).join('')}</div>
+        }).join('')}
+          <label>Em vigor a partir de<input name="valid_from" type="date"><span class="small muted">Para uma mudança da lei (ex.: nova taxa a 1 de janeiro). Em branco: corrige os valores em vigor hoje. Os documentos e salários de cada período usam a taxa em vigor nessa data.</span></label></div>
         <div class="toolbar" style="margin-top:12px"><button class="primary" id="fp-save" data-admin>Guardar parâmetros</button></div></div>
       <div class="card"><h2>Cópias de segurança e mudança de computador</h2>
         <p class="muted">A cópia é um ficheiro <span class="mono">.ideia</span> completo e verificado. Para usar noutro computador (PC ou Mac), instale a aplicação, vá a Empresas → "Abrir cópia" e escolha o ficheiro.</p>
@@ -99,6 +100,8 @@ async function company({ view }) {
         ${chain.ok ? `<div class="alert good">Cadeia de integridade válida: ${chain.count} lançamento(s) validados verificados.</div>` : `<div class="alert bad">A cadeia de integridade está quebrada no lançamento ${chain.broken_at}. O ficheiro pode ter sido alterado fora da aplicação.</div>`}
       </div>
     </div>
+    <div class="card" id="fiscal-rules"></div>
+    <div class="card" id="external-backup"></div>
     <div class="card" id="access"></div>
     <div class="card" id="bugs"></div>
     <div class="card"><h2>Numeração dos documentos de venda</h2>
@@ -137,6 +140,8 @@ async function company({ view }) {
     src.textContent = `Valores preenchidos (ainda não gravados): ${pub.source}`;
     toast('Reveja os valores e carregue em "Guardar parâmetros".');
   };
+  fiscalRulesCard(view.querySelector('#fiscal-rules'), () => company({ view }));
+  externalBackupCard(view.querySelector('#external-backup'));
   accessCard(view.querySelector('#access'), () => company({ view }));
   bugsCard(view.querySelector('#bugs'));
   view.querySelector('#logo').onchange = async (e) => {
@@ -149,6 +154,42 @@ async function company({ view }) {
   view.querySelector('#backup').onclick = async () => {
     try { const r = await api.post('backup.create'); toast('Cópia guardada em ' + r.file, 'good'); } catch (err) { toast(err, 'bad'); }
   };
+}
+
+/**
+ * Segundo destino das cópias (pen, disco externo, pasta da nuvem): a cópia automática diária vai também para lá.
+ * As cópias são da responsabilidade do cliente (termos de utilização): aqui vê-se quando foi a última fora deste computador.
+ */
+export async function externalBackupCard(box) {
+  let st;
+  try { st = await api.get('backup.external_status'); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
+  const lvl = { ok: 'good', aviso: 'warn', alerta: 'bad', nunca: 'warn' }[st.level];
+  const when = st.last ? `${st.last.ts.slice(8, 10)}/${st.last.ts.slice(5, 7)}/${st.last.ts.slice(0, 4)}${st.days ? ` (há ${st.days} dia${st.days === 1 ? '' : 's'})` : ' (hoje)'}${st.last.how ? ` · ${esc(st.last.how)}` : ''}` : 'nunca';
+  box.innerHTML = `<h2>Cópias fora deste computador</h2>
+    <p class="muted">Se o computador avariar ou for roubado, as cópias guardadas nele perdem-se com ele. Escolha uma pasta noutro disco: uma pen, um disco externo ou a pasta do OneDrive/Google Drive.
+      A cópia automática diária de cada empresa passa a ir também para lá (ficam as últimas 14).</p>
+    <div class="alert ${lvl}">Última cópia fora deste computador: <b>${when}</b>.${st.level === 'alerta' || st.level === 'nunca' ? ' Faça uma agora: as cópias são da sua responsabilidade.' : ''}</div>
+    ${st.server ? '<p class="small muted">Nesta instalação em servidor, a pasta indicada é do servidor (por exemplo, um segundo disco ou uma pasta sincronizada com outro local).</p>' : ''}
+    <form class="toolbar" id="ext-form" style="margin-top:8px">
+      <label style="flex:1;min-width:260px">Pasta para as cópias <input id="ext-dir" class="mono" value="${esc(st.dir || '')}" placeholder="Ex.: D:\\Cópias IDEIA ou /Volumes/PEN/IDEIA" data-admin></label>
+      <button type="submit" data-admin>Guardar pasta</button>
+      ${st.configured ? '<button type="button" id="ext-remove" data-admin>Deixar de usar</button>' : ''}
+    </form>
+    ${st.configured && !st.reachable ? '<div class="alert warn small">A pasta não está disponível neste momento (a pen ou o disco estão desligados?). As cópias automáticas continuam na pasta de dados.</div>' : ''}
+    ${st.configured ? '<div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="ext-now">Copiar todas as empresas agora</button></div>' : ''}`;
+  const reload = () => externalBackupCard(box);
+  box.querySelector('#ext-form').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api.post('backup.external_save', { dir: box.querySelector('#ext-dir').value }); toast('Pasta guardada.', 'good'); reload(); } catch (err) { toast(err, 'bad'); }
+  };
+  box.querySelector('#ext-remove')?.addEventListener('click', async () => {
+    try { await api.post('backup.external_save', { dir: '' }); toast('As cópias deixam de ir para essa pasta.'); reload(); } catch (err) { toast(err, 'bad'); }
+  });
+  box.querySelector('#ext-now')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = 'A copiar…';
+    try { const r = await api.post('backup.external_now'); toast(`Copiadas ${r.copied.length} empresa(s) para ${r.dir}.`, 'good'); reload(); } catch (err) { toast(err, 'bad'); e.target.disabled = false; e.target.textContent = 'Copiar todas as empresas agora'; }
+  });
 }
 
 /** Inventário periódico: compras (31) → inventário (32/33) → custo das mercadorias vendidas (611/612). */
@@ -279,6 +320,47 @@ async function bugsCard(box) {
   };
   box.querySelector('#bugs-send')?.addEventListener('click', () => send('bugs.flush'));
   box.querySelector('#bugs-test')?.addEventListener('click', () => send('bugs.test'));
+}
+
+/** Valor de uma regra fiscal em texto (taxa, valor em CVE ou tabela de IRPS resumida). */
+function ruleValue(r) {
+  if (r.value === null || r.value === undefined) return '—';
+  if (r.type === 'rate') return String(r.value / 100).replace('.', ',') + '%';
+  if (r.type === 'money') return money(r.value) + ' CVE';
+  if (r.type === 'table') return (r.value.brackets || []).map((b) => `${String(b.rate_bp / 100).replace('.', ',')}%${b.upto_cents === null ? '' : ' até ' + money(b.upto_cents)}`).join(' · ');
+  return String(r.value);
+}
+
+/**
+ * Regras fiscais com data de vigência: novas regras publicadas pela IDEIA por confirmar (o programa nunca as aplica
+ * sozinho) e o histórico de cada taxa (de/até), com a origem.
+ */
+async function fiscalRulesCard(box, reload) {
+  if (!box) return;
+  let data;
+  try { data = await api.get('fiscal.rules'); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message || err)}</div>`; return; }
+  const origin = (o) => (o || '').startsWith('pacote:') ? 'publicada pela IDEIA, confirmada' : 'introduzida na empresa';
+  box.innerHTML = `<h2>Regras fiscais por data <span class="muted small">histórico das taxas legais</span></h2>
+    ${data.pending.length ? `<div class="alert warn"><b>${data.pending.length} regra(s) nova(s) publicada(s) por confirmar.</b> Confirme depois de verificar a fonte; ignore se não se aplicar a esta empresa.</div>
+      <div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>A partir de</th><th>Valor atual nessa data</th><th>Novo valor</th><th>Fonte</th><th></th></tr></thead><tbody>
+      ${data.pending.map((r) => `<tr><td>${esc(r.label)}</td><td>${fmtDate(r.valid_from)}</td><td>${esc(ruleValue({ ...r, value: r.current }))}</td><td><b>${esc(ruleValue(r))}</b></td><td class="small">${esc(r.source || r.pack_title)}</td>
+        <td class="nowrap"><button class="primary" data-admin data-accept="${esc(r.id)}">Confirmar</button> <button data-admin data-ignore="${esc(r.id)}">Ignorar</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${data.rules.length ? `<div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>De</th><th>Até</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>
+      ${data.rules.map((r) => `<tr><td>${esc(r.label)}</td><td>${r.valid_from ? fmtDate(r.valid_from) : 'sempre'}</td><td>${r.valid_to ? fmtDate(r.valid_to) : '—'}</td><td>${esc(ruleValue(r))}</td>
+        <td class="small muted" title="${esc(r.source || '')}">${esc(origin(r.origin))}${r.created_by ? ' · ' + esc(r.created_by) : ''}</td>
+        <td><button data-admin data-del="${r.id}" title="Apagar: a regra anterior passa a valer também neste período">Apagar</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">Ainda não há taxas gravadas. Preencha os Parâmetros fiscais acima.</p>'}`;
+  const decide = async (id, accept) => {
+    try { await api.post('fiscal.rule_decide', { id, accept: accept ? 1 : 0 }); toast(accept ? 'Regra confirmada.' : 'Regra ignorada.', 'good'); reload(); } catch (err) { toast(err, 'bad'); }
+  };
+  box.querySelectorAll('[data-accept]').forEach((b) => { b.onclick = () => decide(b.dataset.accept, true); });
+  box.querySelectorAll('[data-ignore]').forEach((b) => { b.onclick = () => decide(b.dataset.ignore, false); });
+  box.querySelectorAll('[data-del]').forEach((b) => {
+    b.onclick = async () => {
+      if (!(await confirmDialog('Apagar esta regra?', 'A regra anterior passa a valer também neste período. Os salários já processados não mudam.', 'Apagar'))) return;
+      try { await api.post('fiscal.rule_delete', { id: Number(b.dataset.del) }); toast('Regra apagada.'); reload(); } catch (err) { toast(err, 'bad'); }
+    };
+  });
 }
 
 /** Editor da tabela de retenção de IRPS: escalões (até, taxa, parcela a abater) e mínimo de retenção. */

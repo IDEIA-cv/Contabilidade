@@ -292,6 +292,9 @@ final class Purchases
                 if (!$lines) {
                     throw new UserError('Acrescente pelo menos uma linha.');
                 }
+                if ($type !== 'NF') { // a nota de crédito do fornecedor segue o IVA da fatura
+                    Vat::assertValid($db, array_column($lines, 'vat_code'), $date);
+                }
                 if ($type === 'NF') {
                     $credited = (int) $db->value("SELECT COALESCE(SUM(total_cents),0) FROM purchase_docs WHERE origin_id = ? AND type = 'NF' AND status = 'registado' AND id IS NOT ?", [$origin, $id]);
                     $orig = (int) $db->value('SELECT total_cents FROM purchase_docs WHERE id = ?', [$origin]);

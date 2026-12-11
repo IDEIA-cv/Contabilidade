@@ -170,6 +170,7 @@ final class Auth
     private static function public(array $u): array
     {
         return ['username' => $u['username'], 'name' => $u['name'] ?? $u['username'], 'role' => $u['role'], 'role_name' => self::ROLES[$u['role']]['name'] ?? $u['role'],
+            'payroll' => $u['role'] === 'admin' || !empty($u['payroll']),
             'active' => !empty($u['active']), 'last_login' => $u['last_login'] ?? null, 'created_at' => isset($u['created_at']) ? substr((string) $u['created_at'], 0, 10) : null];
     }
 
@@ -212,6 +213,20 @@ final class Auth
     public static function role(): string
     {
         return self::enabled() ? (self::user()['role'] ?? 'leitura') : 'admin';
+    }
+
+    /**
+     * Acesso ao Pessoal (salários, NIF, IBAN, faltas e recibos dos trabalhadores): o administrador tem sempre; os outros perfis
+     * só com a permissão "Acesso ao Pessoal" na ficha do utilizador (arts. 45.º e 47.º do Código Laboral). Sem utilizadores
+     * configurados quem usa a aplicação é o administrador.
+     */
+    public static function canPayroll(): bool
+    {
+        if (self::$current === null && !self::enabled()) {
+            return true;
+        }
+        $u = self::$current ?? self::user();
+        return $u !== null && !empty($u['payroll']);
     }
 
     /** Nome para o registo de auditoria. */
@@ -389,6 +404,7 @@ final class Auth
         $active = !isset($in['active']) || !in_array($in['active'], [false, 0, '0', 'false', ''], true);
         $u = self::validUser($data, $username, (string) ($in['name'] ?? ''), $role, (string) ($in['password'] ?? ''), $isNew, $isNew ? null : $data['users'][$i]);
         $u['active'] = $active;
+        $u['payroll'] = $u['role'] === 'admin' || in_array($in['payroll'] ?? null, [true, 1, '1', 'true', 'on'], true);
         if ($isNew) {
             $data['users'][] = $u;
         } else {
@@ -396,7 +412,7 @@ final class Auth
         }
         self::checkAdmins($data);
         self::write($data);
-        self::log($isNew ? 'utilizador.criado' : 'utilizador.alterado', array_filter(['utilizador' => $u['username'], 'perfil' => $u['role'], 'ativo' => $u['active'],
+        self::log($isNew ? 'utilizador.criado' : 'utilizador.alterado', array_filter(['utilizador' => $u['username'], 'perfil' => $u['role'], 'ativo' => $u['active'], 'acesso_pessoal' => $u['payroll'],
             'palavra_passe' => !$isNew && (string) ($in['password'] ?? '') !== '' ? 'alterada' : null], static fn($v) => $v !== null));
         if (!$isNew && self::$current && mb_strtolower(self::$current['username']) === mb_strtolower($u['username'])) {
             self::$current = self::public($u);

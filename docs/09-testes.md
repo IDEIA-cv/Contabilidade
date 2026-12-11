@@ -58,9 +58,13 @@ O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pesso
 
 `node tests/e2e/payroll.mjs` (mesma configuração, empresa de demonstração acabada de criar) testa o Pessoal de ponta a ponta: preencher os Parâmetros fiscais com os valores publicados, trabalhadores com abonos e avisos, processamento com IRPS pela tabela, subsídio de férias com retenção autónoma, IRPS manual, FOS e mapa em Excel, lançamento, pagamento dos salários, do INPS e do IRPS, envio do recibo por email, todos os recibos, transferências (CSV e Excel), cartão das obrigações, recibo e ajuda.
 
+`node tests/e2e/payroll-access.mjs` (v0.14.2, numa instalação sem utilizadores, depois do teste do Pessoal) testa o acesso ao Pessoal por utilizador: liga os acessos, colaborador sem acesso não vê o menu nem a API (403), o administrador dá o acesso, desliga os acessos no fim; e o cartão de pagamentos com o prazo dos salários e a categoria profissional na ficha.
+
 `node tests/e2e/recurring.mjs` testa as avenças e os lembretes: criar uma avença com fim, aviso no Painel, gerar os rascunhos de dois meses com data escolhida, emitir os rascunhos, lembrete a partir das dívidas de clientes (mudar o tom, carta em PDF, registar a carta), lembrete na ficha do cliente e ecrã de telemóvel.
 
 `node tests/e2e/quality.mjs` (v0.11.2) testa o diálogo pelo teclado (o Tab não sai do diálogo, Escape fecha e o foco volta ao botão que o abriu), a mensagem em português quando o servidor não responde e a ajuda nos ecrãs de faturação.
+
+`node tests/e2e/fiscal-rules.mjs` (v0.14) testa as regras fiscais por data: INPS com nova taxa a partir de 01/01/2026 (histórico de/até, API pela data, apagar devolve o período à regra anterior) e "Nova taxa…" nos códigos de IVA (o código antigo acaba na véspera; fatura depois da data com o código antigo recusada, com o novo aceite). Corre depois do `quality.mjs` no CI.
 
 Requer Node.js e o pacote `playwright` com Chromium disponível.
 
@@ -94,6 +98,12 @@ sair/entrar. Para correr à mão:
 ```bash
 BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-instalacao.txt) NODE_TLS_REJECT_UNAUTHORIZED=0 node tests/e2e/server.mjs
 ```
+
+## Atualizações e migrações (v0.13)
+
+- `node tests/e2e/update.mjs`: ciclo completo de atualização no pacote portátil (versão atual → +1 assinada com chave de teste), com dados iguais, cópia conferida, bloqueio de escritas e voltar atrás. Linux em cada PR, Windows no pacote portátil.
+- `tests/migracao.sh 10`: empresas criadas por cada uma das últimas 10 versões, abertas com a atual (precisa do histórico completo do git).
+- Ver [22-atualizacoes-e-notificacoes](22-atualizacoes-e-notificacoes.md).
 
 ## Antes de cada push
 

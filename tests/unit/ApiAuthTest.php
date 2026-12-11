@@ -130,6 +130,43 @@ return [
         same(['admin', 'admin'], [Auth::status()['user']['username'], Auth::role()]);
         Auth::disable('antiga-123');
     },
+    'acesso ao Pessoal: só o administrador e quem tem a permissão veem salários e dados dos trabalhadores (CL arts. 45.º e 47.º)' => function () {
+        $db = demoCompany();
+        $c = basename($db->path, '.ideia');
+        $h = ['HTTP_X_REQUESTED_WITH' => 'IDEIA'];
+        Auth::actAs(null);
+        same(true, Auth::canPayroll(), 'sem utilizadores quem usa é o administrador');
+        same(true, callApi('payroll.employees', ['c' => $c])['ok']);
+        Auth::setup('chefe', 'Chefe', 'segredo-forte');
+        same(true, Auth::status()['user']['payroll'], 'administrador tem sempre acesso');
+        Auth::saveUser(['username' => 'rui', 'name' => 'Rui', 'role' => 'colaborador', 'password' => 'colab-123']);
+        Auth::saveUser(['username' => 'lia', 'name' => 'Lia', 'role' => 'leitura', 'password' => 'leitura-1', 'payroll' => '1']);
+        $users = array_column(Auth::users(), 'payroll', 'username');
+        same(['chefe' => true, 'rui' => false, 'lia' => true], $users, 'permissão por utilizador; por omissão sem acesso');
+        Auth::saveUser(['username' => 'chefe', 'existing' => 1, 'name' => 'Chefe', 'role' => 'admin', 'payroll' => '0']);
+        same(true, array_column(Auth::users(), 'payroll', 'username')['chefe'], 'o administrador não perde o acesso');
+
+        Auth::logout();
+        Auth::login('rui', 'colab-123');
+        same(false, Auth::canPayroll());
+        foreach (['payroll.employees' => [], 'payroll.runs' => [], 'payroll.obligations' => [], 'payroll.items' => [], 'payroll.payslip' => ['line' => 1]] as $act => $q) {
+            $r = callApi($act, ['c' => $c] + $q);
+            check(str_contains($r['error'] ?? '', 'Não tem acesso ao Pessoal'), "$act recusado sem acesso");
+        }
+        check(str_contains(callApi('payroll.employee_save', ['c' => $c], 'POST', ['name' => 'X', 'base' => '1'], $h)['error'] ?? '', 'Não tem acesso ao Pessoal'), 'escrita recusada');
+        same(true, callApi('reports.trial', ['c' => $c, 'year' => 2025])['ok'], 'o resto da aplicação continua acessível');
+
+        Auth::logout();
+        Auth::login('lia', 'leitura-1');
+        same(true, callApi('payroll.employees', ['c' => $c])['ok'], 'só leitura com a permissão consulta o Pessoal');
+        check(str_contains(callApi('payroll.employee_save', ['c' => $c], 'POST', ['name' => 'X', 'base' => '1'], $h)['error'] ?? '', 'Só leitura'), 'mas não altera');
+
+        Auth::logout();
+        Auth::login('chefe', 'segredo-forte');
+        Auth::saveUser(['username' => 'lia', 'existing' => 1, 'name' => 'Lia', 'role' => 'leitura', 'payroll' => '0']);
+        same(false, array_column(Auth::users(), 'payroll', 'username')['lia'], 'permissão retirada');
+        Auth::disable('segredo-forte');
+    },
     'histórico de atividade: filtros por utilizador, área, período e texto; cada um vê só a sua' => function () {
         $db = demoCompany();
         $c = basename($db->path, '.ideia');

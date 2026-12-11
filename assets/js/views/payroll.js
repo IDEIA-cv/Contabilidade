@@ -7,6 +7,12 @@ import { tableToXlsx } from '../xlsx.js';
 import { sendByEmail } from '../email.js';
 
 export async function render(ctx) {
+  if (state.auth?.user && !state.auth.user.payroll) {
+    ctx.view.innerHTML = `<div class="page-head"><div><h1>Pessoal</h1></div></div>
+      <div class="card"><p>Não tem acesso ao Pessoal. Os salários e os dados dos trabalhadores só são visíveis para quem os processa
+      (Código Laboral, arts. 45.º e 47.º). Peça ao administrador para lhe dar o acesso em Empresa e cópias → Utilizadores e acessos.</p></div>`;
+    return;
+  }
   if (ctx.params?.[0] === 'processamento' && ctx.params[1]) return renderRun(ctx, Number(ctx.params[1]));
   return renderHome(ctx);
 }
@@ -51,7 +57,7 @@ const proposeDate = (o, run) => (today().slice(0, 4) === String(run.year) || tod
 
 function payObligation(o, run, after) {
   return payModal({
-    title: `Pagamento do ${o.label} de ${MONTHS_FULL[run.month - 1]} ${run.year}`,
+    title: `Pagamento: ${o.label} de ${MONTHS_FULL[run.month - 1]} ${run.year}`,
     text: `Valor: <b>${money(o.amount)}</b> · data-limite ${fmtDate(o.due)}.`,
     date: proposeDate(o, run),
     onPay: async (d) => { await api.post('payroll.pay_obligation', { id: run.id, kind: o.kind, ...d }); toast('Pagamento registado.', 'good'); after(); },
@@ -95,21 +101,21 @@ async function renderHome({ view }) {
     ${missingInps.length ? `<div class="alert warn">Defina primeiro as taxas de INPS (trabalhador e entidade) em ${params}.</div>` : ''}
     ${needsTable ? `<div class="alert warn">Há trabalhadores com o IRPS pela tabela de retenção, mas a tabela ainda não está definida. Preencha-a em ${params}.</div>` : ''}
     ${fp.min_wage_cents.value === null ? `<div class="alert info small">Indique o salário mínimo nacional em ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
-    <div class="card" id="obligations"><h2>Obrigações do dia 15 <span class="muted small">${state.year}</span></h2>
+    <div class="card" id="obligations"><h2>Pagamentos: salários, INPS e IRPS <span class="muted small">${state.year}</span></h2>
       ${obligations.length ? `<div class="table-wrap"><table>
         <thead><tr><th>Mês</th><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${obligations.map((o, i) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + o.run_id)}">${MONTHS_FULL[o.month - 1]} ${o.year}</a></td><td>${esc(o.label)}</td>
           <td class="num">${money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
           <td>${o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : `<button class="link-btn" data-pay data-ob="${i}">Registar pagamento</button>`}</td></tr>`).join('')}</tbody></table></div>
-        <p class="small muted">${open.length ? `Por pagar: <b>${money(open.reduce((s, o) => s + o.amount, 0))}</b>.` : 'Tudo pago.'} O prazo passa para o dia útil seguinte quando o dia 15 é sábado, domingo ou 15 de agosto; confirme outros feriados.</p>`
-        : '<p class="muted">Aparecem aqui o INPS e o IRPS de cada processamento lançado, com a data-limite e o estado do pagamento.</p>'}</div>
+        <p class="small muted">${open.length ? `Por pagar: <b>${money(open.reduce((s, o) => s + o.amount, 0))}</b>.` : 'Tudo pago.'} Salários até ao último dia útil do mês (art. 200.º do Código Laboral); INPS e IRPS até ao dia 15 do mês seguinte, ou ao dia útil seguinte se for sábado, domingo ou 15 de agosto. Confirme outros feriados.</p>`
+        : '<p class="muted">Aparecem aqui os salários, o INPS e o IRPS de cada processamento lançado, com a data-limite e o estado do pagamento.</p>'}</div>
     <div class="card"><h2>Processamentos de ${state.year}</h2><div class="table-wrap"><table>
       <thead><tr><th>Mês</th><th>Data</th><th class="num">Trabalhadores</th><th class="num">Ilíquido</th><th class="num">Líquido</th><th>Estado</th></tr></thead>
       <tbody>${runs.map((r) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + r.id)}">${MONTHS_FULL[r.month - 1]} ${r.year}</a></td><td>${fmtDate(r.date)}</td><td class="num">${r.employees}</td>
         <td class="num">${money(r.gross)}</td><td class="num">${money(r.net)}</td><td>${r.status === 'lancado' ? `<span class="badge good">Lançado</span>${r.payment_entry_id ? ' <span class="badge">Pago</span>' : ''}` : '<span class="badge warn">Rascunho</span>'}</td></tr>`).join('')
         || '<tr><td colspan="6" class="empty">Ainda não há processamentos neste exercício.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Trabalhadores</h2><div class="table-wrap"><table id="emps">
-      <thead><tr><th>Nome</th><th>NIF</th><th>INPS</th><th>Função</th><th class="num">Vencimento base</th><th class="num">Abonos fixos</th><th>IRPS</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
+      <thead><tr><th>Nome</th><th>NIF</th><th>INPS</th><th>Categoria</th><th class="num">Vencimento base</th><th class="num">Abonos fixos</th><th>IRPS</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${emps.map((e) => `<tr><td>${esc(e.name)}${warnBadge(e.warnings)}${warnList(e.warnings)}</td><td class="mono">${esc(e.nif || '')}</td><td class="mono">${esc(e.inps_number || '')}</td><td>${esc(e.role || '')}</td>
         <td class="num">${money(e.base_cents)}</td><td class="num" title="${esc(e.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(e.allowance_cents)}${e.items.length ? ` <span class="small muted">(${e.items.length})</span>` : ''}</td><td>${irpsLabel(e)}</td>
         <td>${Number(e.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td><td><button class="link-btn" data-edit="${e.id}">Alterar</button></td></tr>`).join('')
@@ -136,7 +142,7 @@ async function renderHome({ view }) {
         <label class="wide">Nome<input name="name" value="${esc(e.name || '')}"></label>
         <label>NIF<input name="nif" class="mono" maxlength="9" value="${esc(e.nif || '')}"></label>
         <label>N.º de INPS<input name="inps_number" class="mono" value="${esc(e.inps_number || '')}"></label>
-        <label>Função<input name="role" value="${esc(e.role || '')}"></label>
+        <label>Categoria profissional<input name="role" value="${esc(e.role || '')}" placeholder="obrigatória no recibo"></label>
         <label>Vencimento base mensal<input name="base" class="num" inputmode="decimal" value="${e.base_cents !== undefined ? money(e.base_cents) : ''}"></label>
         <label>Retenção de IRPS<select name="irps_mode"><option value="tabela" ${mode === 'tabela' ? 'selected' : ''}>Tabela de retenção (fórmula)</option><option value="taxa" ${mode === 'taxa' ? 'selected' : ''}>Taxa fixa</option></select></label>
         <label data-rate ${mode === 'taxa' ? '' : 'hidden'}>Taxa de IRPS (%)<input name="irps" class="num" inputmode="decimal" value="${Number(e.irps_bp) ? String(e.irps_bp / 100).replace('.', ',') : ''}" placeholder="0 = indicar no mês"></label>

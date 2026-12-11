@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS vat_codes (
     account  TEXT REFERENCES accounts(code),
     active   INTEGER NOT NULL DEFAULT 1,             -- v13: códigos desativados não aparecem em documentos novos
     deductible_bp  INTEGER NOT NULL DEFAULT 10000,   -- v13: compras: % do IVA dedutível (0 = não dedutível; o resto vai para o gasto)
-    reverse_charge INTEGER NOT NULL DEFAULT 0        -- v13: compras com autoliquidação (o adquirente liquida e deduz o IVA)
+    reverse_charge INTEGER NOT NULL DEFAULT 0,       -- v13: compras com autoliquidação (o adquirente liquida e deduz o IVA)
+    valid_from TEXT,                                 -- v17: em vigor a partir de (NULL = sem início)
+    valid_to   TEXT                                  -- v17: em vigor até (NULL = sem fim); mudar a taxa = fechar este e criar outro
 );
 
 CREATE TABLE IF NOT EXISTS entries (
@@ -536,3 +538,46 @@ CREATE TABLE IF NOT EXISTS sales_reminders (
     created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS ix_reminders_party ON sales_reminders(third_party, date);
+-- v16: notificações da empresa. Eventos (ex.: fatura emitida por outro utilizador) e avisos de estado (ex.: faturas
+-- vencidas), que se fecham sozinhos (resolved_at) quando o estado deixa de ser verdade. A chave evita repetições.
+CREATE TABLE IF NOT EXISTS notifications (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    key             TEXT,                               -- ex.: 'estado:faturas-vencidas'; NULL nos eventos sem repetição
+    kind            TEXT NOT NULL,                      -- evento | estado
+    type            TEXT NOT NULL,                      -- ex.: venda.emitida, efatura.recebidos, copia.falhou
+    severity        TEXT NOT NULL DEFAULT 'info',       -- info | atencao | urgente
+    title           TEXT NOT NULL,
+    body            TEXT,
+    link            TEXT,                               -- rota dentro da empresa, ex.: 'vendas/12'
+    roles           TEXT,                               -- perfis que a veem (ex.: 'admin'); NULL = todos
+    actor           TEXT,                               -- quem causou o evento (não é notificado)
+    created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    resolved_at     TEXT                                -- aviso de estado que deixou de ser verdade
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_notifications_key ON notifications(key) WHERE key IS NOT NULL AND resolved_at IS NULL;
+CREATE INDEX IF NOT EXISTS ix_notifications_created ON notifications(created_at);
+CREATE TABLE IF NOT EXISTS notification_states (
+    notification_id INTEGER NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+    user            TEXT NOT NULL,                      -- utilizador ('' quando não há utilizadores)
+    read_at         TEXT,
+    deleted_at      TEXT,
+    PRIMARY KEY (notification_id, user)
+);
+
+-- v17: regras fiscais com data de vigência (taxas de INPS e IRPC, tabela de retenção de IRPS, salário mínimo).
+-- Cada regra vale de valid_from a valid_to (NULL = sem fim); o código pede a regra pela data do documento ou do período.
+-- As regras nunca se apagam por uma atualização: um pacote da IDEIA (resources/regras/*.json) só acrescenta regras
+-- depois de o contabilista as confirmar (origin = 'pacote:<id>').
+CREATE TABLE IF NOT EXISTS fiscal_rules (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    key         TEXT NOT NULL,
+    valid_from  TEXT NOT NULL,                 -- 'AAAA-MM-DD' ('0000-01-01' = desde sempre)
+    valid_to    TEXT,                          -- último dia (NULL = sem fim)
+    value       TEXT NOT NULL,                 -- JSON
+    source      TEXT,                          -- fonte legal
+    origin      TEXT NOT NULL DEFAULT 'manual',
+    created_by  TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_fiscal_rules ON fiscal_rules(key, valid_from);

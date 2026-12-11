@@ -6,7 +6,7 @@ import { esc, money, modal, formData, toast, signClass } from '../util.js';
 export async function render({ view }) {
   view.innerHTML = '<div class="loading">A carregar empresas…</div>';
   // o diagnóstico vem primeiro: se a pasta de dados não tiver permissões, a carteira falharia sem explicação útil
-  const [ping, sys] = await Promise.all([api.get('ping'), api.get('system.check')]);
+  const [ping, sys, ext] = await Promise.all([api.get('ping'), api.get('system.check'), api.get('backup.external_status').catch(() => null)]);
   const problems = sys.checks.filter((c) => !c.ok && !c.warn);
   const warnings = sys.checks.filter((c) => !c.ok && c.warn);
   let list = [];
@@ -21,6 +21,7 @@ export async function render({ view }) {
     </div>
     ${problems.length ? `<div class="alert bad"><b>A instalação precisa de atenção:</b><ul>${problems.map((c) => `<li><b>${esc(c.label)}</b>: ${esc(c.fix)}</li>`).join('')}</ul>Depois de corrigir, recarregue a página.</div>` : ''}
     ${warnings.length ? `<div class="alert warn small">${warnings.map((c) => `<b>${esc(c.label)}</b>: ${esc(c.fix)}`).join('<br>')}</div>` : ''}
+    ${list.length && ext ? backupLine(ext, list[0].id) : ''}
     ${list.length ? `<div class="card"><h2>Carteira <span class="muted small">${list.length} empresa(s)</span></h2>
       <div class="table-wrap"><table>
         <thead><tr><th>Empresa</th><th>NIF</th><th>Exercício</th><th class="num">Volume de negócios</th><th class="num">Resultado</th><th>Último lançamento</th><th>Alertas</th></tr></thead>
@@ -43,6 +44,14 @@ export async function render({ view }) {
   view.querySelectorAll('tr[data-id]').forEach((tr) => { tr.onclick = () => go(`c/${tr.dataset.id}/painel`); });
   view.querySelector('#create').onclick = createDialog;
   view.querySelector('#restore').onclick = restoreDialog;
+}
+
+/** Última cópia fora deste computador (pen, disco externo, nuvem ou descarga): as cópias são da responsabilidade do cliente. */
+function backupLine(st, firstId) {
+  const kind = { ok: 'good', aviso: 'warn', alerta: 'bad', nunca: 'warn' }[st.level];
+  const when = st.last ? (st.days ? `há ${st.days} dia${st.days === 1 ? '' : 's'}` : 'hoje') : 'nunca';
+  return `<div class="alert ${kind} small backup-line">Última cópia fora deste computador: <b>${when}</b>.
+    ${st.level === 'ok' ? '' : `${st.configured ? '' : 'Escolha uma pen, disco externo ou pasta da nuvem para as cópias automáticas.'} <a href="#/c/${esc(firstId)}/empresa">Configurar cópias</a>`}</div>`;
 }
 
 function createDialog() {

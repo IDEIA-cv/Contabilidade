@@ -52,6 +52,29 @@ return [
         same(32, strlen($ev['user']['id']), 'só um identificador aleatório da instalação');
         check(!isset($ev['request']), 'sem pedido nem corpo');
     },
+    'erros: mensagens do Pessoal com o nome do trabalhador nunca saem (CL art. 47.º, n.º 2)' => function () {
+        bugClean();
+        // os erros de validação do Pessoal trazem o nome do trabalhador: são UserError e ficam fora da fila
+        $db = demoCompany();
+        Ideia\FiscalParams::save($db, ['inps_employee_bp' => '8,5', 'inps_employer_bp' => '16']);
+        $emp = Ideia\Payroll::saveEmployee($db, ['name' => 'Trabalhadora Secreta', 'base' => '20 000', 'irps_mode' => 'taxa']);
+        $run = Ideia\Payroll::create($db, 2025, 9);
+        $line = array_values(array_filter($run['lines'], static fn($l) => $l['name'] === 'Trabalhadora Secreta'))[0];
+        try {
+            Ideia\Payroll::updateLine($db, (int) $line['id'], ['absence' => '30 000']);
+            check(false, 'faltas maiores do que o vencimento deviam ser recusadas');
+        } catch (Throwable $e) {
+            check($e instanceof UserError && str_contains($e->getMessage(), 'Trabalhadora Secreta'), 'a mensagem para o utilizador tem o nome');
+            BugCatcher::notify($e, 'error', false);
+        }
+        same(0, count(bugQueue()), 'UserError com o nome não vai para a fila');
+        // um erro inesperado com o nome entre aspas sai sem o nome
+        BugCatcher::notify(new RuntimeException("Falhou o recibo de 'Trabalhadora Secreta' (NIF 254123456)"), 'error', false);
+        $q = bugQueue();
+        same(1, count($q));
+        $msg = $q[0]['exception']['message']; // (as linhas de código à volta dos frames são este teste, não dados)
+        check(!str_contains($msg, 'Trabalhadora Secreta') && !str_contains($msg, '254123456'), "nome e NIF limpos: {$msg}");
+    },
     'erros: avisos ao utilizador (UserError) não são erros da aplicação; repetidos e excesso ficam de fora' => function () {
         bugClean();
         BugCatcher::notify(new UserError('Escolha um ficheiro.'));

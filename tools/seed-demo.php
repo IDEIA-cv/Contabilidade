@@ -9,7 +9,8 @@ if (PHP_SAPI !== 'cli') {
 
 /**
  * Cria uma empresa de demonstração com dois exercícios de movimentos fictícios (para testar relatórios e estatísticas).
- * Uso: php tools/seed-demo.php [pasta_de_dados]
+ * Uso: php tools/seed-demo.php [pasta_de_dados] [--aceitar-termos]
+ * --aceitar-termos: só para testes automáticos (e2e), marca os termos de utilização como aceites nesta pasta de dados.
  */
 
 require __DIR__ . '/../src/bootstrap.php';
@@ -26,8 +27,12 @@ use Ideia\Purchases;
 use Ideia\Sales;
 use Ideia\Stats;
 
-if (isset($argv[1])) {
-    Config::override(['data_dir' => $argv[1], 'backup_dir' => $argv[1] . '/backups']);
+$args = array_values(array_filter(array_slice($argv, 1), static fn($a) => !str_starts_with($a, '--')));
+if (isset($args[0])) {
+    Config::override(['data_dir' => $args[0], 'backup_dir' => $args[0] . '/backups']);
+}
+if (in_array('--aceitar-termos', $argv, true)) {
+    \Ideia\Terms::accept(\Ideia\Terms::VERSION);
 }
 mt_srand(42);
 

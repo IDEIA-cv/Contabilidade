@@ -10,7 +10,7 @@ $path = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: 
 $path = '/' . ltrim(str_replace('\\', '/', $path), '/');
 
 if (str_contains($path, '/.') || str_contains($path, '..')
-    || preg_match('#^/(data|src|database|tests|tools|docs|resources|config(\.sample)?\.php)(/|$)#i', $path)) {
+    || preg_match('#^/(data|src|database|tests|tools|docs|resources|atualizacoes|canal\.json|config(\.sample)?\.php)(/|$)#i', $path)) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'Não encontrado.';

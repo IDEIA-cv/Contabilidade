@@ -26,7 +26,7 @@ DirectoryIndex index.php
 RedirectMatch 404 /\.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(data|src|database|tests|tools|docs|resources|vendor|node_modules)(/|$) - [R=404,L]
+    RewriteRule ^(data|src|database|tests|tools|docs|resources|atualizacoes|vendor|node_modules)(/|$) - [R=404,L]
 </IfModule>
 
 # 3. Cabeçalhos de segurança também nos ficheiros estáticos (o PHP envia os seus; setifempty não os duplica)

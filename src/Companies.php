@@ -121,8 +121,8 @@ final class Companies
      */
     public static function autoBackup(string $id): ?string
     {
-        if (!Config::get('auto_backup', true)) {
-            return null;
+        if (!Config::get('auto_backup', true) || Updates::locked()) {
+            return null; // durante uma atualização nada se escreve (as cópias dessa altura são as do atualizador)
         }
         try {
             $db = self::open($id);
@@ -141,10 +141,15 @@ final class Companies
             foreach (array_slice($autos, self::AUTO_KEEP) as $old) {
                 @unlink($old);
             }
+            ExternalBackup::copyFile($file, $id); // segundo destino (pen, disco externo, pasta da nuvem), se configurado
             return $file;
         } catch (\Throwable $e) {
             error_log('[IDEIA] cópia automática falhou: ' . $e->getMessage());
             BugCatcher::notify($e);
+            if (isset($db)) {
+                Notifications::companyAlert($db, 'copia.falhou', 'A cópia automática de hoje falhou', $e instanceof UserError ? $e->getMessage() : 'Veja o diagnóstico da instalação.',
+                    'empresa', 'urgente', 'evento:copia-falhou:' . date('Y-m-d'));
+            }
             return null;
         }
     }
@@ -167,16 +172,9 @@ final class Companies
     }
 
     /** Cópia consistente (VACUUM INTO) verificada com integrity_check. */
-    private static function snapshot(Db $db, string $target): void
+    public static function snapshot(Db $db, string $target): void
     {
-        $db->pdo->exec('VACUUM INTO ' . $db->pdo->quote($target));
-        $check = new Db($target);
-        $ok = $check->value('PRAGMA integrity_check') === 'ok';
-        unset($check);
-        if (!$ok) {
-            @unlink($target);
-            throw new UserError('A cópia de segurança falhou a verificação de integridade.');
-        }
+        Db::vacuumInto($db->pdo, $target);
     }
 
     /**

@@ -115,6 +115,11 @@ export async function render({ view }) {
   ey.onchange = syncExp;
   et.onchange = syncExp;
   syncExp();
+  // por download (e não pela ligação direta): assim o aviso de versão desatualizada pode pedir confirmação
+  exp.onclick = async (e) => {
+    e.preventDefault();
+    try { await api.download('saft.export', { year: ey.value, type: et.value }, `SAFT-${ey.value}.xml`); } catch (err) { if (!err.cancelled) toast(err, 'bad'); }
+  };
   view.querySelector('#saft-validate').onclick = async () => {
     check.innerHTML = '<div class="loading">A gerar e a validar…</div>';
     try {

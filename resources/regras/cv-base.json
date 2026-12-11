@@ -1,0 +1,17 @@
+{
+  "id": "cv-base",
+  "titulo": "Valores publicados em vigor (2026)",
+  "fonte": "CIRPS (Lei n.º 116/IX/2021), Portaria Conjunta n.º 28/2024 e Resolução n.º 4/2026, segundo guias publicados em 2026 (PwC Tax Summaries 05/2026, Teamed 10/2026, INOVE 06/2026). Confirme com o contabilista certificado.",
+  "nota": "Sem data de início: servem só para preencher parâmetros ainda vazios (botão \"Preencher com os valores publicados\").",
+  "regras": [
+    { "chave": "inps_employee_bp", "vigente_de": null, "valor": 850, "fonte": "Portaria Conjunta n.º 28/2024" },
+    { "chave": "inps_employer_bp", "vigente_de": null, "valor": 1600, "fonte": "Portaria Conjunta n.º 28/2024" },
+    { "chave": "irps_table", "vigente_de": null, "fonte": "CIRPS, Lei n.º 116/IX/2021",
+      "valor": { "brackets": [
+        { "upto_cents": 8000000, "rate_bp": 1400, "deduct_cents": 512500 },
+        { "upto_cents": 15000000, "rate_bp": 2100, "deduct_cents": 1072500 },
+        { "upto_cents": null, "rate_bp": 2500, "deduct_cents": 1672500 }
+      ], "min_cents": 10000 } },
+    { "chave": "min_wage_cents", "vigente_de": null, "valor": 1700000, "fonte": "Resolução n.º 4/2026" }
+  ]
+}

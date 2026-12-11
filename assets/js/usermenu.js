@@ -50,6 +50,7 @@ export function renderUserMenu(a, hooks) {
         ${u ? '<button type="button" data-act="account">A minha conta</button><button type="button" data-act="activity">A minha atividade</button>' : ''}
         ${isAdmin ? `<button type="button" data-act="access">${u ? 'Utilizadores e acessos' : 'Ativar utilizadores e palavra-passe'}</button>` : ''}
         ${u && isAdmin ? '<button type="button" data-act="log">Registo de acessos</button>' : ''}
+        <button type="button" data-act="updates">Atualizações</button>
         ${a.enabled ? '<button type="button" id="logout" data-act="logout" class="danger-text">Sair</button>' : ''}
       </div>
     </div>`;
@@ -85,6 +86,7 @@ export function renderUserMenu(a, hooks) {
       if (act === 'account') return accountDialog(a, hooks);
       if (act === 'access') return accessDialog(hooks);
       if (act === 'log') return accessDialog(hooks, true);
+      if (act === 'updates') { location.hash = '#/atualizacoes'; return; }
       if (act === 'activity') {
         const c = location.hash.match(/^#\/c\/([^/?]+)/);
         if (c) { location.hash = `#/c/${c[1]}/atividade?mine=1`; return; }
