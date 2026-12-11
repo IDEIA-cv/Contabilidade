@@ -1,7 +1,7 @@
-// v0.17: REMPE (micro e pequenas empresas), fase 1 "faturar certo", de ponta a ponta no browser.
+// v0.17/v0.18: REMPE (micro e pequenas empresas), fase 1 "faturar certo" e fase 2 "TEU", de ponta a ponta no browser.
 // Empresa nova no REMPE: fatura proposta sem IVA (TEU, motivo 20) e impressa com "Tributo Especial Unificado";
 // aviso nas compras e no Pessoal; sem estimativa de IRPC; mudança de regime nas Definições (com a lista das exclusões)
-// e desfazer; ecrãs a 390 px sem transbordar.
+// e desfazer; ecrã do TEU (dados do REMPE, regras, micro isenta, lançar e pagar o trimestre); ecrãs a 390 px sem transbordar.
 // Uso: BASE=http://127.0.0.1:8765 node tests/e2e/rempe.mjs
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -89,6 +89,51 @@ await go(`${c}/exercicios`, '#irpc h2');
 await page.waitForSelector('#irpc >> text=está no REMPE');
 ok('sem estimativa de IRPC');
 
+// 3b. TEU (v0.18): menu, regras publicadas, dados do REMPE, micro isenta, lançar e pagar um trimestre terminado
+await go(`${c}/painel`, '.content h1');
+if (!(await page.isVisible('#nav a >> text=Apuramento do TEU')) && !(await page.locator('#nav a[href$="/teu"]').count())) fail('menu sem o TEU'); else ok('menu com o TEU');
+const pend = (await api('fiscal.rules', { c: id })).data.pending.filter((r) => r.pack === 'cv-rempe');
+if (pend.length !== 6) fail(`regras do TEU por confirmar: ${pend.length}`);
+for (const r of pend) await api('fiscal.rule_decide', { c: id }, { id: r.id, accept: true });
+await go(`${c}/teu`, '#teu-t');
+await page.fill('#ficha [name=certificate]', '123/ST/' + year);
+await page.fill('#ficha [name=constitution]', `${year - 3}-01-10`);
+await page.click('#ficha-save');
+await page.waitForSelector('.toast >> text=Dados do REMPE guardados');
+ok('dados do REMPE guardados');
+const curQ = Math.floor(new Date().getMonth() / 3) + 1;
+let t = (await api('teu.year', { c: id, year })).data;
+if (!t.quarters.some((q) => q.status === 'isento')) fail('micro com 2.000$ não aparece isenta'); else ok('micro isenta (volume abaixo do limite)');
+if (!t.declaration) fail('sem a declaração anual da micro isenta'); else ok('declaração anual da micro isenta');
+await page.screenshot({ path: `${OUT}rempe-06-teu-isento.png`, fullPage: true });
+if (curQ > 1) {
+  // sem isenção (limite de 0,01 a partir de 1/1): fatura-recibo de 100.000$ num trimestre já terminado (série própria das FR)
+  const q = curQ - 1;
+  await api('fiscal.save', { c: id }, { teu_micro_exempt_cents: '0,01', valid_from: `${year}-01-01` });
+  const cust = (await api('thirdparties.list', { c: id, q: 'Cliente REMPE' })).data[0];
+  const arroz = (await api('items.list', { c: id })).data.find((x) => x.name === 'Arroz 5 kg');
+  const sale = await api('sales.save', { c: id }, { type: 'FR', payment_method: 'TB', date: `${year}-${String(q * 3).padStart(2, '0')}-10`, third_party: cust.id, issue: true,
+    lines: [{ item_id: arroz.id, qty: '1', price: '100 000,00', vat_code: 'TEU' }] });
+  if (sale.ok === false) fail(`venda no trimestre ${q}: ${sale.error}`);
+  await go(`${c}/teu?ano=${year}`, '#teu-t');
+  await page.click(`[data-post="${q}"]`);
+  await page.click('#modal-root > .modal-back:last-child button.primary');
+  await page.waitForSelector('.toast.good >> text=TEU lançado');
+  await page.waitForSelector(`[data-pay="${q}"]`);
+  t = (await api('teu.year', { c: id, year })).data;
+  const tq = t.quarters[q - 1];
+  if (tq.amount !== 400000 || !tq.entry) fail(`TEU do trimestre ${q}: ${tq.amount} ${tq.status}`); else ok('TEU lançado (4% de 100.000$ = 4.000$)');
+  await page.click(`[data-pay="${q}"]`);
+  await page.waitForSelector('.modal [name=payment_method]');
+  await page.click('.modal button.primary');
+  await page.waitForSelector('.toast.good >> text=Pagamento registado');
+  t = (await api('teu.year', { c: id, year })).data;
+  if (t.quarters[q - 1].status !== 'pago') fail(`estado depois de pagar: ${t.quarters[q - 1].status}`); else ok('TEU pago');
+  await page.screenshot({ path: `${OUT}rempe-07-teu-pago.png`, fullPage: true });
+  const dash = (await api('stats.dashboard', { c: id, year })).data;
+  if (!dash.kpis.some((k) => k.key === 'teu') || dash.kpis.some((k) => k.key === 'iva')) fail('Painel sem o TEU no lugar do IVA'); else ok('Painel: TEU do trimestre');
+}
+
 // 4. Definições: mudar de regime (com a lista das exclusões) e desfazer
 await go(`${c}/empresa`, '#regime-btn');
 const shown = await page.innerText('#f');
@@ -124,7 +169,7 @@ await page.keyboard.press('Escape');
 
 // 5. Telemóvel: 390 px sem transbordar
 await page.setViewportSize({ width: 390, height: 844 });
-for (const [hash, sel] of [[`${c}/vendas/novo?type=FT`, '#lines tr'], [`${c}/empresa`, '#regime-btn']]) {
+for (const [hash, sel] of [[`${c}/vendas/novo?type=FT`, '#lines tr'], [`${c}/teu`, '#teu-t'], [`${c}/empresa`, '#regime-btn']]) {
   await go(hash, sel);
   const over = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   if (over) fail(`${hash} transborda a 390 px`);

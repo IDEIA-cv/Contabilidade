@@ -138,6 +138,21 @@ const HELP = {
       ['Crédito de IVA', 'Quando o dedutível é maior que o liquidado: fica a recuperar no período seguinte ou por reembolso.'],
     ],
   },
+  teu: {
+    title: 'Apuramento do TEU',
+    what: 'Calcula o Tributo Especial Unificado das empresas no REMPE: 4% do volume de negócios de cada trimestre, sem deduzir descontos. Substitui o IRPC, o IVA e o INPS da entidade patronal.',
+    steps: [
+      'Preencha primeiro os "Dados do REMPE": certidão da Pró-Empresa, data de constituição (para a redução dos 2 primeiros anos) e a adesão ao incentivo POS, se for o caso.',
+      'Confirme a taxa e as reduções em Empresa e cópias → Parâmetros fiscais (regras publicadas a confirmar).',
+      'Depois do fim do trimestre, clique em "Lançar": o TEU vai para a conta 2441 (TEU a pagar). Se faturar ou anular depois, aparece "Valor mudou" e "Corrigir lançamento".',
+      'Pague até ao último dia útil de abril, julho, outubro ou janeiro e registe o pagamento em "Pagar".',
+    ],
+    terms: [
+      ['Volume de negócios', 'Vendas e serviços faturados no trimestre, antes de descontos e sem IVA, menos as notas de crédito.'],
+      ['Micro isenta', 'Micro empresa com volume de negócios anual até 1.000.000$: não paga TEU, mas entrega em janeiro a declaração anual.'],
+      ['Incentivo POS', 'Durante 2 anos, o volume de negócios baixa 25% nos trimestres em que mais de 80% foi recebido por cartão.'],
+    ],
+  },
   exercicios: {
     title: 'Exercícios e fecho',
     what: 'Gere os anos contabilísticos: abrir, bloquear meses, apurar o inventário, fechar o ano e abrir o seguinte com os saldos transportados.',

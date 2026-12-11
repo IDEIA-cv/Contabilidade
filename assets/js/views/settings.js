@@ -115,7 +115,7 @@ async function company({ view }) {
         <label class="wide">Nome<input name="name" value="${esc(info.name || '')}"></label>
         <label>NIF<input name="nif" class="mono" maxlength="9" value="${esc(info.nif || '')}"></label>
         <div><span class="small muted">Regime fiscal</span><div><b>${esc(info.regime_info?.name || '')}</b>${info.regime_info?.category ? ` · ${esc(info.regime_info.categories[info.regime_info.category])}` : ''}${info.regime_info?.since ? ` <span class="small muted">desde ${fmtDate(info.regime_info.since)}</span>` : ''}</div>
-          <button type="button" class="link-btn" id="regime-btn" data-admin>Mudar de regime</button></div>
+          <button type="button" class="link-btn" id="regime-btn" data-admin>Mudar de regime</button>${(info.regime_info?.history || []).some((h) => h.regime === 'rempe') ? ` · <a class="small" href="#/${cpath('teu')}">TEU e dados do REMPE</a>` : ''}</div>
         <label class="wide">Morada<input name="address" value="${esc(info.address || '')}"></label>
         <label>Cidade<input name="city" value="${esc(info.city || '')}"></label>
         <label>Telefone<input name="phone" value="${esc(info.phone || '')}"></label>
@@ -137,7 +137,7 @@ async function company({ view }) {
         <p class="small muted">Taxas legais e contas usadas nos lançamentos automáticos (retenções, câmbio, salários, IRPC). As taxas ficam em branco até as confirmar: a aplicação só as grava quando carrega em "Guardar parâmetros".</p>
         <div class="toolbar"><button id="fp-fill" data-admin title="Preenche os campos em branco com os valores publicados; reveja e guarde">Preencher com os valores publicados</button></div>
         <p class="small muted" id="fp-source" hidden></p>
-        <div class="form" id="fp">${Object.entries(fp).map(([k, p]) => {
+        <div class="form" id="fp">${Object.entries(fp).filter(([k]) => !/^(teu_|acc_teu)/.test(k) || (info.regime_info?.history || []).some((h) => h.regime === 'rempe')).map(([k, p]) => {
           if (p.type === 'rate') return `<label>${esc(p.label)} (%)<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? String(p.value / 100).replace('.', ',') : ''}" placeholder="por definir"></label>`;
           if (p.type === 'money') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? money(p.value) : ''}" placeholder="por definir"></label>`;
           if (p.type === 'count') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="numeric" value="${p.value !== null ? p.value : ''}" placeholder="por definir"></label>`;

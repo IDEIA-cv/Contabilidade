@@ -23,6 +23,7 @@ import * as activity from './views/activity.js';
 import * as notificacoes from './views/notifications.js';
 import * as atualizacoes from './views/updates.js';
 import * as calendario from './views/calendar.js';
+import * as teu from './views/teu.js';
 import { attachHelp, helpKey } from './help.js';
 import { initNotifications, hideBell, refreshBell, ensureTerms } from './notifications.js';
 
@@ -47,10 +48,13 @@ const NAV = [
   { key: 'efatura', label: 'Fatura eletrónica', items: [['efatura', 'Estado e envio'], ['efatura/recebidos', 'Documentos recebidos'], ['efatura/conferencia', 'Conferência do IVA'], ['efatura/configurar', 'Configuração'], ['efatura/documentacao', 'Documentação oficial']] },
   { key: 'contabilidade', label: 'Contabilidade', items: [['lancamentos', 'Lançamentos'], ['contas', 'Plano de contas'], ['terceiros', 'Clientes e fornecedores'], ['reconciliacao', 'Reconciliação bancária'], ['imobilizado', 'Imobilizado']] },
   { key: 'pessoal', label: 'Pessoal', href: 'pessoal' },
-  { key: 'relatorios', label: 'Relatórios', items: [['relatorios/balancete', 'Balancete'], ['relatorios/razao', 'Extrato de conta'], ['relatorios/diario', 'Diário'], ['relatorios/balanco', 'Balanço'], ['relatorios/dr', 'Demonstração dos resultados'], ['iva', 'Apuramento do IVA']] },
+  { key: 'relatorios', label: 'Relatórios', items: [['relatorios/balancete', 'Balancete'], ['relatorios/razao', 'Extrato de conta'], ['relatorios/diario', 'Diário'], ['relatorios/balanco', 'Balanço'], ['relatorios/dr', 'Demonstração dos resultados'], ['iva', 'Apuramento do IVA'], ['teu', 'Apuramento do TEU']] },
   { key: 'estatisticas', label: 'Estatísticas', items: [['estatisticas/racios', 'Rácios financeiros'], ['estatisticas/vendas', 'Vendas e artigos'], ['estatisticas/compras', 'Compras'], ['estatisticas/prazos', 'Prazos de pagamento'], ['estatisticas/gastos', 'Estrutura de gastos'], ['estatisticas/terceiros', 'Clientes e fornecedores'], ['estatisticas/orcamento', 'Orçamento'], ['estatisticas/previsao', 'Previsão'], ['estatisticas/indicadores', 'Indicadores próprios'], ['estatisticas/relatorio', 'Relatório de gestão']] },
   { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias'], ['atividade', 'Histórico de atividade']] },
 ];
+/** Entradas de menu visíveis: o TEU só aparece a empresas que estão ou estiveram no REMPE. */
+const everRempe = () => (state.info?.regime_info?.history || []).some((h) => h.regime === 'rempe');
+const visible = (items) => items.filter(([p]) => p !== 'teu' || everRempe());
 const icon = (k) => `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const openGroups = () => { try { return JSON.parse(localStorage.getItem('ideia.nav') || '[]'); } catch { return []; } };
 const saveGroups = (g) => { try { localStorage.setItem('ideia.nav', JSON.stringify(g)); } catch { /* sem armazenamento */ } };
@@ -64,7 +68,7 @@ function navActive(p, cur, full) {
 
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
-  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario,
+  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario, teu,
   notificacoes, atualizacoes,
 };
 /** Ecrãs que também abrem sem empresa (a partir do sino ou da faixa de atualização). */
@@ -121,7 +125,7 @@ function renderChrome(route = '') {
     const open = here || opened.includes(g.key);
     return `<div class="nav-group ${here ? 'here' : ''}">
       <button type="button" class="nav-top" data-group="${g.key}" aria-expanded="${open}" aria-controls="nav-${g.key}">${icon(g.key)}<span>${g.label}</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-      <div class="nav-sub" id="nav-${g.key}" ${open ? '' : 'hidden'}>${g.items.map(([p, label]) => `<a href="#/${cpath(p)}" class="${navActive(p, cur, full) ? 'active' : ''}" ${navActive(p, cur, full) ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div></div>`;
+      <div class="nav-sub" id="nav-${g.key}" ${open ? '' : 'hidden'}>${visible(g.items).map(([p, label]) => `<a href="#/${cpath(p)}" class="${navActive(p, cur, full) ? 'active' : ''}" ${navActive(p, cur, full) ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div></div>`;
   }).join('');
   renderCtxNav(NAV.find((g) => g.items?.some(([p]) => navActive(p, cur, full))), cur, full);
   nav.querySelectorAll('[data-group]').forEach((b) => {
@@ -154,7 +158,7 @@ function renderCtxNav(group, cur, full) {
   const el = document.getElementById('ctx-nav');
   if (!group) { el.hidden = true; el.innerHTML = ''; return; }
   el.setAttribute('aria-label', `Menu de ${group.label}`);
-  el.innerHTML = `<div class="ctx-nav-in">${group.items.map(([p, label]) => {
+  el.innerHTML = `<div class="ctx-nav-in">${visible(group.items).map(([p, label]) => {
     const on = navActive(p, cur, full);
     return `<a href="#/${cpath(p)}" class="${on ? 'active' : ''}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
   }).join('')}</div>`;

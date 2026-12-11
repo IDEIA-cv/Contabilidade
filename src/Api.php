@@ -28,7 +28,7 @@ final class Api
     }
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
-    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'regime.change', 'regime.undo', 'accounts.save',
+    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'regime.change', 'regime.undo', 'teu.ficha', 'teu.post', 'teu.declare', 'accounts.save',
         'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
         // operações fiscais irreversíveis (relatório de testes, N10)
@@ -52,7 +52,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
-        'payroll.simulate', 'payroll.setup', 'calendar.upcoming',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'teu.year',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -405,6 +405,17 @@ final class Api
                 return Regime::change($db, $in);
             case 'regime.undo':
                 return Regime::undoLast($db);
+
+            case 'teu.year':
+                return Teu::year($db, (int) ($in['year'] ?? date('Y')));
+            case 'teu.ficha':
+                return Teu::saveFicha($db, $in);
+            case 'teu.post':
+                return Teu::post($db, (int) ($in['year'] ?? 0), (int) ($in['quarter'] ?? 0));
+            case 'teu.pay':
+                return Teu::pay($db, (int) ($in['year'] ?? 0), (int) ($in['quarter'] ?? 0), $in);
+            case 'teu.declare':
+                return Teu::declare($db, (int) ($in['year'] ?? 0), isset($in['date']) ? (string) $in['date'] : null);
 
             case 'company.logo':
                 if (!empty($in['remove']) && $in['remove'] !== 'false') {
