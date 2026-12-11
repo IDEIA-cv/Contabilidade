@@ -30,6 +30,12 @@ async function visit(hash, name, waitFor = '.content h1') {
 const c = `c/${COMPANY}`;
 await visit('', '01-empresas');
 await visit(`${c}/painel`, '02-painel', '.kpi');
+// aviso do uso por várias pessoas: visível na primeira vez, fecha e não volta depois de recarregar
+if (!(await page.isVisible('#shared-notice')) || !(await page.innerText('#shared-notice')).includes('pasta partilhada')) errors.push('[painel] aviso de uso partilhado em falta');
+await page.click('#shared-notice-ok');
+await page.reload();
+await page.waitForSelector('.kpi');
+if (await page.isVisible('#shared-notice')) errors.push('[painel] o aviso de uso partilhado voltou depois de fechado');
 await visit(`${c}/lancamentos`, '03-lancamentos', 'tbody#rows tr');
 await visit(`${c}/contas`, '04-contas');
 await visit(`${c}/terceiros`, '05-terceiros');
