@@ -1,0 +1,114 @@
+# Testes em cada pull request e push: testes unitários e a aplicação atrás de um Apache real,
+# no modo local (XAMPP / pasta) e no modo servidor (HTTPS, utilizadores obrigatórios). Ver docs/21-servidor.md.
+name: Testes (unitários e Apache)
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apache + PHP (módulo) e extensões
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q apache2 libapache2-mod-php php-sqlite3 php-mbstring php-xml php-zip php-curl
+          sudo a2enmod headers rewrite ssl php8.3 >/dev/null
+          php -v | head -1
+
+      - name: Testes unitários
+        run: php tests/run.php
+
+      - name: Configurar dois sites (modo local numa subpasta; modo servidor com HTTPS)
+        run: |
+          set -e
+          sudo mkdir -p /var/www/local/contabilidade /var/www/srv /var/www/ideia-dados /etc/apache2/ssl
+          git archive HEAD | sudo tar -x -C /var/www/local/contabilidade
+          git archive HEAD | sudo tar -x -C /var/www/srv
+          sudo chown -R www-data /var/www/local/contabilidade/data /var/www/srv/data /var/www/ideia-dados
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 2 -subj /CN=localhost -keyout /etc/apache2/ssl/k.pem -out /etc/apache2/ssl/c.pem 2>/dev/null
+          sudo tee /etc/apache2/sites-available/ideia.conf >/dev/null <<'EOF'
+          Listen 8080
+          Listen 8081
+          Listen 8443
+          <VirtualHost *:8080>
+              DocumentRoot /var/www/local
+              <Directory /var/www/local>
+                  AllowOverride All
+                  Require all granted
+              </Directory>
+          </VirtualHost>
+          <VirtualHost *:8081>
+              DocumentRoot /var/www/srv
+              SetEnv IDEIA_MODE servidor
+              SetEnv IDEIA_DATA_DIR /var/www/ideia-dados
+              <Directory /var/www/srv>
+                  AllowOverride All
+                  Require all granted
+              </Directory>
+          </VirtualHost>
+          <VirtualHost *:8443>
+              DocumentRoot /var/www/srv
+              SSLEngine on
+              SSLCertificateFile /etc/apache2/ssl/c.pem
+              SSLCertificateKeyFile /etc/apache2/ssl/k.pem
+              SetEnv IDEIA_MODE servidor
+              SetEnv IDEIA_DATA_DIR /var/www/ideia-dados
+              <Directory /var/www/srv>
+                  AllowOverride All
+                  Require all granted
+              </Directory>
+          </VirtualHost>
+          EOF
+          sudo a2dissite 000-default >/dev/null
+          sudo a2ensite ideia >/dev/null
+          sudo systemctl restart apache2
+          # empresa de demonstração no modo local (como o utilizador do Apache)
+          sudo -u www-data php tools/seed-demo.php /var/www/local/contabilidade/data
+
+      - name: Node + Playwright
+        run: |
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1 axe-core@4 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+
+      - name: Modo local atrás do Apache (teste de fumo, perfis, avenças, qualidade)
+        env:
+          BASE: http://127.0.0.1:8080/contabilidade
+          COMPANY: empresa-demonstracao-lda
+        run: |
+          node tests/e2e/smoke.mjs
+          node tests/e2e/recurring.mjs
+          node tests/e2e/quality.mjs
+
+      - name: Modo servidor atrás do Apache (HTTPS, pastas fechadas, primeiro contabilista, conflito de edição)
+        run: |
+          IP=$(hostname -I | awk '{print $1}')
+          curl -sk "https://$IP:8443/api.php?action=auth.status" >/dev/null   # cria o código de instalação
+          CODE=$(sudo cat /var/www/ideia-dados/codigo-instalacao.txt)
+          NODE_TLS_REJECT_UNAUTHORIZED=0 BASE="https://$IP:8443" HTTP_BASE="http://$IP:8081" CODE="$CODE" node tests/e2e/server.mjs
+
+      - name: Registo de erros do Apache
+        if: failure()
+        run: sudo tail -n 80 /var/log/apache2/error.log
+
+      - name: Capturas de ecrã
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: tests/e2e/output/
+          if-no-files-found: ignore

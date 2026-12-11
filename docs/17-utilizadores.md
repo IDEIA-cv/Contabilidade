@@ -33,10 +33,21 @@ Entradas, saídas, tentativas falhadas, entradas recusadas, bloqueios, ativar/de
 
 Os utilizadores são da instalação (todas as empresas da pasta de dados), não de cada empresa.
 
+Desde a v0.12 as sessões são de cada instalação (nome do cookie ligado à pasta de dados, cookie limitado à pasta da aplicação,
+ficheiros de sessão em `<pasta de dados>/sessoes`) e as alterações a `acesso.json` são feitas com bloqueio (`acesso.lock`), para que
+duas entradas em simultâneo não se apaguem uma à outra.
+
+## Modo servidor e rede local (v0.12)
+
+- **Servidor** ([21-servidor](21-servidor.md)): os acessos são obrigatórios e não se podem desligar. Sem utilizadores, o site mostra
+  "Criar o primeiro contabilista", que pede o código de instalação (`<pasta de dados>/codigo-instalacao.txt` ou `IDEIA_SETUP_CODE`).
+- **Rede local** (`allow_remote`): no próprio computador continua a abrir sem palavra-passe enquanto não houver utilizadores, mas quem
+  entra de outro computador tem sempre de ter utilizador. Os acessos só se ativam no computador da instalação.
+
 ## Aviso no Painel sobre o uso partilhado
 
 Na primeira vez que abre o Painel, cada browser mostra um aviso (fecha-se com "Percebi, não mostrar mais", guardado no browser):
 
 - não abrir os dados numa pasta partilhada (unidade de rede, Dropbox, OneDrive, Google Drive), porque dois computadores a abrir o mesmo ficheiro ao mesmo tempo podem estragá-lo;
 - a versão para PC só aceita ligações do próprio computador (com `allow_remote` ligado, o aviso diz que a rede está aberta e pede utilizadores com palavra-passe);
-- as gravações em simultâneo são feitas uma de cada vez (v0.11), mas duas pessoas no mesmo rascunho ficam com a última gravação.
+- as gravações em simultâneo são feitas uma de cada vez (v0.11); desde a v0.12, se duas pessoas tiverem o mesmo rascunho aberto, a segunda gravação é recusada com o aviso de quem gravou e quando.

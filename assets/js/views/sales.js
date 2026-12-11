@@ -398,7 +398,7 @@ async function renderEditor({ view, query }, doc) {
     const c = custByLabel[h.customer];
     if (h.customer && !c) throw Object.assign(new Error('O cliente indicado não existe. Escolha da lista ou crie com "+ Novo".'), { user: true }); // aviso ao utilizador, não é erro da aplicação
     return {
-      id: doc?.id || null, type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null,
+      id: doc?.id || null, rev: doc?.rev || '', type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null,
       customer_name: h.customer_name || '', customer_nif: h.customer_nif || '', reference: h.reference, payment_method: h.payment_method || '', cash_account: h.cash_account || '', issue_reason: h.issue_reason || '',
       delivery_place: h.delivery_place || '', notes: view.querySelector('#notes').value, origin_id: doc?.origin_id || query.origin || null,
       fx_currency: h.fx_currency || '', fx_rate: h.fx_rate || '', is_advance: h.is_advance === true,
@@ -407,7 +407,9 @@ async function renderEditor({ view, query }, doc) {
     };
   };
   const save = async (issue) => {
-    return api.post('sales.save', payload(issue));
+    const r = await api.post('sales.save', payload(issue));
+    if (doc) doc.rev = r.rev; // continua no mesmo ecrã: a próxima gravação compara com esta versão
+    return r;
   };
   view.querySelector('#save').onclick = async () => {
     try { const r = await save(false); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('vendas/' + r.id)); } catch (e) { toast(e, 'bad'); }

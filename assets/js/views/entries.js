@@ -220,7 +220,7 @@ async function editor({ view, params, query }) {
   renderAtt();
 
   const save = async (validate) => {
-    const r = await api.post('entries.save', { ...collect(), validate });
+    const r = await api.post('entries.save', { ...collect(), rev: e.rev || '', validate });
     if (pending.length) await uploadAll(r.id, pending.splice(0));
     toast(validate ? `Lançamento validado: ${r.journal} / ${r.number}` : 'Rascunho guardado.', 'good');
     await refreshInfo();

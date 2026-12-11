@@ -1,0 +1,53 @@
+# IDEIA Contabilidade — regras para Apache (XAMPP no próprio computador, ou servidor/cPanel).
+# Só respondem a página (index.php), a API (api.php) e os ficheiros da interface (assets/: .css, .js, .svg).
+# Tudo o resto (dados, código, documentação, configuração, .git, cópias) devolve 403/404.
+# As pastas internas têm ainda o seu próprio .htaccess, para o caso de esta regra não ser lida.
+
+Options -Indexes
+DirectoryIndex index.php
+
+# 1. Lista branca de ficheiros
+<IfModule mod_authz_core.c>
+    <FilesMatch ".+">
+        Require all denied
+    </FilesMatch>
+    <FilesMatch "^(index\.php|api\.php|.+\.(css|js|svg|png|ico|woff2?))$">
+        Require all granted
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    <FilesMatch "^(index\.php|api\.php|.+\.(css|js|svg|png|ico|woff2?))$">
+        Allow from all
+    </FilesMatch>
+</IfModule>
+
+# 2. Pastas internas e ficheiros/pastas escondidos (.git, .github, .htaccess…), mesmo que um ficheiro tenha extensão permitida
+RedirectMatch 404 /\.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(data|src|database|tests|tools|docs|resources|vendor|node_modules)(/|$) - [R=404,L]
+</IfModule>
+
+# 3. Cabeçalhos de segurança também nos ficheiros estáticos (o PHP envia os seus; setifempty não os duplica)
+<IfModule mod_headers.c>
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty Referrer-Policy "no-referrer"
+    Header setifempty X-Frame-Options "DENY"
+    Header unset X-Powered-By
+</IfModule>
+
+# 4. PHP como módulo do Apache: não mostrar erros na página (ficam no registo). Com PHP-FPM, defina-o no painel/php.ini.
+<IfModule mod_php.c>
+    php_flag display_errors off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag display_errors off
+</IfModule>
+
+# 5. Modo servidor: prefira um config.php (não é substituído nas atualizações, ao contrário deste ficheiro).
+#    Ou defina no VirtualHost / painel do alojamento, ou descomente aqui. Ver docs/21-servidor.md.
+# SetEnv IDEIA_MODE servidor
+# SetEnv IDEIA_DATA_DIR /home/utilizador/ideia-dados
+# SetEnv IDEIA_SETUP_CODE escolha-um-codigo-longo
+# SetEnv IDEIA_TRUSTED_PROXY 127.0.0.1

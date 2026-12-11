@@ -31,6 +31,8 @@ Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF
 
 **Utilizadores:** descarregue a versão portátil (zip com o PHP incluído) nos lançamentos do GitHub, descompacte em qualquer pasta e faça duplo clique em `Abrir IDEIA`. Não precisa de instalar nada. Ver [docs/02-instalacao.md](docs/02-instalacao.md).
 
+**Servidor online** (Apache/cPanel, nuvem): pacote `-servidor.zip` e modo servidor com HTTPS e utilizadores obrigatórios. Ver [docs/21-servidor.md](docs/21-servidor.md).
+
 **Programadores:** PHP 8.0+ com `pdo_sqlite` (incluído no XAMPP).
 
 ```bash

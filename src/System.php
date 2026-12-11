@@ -29,7 +29,53 @@ final class System
             ['id' => 'upload', 'ok' => self::bytes((string) ini_get('upload_max_filesize')) >= 8 * 1024 * 1024, 'label' => 'Tamanho máximo de envio: ' . ini_get('upload_max_filesize'),
                 'fix' => 'Aumente upload_max_filesize e post_max_size para 16M no php.ini, para poder importar SAF-T e anexos grandes.', 'warn' => true],
         ];
-        return ['ok' => !array_filter($checks, static fn($c) => !$c['ok'] && empty($c['warn'])), 'checks' => $checks, 'data_dir' => $dir];
+        $missing = array_values(array_filter(['mbstring', 'zip', 'xmlwriter', 'dom', 'simplexml', 'zlib', 'openssl'], static fn($e) => !extension_loaded($e)));
+        $checks[] = ['id' => 'extensions', 'ok' => !$missing, 'label' => 'Extensões PHP (zip, dom, xmlwriter, simplexml, zlib, openssl)',
+            'fix' => 'Ative no PHP (php.ini ou "Selecionar versão do PHP" no painel do alojamento): ' . implode(', ', $missing) . '.'];
+        if (Server::isServer()) {
+            $checks = array_merge($checks, self::serverChecks($dir));
+        }
+        return ['ok' => !array_filter($checks, static fn($c) => !$c['ok'] && empty($c['warn'])), 'checks' => $checks, 'data_dir' => $dir, 'mode' => Server::mode()];
+    }
+
+    /** Verificações próprias de uma instalação num servidor (internet). */
+    private static function serverChecks(string $dir): array
+    {
+        $root = realpath(IDEIA_ROOT) ?: IDEIA_ROOT;
+        $real = realpath($dir) ?: $dir;
+        $insideSite = str_starts_with($real . '/', rtrim($root, '/') . '/');
+        $last = self::lastExternalBackup();
+        $days = $last ? (int) floor((time() - strtotime($last['ts'])) / 86400) : null;
+        $display = filter_var(ini_get('display_errors'), FILTER_VALIDATE_BOOLEAN) || in_array(strtolower((string) ini_get('display_errors')), ['stdout', 'stderr'], true);
+        return [
+            ['id' => 'https', 'ok' => Server::isHttps() || Server::isLocalRequest(), 'label' => 'Ligação cifrada (HTTPS)',
+                'fix' => 'Ative um certificado (ex.: Let\'s Encrypt / AutoSSL no cPanel). Se o HTTPS termina num proxy, indique-o em IDEIA_TRUSTED_PROXY.'],
+            ['id' => 'display_errors', 'ok' => !$display, 'label' => 'Erros do PHP escondidos dos visitantes',
+                'fix' => 'Desligue display_errors no PHP do alojamento (os erros continuam no registo do servidor).'],
+            ['id' => 'data_outside', 'ok' => !$insideSite, 'label' => 'Pasta de dados fora da pasta pública do site', 'warn' => true,
+                'fix' => 'Os dados estão dentro da pasta do site (protegidos só pelo .htaccess). Mova-os para fora (ex.: uma pasta ideia-dados ao lado de public_html) e indique-a em IDEIA_DATA_DIR.'],
+            ['id' => 'external_backup', 'ok' => $days !== null && $days <= 7, 'warn' => true,
+                'label' => $days === null ? 'Ainda não foi descarregada nenhuma cópia para fora do servidor' : "Última cópia descarregada há {$days} dia(s)",
+                'fix' => 'Descarregue regularmente uma cópia de cada empresa ("Empresa e cópias" → Descarregar cópia) ou configure tools/backup.php no cron com envio para outro local.'],
+        ];
+    }
+
+    private static function markerFile(): string
+    {
+        return Companies::dataDir() . '/ultima-copia-externa.json';
+    }
+
+    /** Regista que foi feita uma cópia que saiu do servidor (descarga ou cópia por cron para outro local). */
+    public static function markExternalBackup(string $how): void
+    {
+        @file_put_contents(self::markerFile(), json_encode(['ts' => date('c'), 'how' => $how, 'user' => Auth::author()], JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
+
+    public static function lastExternalBackup(): ?array
+    {
+        $f = self::markerFile();
+        $d = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+        return is_array($d) && !empty($d['ts']) && strtotime($d['ts']) ? $d : null;
     }
 
     private static function bytes(string $v): int

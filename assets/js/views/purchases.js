@@ -298,14 +298,14 @@ async function renderEditor({ view, query }, doc) {
     const c = supByLabel[h.supplier];
     if (h.supplier && !c) throw Object.assign(new Error('O fornecedor indicado não existe. Escolha da lista ou crie com "+ Novo".'), { user: true }); // aviso ao utilizador, não é erro da aplicação
     return {
-      id: doc?.id || null, type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null, supplier_doc: h.supplier_doc,
+      id: doc?.id || null, rev: doc?.rev || '', type, date: h.date, due_date: h.due_date || '', third_party: c?.id || null, supplier_doc: h.supplier_doc,
       payment_method: h.payment_method || '', cash_account: h.cash_account || '', notes: view.querySelector('#notes').value, origin_id: doc?.origin_id || null,
       fx_currency: h.fx_currency || '', fx_rate: h.fx_rate || '',
       lines: readLines().filter((l) => l.description || l.price).map(({ tr, rate, rc, ...l }) => l), register,
     };
   };
   view.querySelector('#save').onclick = async () => {
-    try { const r = await api.post('purchases.save', payload(false)); toast('Rascunho guardado.', 'good'); if (!doc) go(cpath('compras/' + r.id)); } catch (e) { toast(e, 'bad'); }
+    try { const r = await api.post('purchases.save', payload(false)); toast('Rascunho guardado.', 'good'); if (doc) doc.rev = r.rev; else go(cpath('compras/' + r.id)); } catch (e) { toast(e, 'bad'); }
   };
   view.querySelector('#register').onclick = async () => {
     let p;

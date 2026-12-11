@@ -87,6 +87,16 @@ Esquema v15. Ver [vendas](12-vendas.md#avenças-faturas-recorrentes-v011).
 
 Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](13-avaliacao-qualidade.md).
 
+## Feito — versão 0.12 (servidor online)
+
+- Modo servidor (`IDEIA_MODE=servidor` ou `config.php`): HTTPS e utilizadores obrigatórios, primeiro contabilista com código de instalação, erros sem pormenores internos, `ping` reduzido, envio de erros desligado por omissão.
+- `.htaccess` na raiz com lista branca (só `index.php`, `api.php`, `assets/`), cabeçalhos de segurança e HSTS.
+- Configuração por variáveis de ambiente do servidor; `config.php` mínimo por cima de `config.sample.php`.
+- Rede local: quem entra de outro computador tem sempre de ter utilizador; sessões separadas por instalação.
+- Diagnóstico do servidor (HTTPS, extensões, `display_errors`, pasta de dados no site, ficheiros internos expostos, última cópia fora do servidor).
+- Aviso de conflito de edição em vendas, compras, lançamentos e avenças.
+- `tools/backup.php` para o cron; pacote `-servidor.zip`; testes em cada PR com Apache real (`.github/workflows/servidor.yml`). Guia: [21-servidor](21-servidor.md).
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

@@ -11,7 +11,8 @@ API JSON local, usada pela interface. Pode também ser usada por scripts na mesm
 - Ações de descarga devolvem o ficheiro diretamente (`Content-Disposition: attachment`, ou `inline` para páginas HTML de impressão, servidas com uma Content-Security-Policy restrita).
 - Com utilizadores ativos, as ações exigem sessão iniciada e o perfil adequado (ver [Permissões](#permissões)).
 - Parâmetros comuns: `c` (id da empresa), `year` (exercício), `from` e `to` (meses 1–12).
-- Só responde a pedidos locais, salvo `allow_remote = true` em `config.php`.
+- Só responde a pedidos locais, salvo `allow_remote = true` em `config.php`. No modo servidor (v0.12, [docs/21](21-servidor.md)) aceita pedidos de fora mas só em HTTPS (HTTP responde 403), exige sempre sessão (sem utilizadores, só `ping`, `auth.status`, `auth.login` e `auth.setup` com o código de instalação) e os erros internos respondem só "Erro interno" com uma referência que fica no registo do servidor.
+- Conflito de edição (v0.12): `sales.get`, `purchases.get`, `entries.get` e `recurring.get` devolvem `rev`; os respetivos `*.save` aceitam `rev` e recusam a gravação se o registo mudou entretanto ("Este documento foi alterado por X às HH:MM…"). Sem `rev`, gravam como antes. A resposta do `*.save` traz o novo `rev`.
 
 Exemplo:
 
@@ -25,7 +26,7 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 
 | Ação | Método | Parâmetros | Devolve |
 |------|--------|-----------|---------|
-| `ping` | GET | — | versão da aplicação, PHP e SQLite |
+| `ping` | GET | — | versão da aplicação e modo (`local`/`servidor`); PHP, SQLite e pasta de dados só no modo local e no próprio computador |
 | `companies.list` | GET | — | lista de empresas (id, nome, NIF, exercícios, tamanho, data de alteração) |
 | `companies.create` | POST | `name`, `nif`, `year`, `address`, `city`, `regime` | empresa criada |
 | `companies.restore` | POST | ficheiro `.ideia`; `password` se for uma cópia encriptada | empresa restaurada (sempre com id novo) |
@@ -193,16 +194,16 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 
 | Ação | Método | Parâmetros |
 |------|--------|-----------|
-| `auth.status` | GET | — `{enabled, logged, user, role, roles}` (disponível sem sessão) |
+| `auth.status` | GET | — `{enabled, logged, user, role, roles, mode, needs_setup, remote_blocked}` (disponível sem sessão; `needs_setup`: servidor sem utilizadores; `remote_blocked`: rede local sem utilizadores) |
 | `auth.login` | POST | `username`, `password` (disponível sem sessão) |
 | `auth.logout` | POST | — |
-| `auth.setup` | POST | `username`, `name`, `password` — ativa os acessos com o primeiro contabilista |
+| `auth.setup` | POST | `username`, `name`, `password`, `code` (modo servidor: código de instalação) — ativa os acessos com o primeiro contabilista; no modo local só no próprio computador |
 | `auth.password` | POST | `current`, `password` — muda a palavra-passe do próprio |
 | `auth.users` | GET | — lista de utilizadores (contabilista) |
 | `auth.log` | GET | — últimos 300 registos de acesso, do mais recente (contabilista) |
 | `auth.user_save` | POST | `username`, `name`, `role`, `password?`, `active?`, `existing?` (contabilista) |
 | `auth.user_delete` | POST | `username` (contabilista) |
-| `auth.disable` | POST | `password` — apaga os utilizadores e desliga os acessos (contabilista) |
+| `auth.disable` | POST | `password` — apaga os utilizadores e desliga os acessos (contabilista); recusado no modo servidor |
 | `system.check` | GET | — verificações da instalação, com instruções de correção |
 
 Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:false, auth:true}` e o browser mostra o ecrã de entrada. Uma ação fora do perfil (ver [utilizadores](17-utilizadores.md)) responde com erro: "Só leitura…" ou "…reservada ao contabilista". Desde a v0.11.1 `sales.cancel`, `entries.reverse` e `efatura.exclude` são só do contabilista. As ações do imobilizado (`assets.*`) estão em [16-imobilizado](16-imobilizado.md#api).

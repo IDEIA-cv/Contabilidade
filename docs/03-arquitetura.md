@@ -43,7 +43,9 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 
 | Classe | Responsabilidade |
 |--------|------------------|
-| `Config` | Lê `config.php` com valores por omissão; `override()` para testes e ferramentas |
+| `Config` | `config.sample.php` (omissão) + `config.php` + variáveis `IDEIA_*` do servidor; `override()` para testes e ferramentas |
+| `Server` | Modo (`local`/`servidor`), IP do cliente e HTTPS (com proxy de confiança), regras de login/HTTPS, cabeçalhos de segurança, código de instalação |
+| `Revision` | Aviso de conflito de edição: impressão digital do registo e linhas (`rev`), verificada na gravação |
 | `Db` | Envolve o PDO: `all/one/value/run/insert`, `transaction()`, `meta()/setMeta()`, `audit()`; cria o esquema num ficheiro novo |
 | `Companies` | Lista, cria, abre, cópia (`VACUUM INTO`) e restauro de empresas; valida o identificador |
 | `Bank` | Reconciliação bancária: leitura de extratos, conciliação automática e manual, mapa |

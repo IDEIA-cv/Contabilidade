@@ -253,7 +253,65 @@ function showLogin() {
     } finally { btn.disabled = false; }
   };
 }
-window.addEventListener('ideia:auth', showLogin);
+// modo servidor sem utilizadores: criar o primeiro contabilista com o código de instalação
+function showSetup() {
+  if (loginShown) return;
+  loginShown = true;
+  document.body.classList.add('locked');
+  const box = document.createElement('div');
+  box.className = 'login-screen';
+  box.innerHTML = `<form class="card login-card" aria-labelledby="setup-title">
+      <img src="assets/img/icon.svg" alt="" width="40" height="40">
+      <h1 id="setup-title">Criar o primeiro contabilista</h1>
+      <p class="muted small">Esta instalação está num servidor e ainda não tem utilizadores. Indique o código de instalação
+        (ficheiro <span class="mono">codigo-instalacao.txt</span> na pasta de dados do servidor, ou o valor de <span class="mono">IDEIA_SETUP_CODE</span>)
+        e crie o utilizador do contabilista (administrador). Depois, em "Utilizadores e acessos", crie os restantes.</p>
+      <label for="setup-code">Código de instalação</label>
+      <input id="setup-code" autocomplete="off" autocapitalize="characters" required>
+      <label for="setup-user">Utilizador</label>
+      <input id="setup-user" autocomplete="username" autocapitalize="none" required>
+      <label for="setup-name">Nome</label>
+      <input id="setup-name" autocomplete="name">
+      <label for="setup-pw">Palavra-passe (mínimo 8 caracteres)</label>
+      <input type="password" id="setup-pw" autocomplete="new-password" minlength="8" required>
+      <p class="neg small" id="setup-err" role="alert"></p>
+      <button class="primary" type="submit">Criar e entrar</button></form>`;
+  document.body.appendChild(box);
+  box.querySelector('#setup-code').focus();
+  box.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = box.querySelector('button');
+    btn.disabled = true;
+    const v = (id) => box.querySelector(id).value;
+    try {
+      await api.post('auth.setup', { code: v('#setup-code'), username: v('#setup-user'), name: v('#setup-name') || v('#setup-user'), password: v('#setup-pw') });
+      try { localStorage.setItem('ideia.user', v('#setup-user')); } catch { /* sem armazenamento */ }
+      box.remove();
+      loginShown = false;
+      document.body.classList.remove('locked');
+      await applyAuth(false);
+      route_();
+    } catch (err) {
+      box.querySelector('#setup-err').textContent = err.message;
+    } finally { btn.disabled = false; }
+  };
+}
+// rede local sem utilizadores: noutro computador não se entra (os acessos criam-se no computador da instalação)
+function showBlocked() {
+  if (loginShown) return;
+  loginShown = true;
+  document.body.classList.add('locked');
+  const box = document.createElement('div');
+  box.className = 'login-screen';
+  box.innerHTML = `<div class="card login-card" role="alert">
+      <img src="assets/img/icon.svg" alt="" width="40" height="40">
+      <h1>Acesso pela rede ainda não configurado</h1>
+      <p class="muted">Para usar o programa a partir de outro computador, crie primeiro os utilizadores no computador onde ele está instalado
+        (Empresa e cópias → Utilizadores e acessos). Depois entre aqui com o seu utilizador.</p></div>`;
+  document.body.appendChild(box);
+}
+// 401 da API: volta a ler o estado para mostrar o ecrã certo (entrar, criar o primeiro contabilista ou sem acesso)
+window.addEventListener('ideia:auth', () => { applyAuth(true).catch(showLogin); });
 export async function logout() { await api.post('auth.logout'); showLogin(); }
 
 // impressão sem atributos onclick (a política de segurança de conteúdos bloqueia scripts em linha)
@@ -273,7 +331,12 @@ export async function applyAuth(rerouteIfLocked = true) {
   const who = document.getElementById('who');
   if (who) who.innerHTML = a.user ? `<b>${esc(a.user.name)}</b> · ${esc(a.user.role_name)}` : '';
   document.body.dataset.role = a.role || 'admin';
-  if (rerouteIfLocked && a.enabled && !a.logged) showLogin();
+  document.body.dataset.mode = a.mode || 'local';
+  if (rerouteIfLocked && !a.logged) {
+    if (a.needs_setup) showSetup();
+    else if (a.remote_blocked) showBlocked();
+    else showLogin();
+  }
   return a;
 }
-applyAuth().then((a) => { if (!(a.enabled && !a.logged)) route_(); }).catch(() => route_());
+applyAuth().then((a) => { if (a.logged) route_(); }).catch(() => route_());
