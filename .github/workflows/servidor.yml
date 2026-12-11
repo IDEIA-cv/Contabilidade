@@ -76,8 +76,8 @@ jobs:
           sudo a2dissite 000-default >/dev/null
           sudo a2ensite ideia >/dev/null
           sudo systemctl restart apache2
-          # empresa de demonstração no modo local (como o utilizador do Apache)
-          sudo -u www-data php tools/seed-demo.php /var/www/local/contabilidade/data
+          # empresa de demonstração no modo local, como o utilizador do Apache (que não lê a pasta do runner: usa a cópia instalada)
+          sudo -u www-data php /var/www/local/contabilidade/tools/seed-demo.php /var/www/local/contabilidade/data
 
       - name: Node + Playwright
         run: |
