@@ -43,6 +43,9 @@ export function fillPublished(form, pub) {
   // v0.18: TEU (REMPE); os campos só existem nas empresas que estão ou estiveram no REMPE
   ['teu_rate_bp', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp', 'teu_pos_min_share_bp'].forEach((k) => { if (pub[k] !== undefined) fill(k, String(pub[k] / 100).replace('.', ',')); });
   if (pub.teu_micro_exempt_cents !== undefined) fill('teu_micro_exempt_cents', money(pub.teu_micro_exempt_cents));
+  // v0.20: Código Laboral (horas semanais e acréscimos das horas extra)
+  ['overtime_bp', 'overtime_rest_bp', 'night_bp'].forEach((k) => { if (pub[k] !== undefined) fill(k, String(pub[k] / 100).replace('.', ',')); });
+  if (pub.work_week_hours !== undefined) fill('work_week_hours', String(pub.work_week_hours));
   const rows = form.querySelectorAll('[data-irps-row]');
   if (pub.irps_table && rows.length && ![...rows].some((tr) => [...tr.querySelectorAll('input')].some((i) => i.value.trim()))) {
     pub.irps_table.brackets.forEach((b, n) => {

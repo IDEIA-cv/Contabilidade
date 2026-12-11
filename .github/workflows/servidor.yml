@@ -100,6 +100,7 @@ jobs:
           node tests/e2e/quality.mjs
           node tests/e2e/fiscal-rules.mjs
           node tests/e2e/payroll-fase-a.mjs
+          node tests/e2e/payroll-fase-b1.mjs
           node tests/e2e/sociedades.mjs
           node tests/e2e/socios.mjs
           node tests/e2e/rempe.mjs

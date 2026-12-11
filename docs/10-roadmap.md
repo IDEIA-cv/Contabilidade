@@ -204,3 +204,14 @@ A geração dos DFE e o envio pelo Middleware existem desde a v0.5. Falta a homo
 - PMP mostra valores baixos quando os fornecedores estão todos pagos (correto, mas a aproximação CMVMC+FSE deve ser revista).
 - "Financiamentos obtidos" (25) está todo no passivo não corrente; separar curto e longo prazo.
 - Tabelas largas em ecrãs pequenos (ex.: IVA por terceiro) deslocam-se na horizontal; considerar vista compacta.
+
+## Feito — versão 0.20.0 (Pessoal e Código Laboral, fase B1: feriados, faltas e horas extra)
+
+Fase B1 e ponto 1 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md), esquema v20. Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-b1-do-código-laboral-v020-esquema-v20-feriados-faltas-e-horas-extra).
+- Feriados com histórico (nada se apaga; consulta numa data passada) e lista sugerida gravada só a pedido; calendário de trabalho da empresa por versões e feriados em que a empresa trabalha.
+- Prazos legais (salários, INPS, IRPS) com os feriados gravados, guardados no lançamento.
+- Registo de faltas (art. 186.º, licenças parentais), baixa com os 3 dias pagos e o complemento (art. 211.º), horas extra com o tipo de dia do calendário e os acréscimos (arts. 207.º a 209.º); tudo pelo valor-hora do art. 210.º e com os avisos dos limites.
+- Acerto no mês seguinte para registos de um mês já lançado; recalcular só os registos em aberto quando um feriado muda.
+- Assistente do Pessoal com os passos "Horário e acréscimos" e "Feriados".
+- Próximo no Pessoal: fase B2 (saldo de férias e 13.º mês).
+
