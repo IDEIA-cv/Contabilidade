@@ -29,7 +29,7 @@ final class Api
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
     private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
-        'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'fiscal.save', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
+        'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
         'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
         // operações fiscais irreversíveis (relatório de testes, N10)
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
@@ -50,7 +50,7 @@ final class Api
         'purchases.meta', 'purchases.list', 'purchases.export_zip', 'purchases.get', 'purchases.creditors', 'purchases.schedule', 'purchases.supplier', 'purchases.summary', 'purchases.last_account',
         'assets.meta', 'assets.list', 'assets.get', 'assets.preview', 'inventory.status', 'inventory.preview',
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
-        'vat.codes', 'fiscal.params', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
+        'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
@@ -768,7 +768,15 @@ final class Api
             case 'vat.code_save':
                 return Vat::saveCode($db, $in);
             case 'fiscal.params':
-                return FiscalParams::all($db);
+                return FiscalParams::all($db, ($in['date'] ?? '') !== '' ? (string) $in['date'] : null);
+            case 'fiscal.rules':
+                return ['rules' => FiscalParams::rules($db), 'pending' => FiscalParams::pendingRules($db)];
+            case 'fiscal.rule_decide':
+                return FiscalParams::decideRule($db, (string) ($in['id'] ?? ''), !empty($in['accept']) && $in['accept'] !== '0' && $in['accept'] !== 'false');
+            case 'fiscal.rule_delete':
+                return FiscalParams::deleteRule($db, self::int($in, 'id', 0));
+            case 'vat.change_rate':
+                return Vat::changeRate($db, $in);
             case 'fiscal.published':
                 return FiscalParams::published();
             case 'fiscal.save':

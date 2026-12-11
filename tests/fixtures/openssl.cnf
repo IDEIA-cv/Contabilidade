@@ -1,0 +1,5 @@
+# Configuração mínima do OpenSSL para gerar chaves de teste com PHP sem openssl.cnf (pacote portátil).
+[req]
+default_bits = 2048
+distinguished_name = dn
+[dn]

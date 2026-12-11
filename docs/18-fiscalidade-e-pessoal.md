@@ -9,7 +9,15 @@ Funcionalidades acrescentadas na versão 0.9 para fechar as lacunas do relatóri
 
 ## Parâmetros fiscais (`FiscalParams`)
 
-Guardados em `meta` com o prefixo `fp_`. Ações `fiscal.params` (leitura) e `fiscal.save` (contabilista).
+As **taxas** (IRPC, INPS, tabela de IRPS, salário mínimo: `FiscalParams::RULE_KEYS`) têm data de vigência desde a v0.14 (esquema v17), na tabela `fiscal_rules` (`key`, `valid_from`, `valid_to`, `value` JSON, `source`, `origin`). As **contas** continuam em `meta` com o prefixo `fp_`. Ações `fiscal.params` (leitura, com `date` opcional), `fiscal.save` (contabilista; `valid_from` opcional), `fiscal.rules`, `fiscal.rule_decide` e `fiscal.rule_delete`.
+
+### Regras com data de vigência (v0.14)
+
+- Cada taxa vale de `valid_from` a `valid_to` (em branco = sem fim). `0000-01-01` = desde sempre (as taxas que existiam antes da v0.14 passaram a regras desde sempre na migração v17, por isso os cálculos do passado não mudam).
+- Gravar com "Em vigor a partir de": a regra que estava em vigor nesse dia passa a acabar na véspera; a nova acaba na véspera da regra seguinte, se houver. Sem data, corrige a regra em vigor hoje. Apagar uma regra devolve o período à anterior.
+- O código pede a regra pela data do período: salários pelo último dia do mês processado (dezembro processado em janeiro usa a regra de dezembro); IRPC pela taxa em vigor a 31/12 do exercício.
+- Pacotes publicados pela IDEIA em `resources/regras/*.json` ([formato](../resources/regras/LEIA-ME.md)): as regras sem data alimentam o botão "Preencher com os valores publicados"; as regras com data aparecem como "por confirmar" (cartão *Regras fiscais por data* e aviso no sino) e só são gravadas quando o contabilista confirma (`origin = pacote:<id>`). Ignorar fica registado em `meta.regras_decididas` e na auditoria.
+- O SAF-T escolhe a versão do ficheiro pela data de início do exercício (`Saft\Exporter::VERSIONS`).
 
 | Chave | Por omissão | Uso |
 |-------|-------------|-----|
@@ -31,6 +39,8 @@ As contas por omissão são uma primeira proposta (SNCRF) a validar com o contab
 - **% dedutível** (compras): abaixo de 100, a parte não dedutível vai para a conta de gasto da linha (IVA não dedutível, pro rata).
 - **Autoliquidação** (compras de serviços ao estrangeiro): o IVA não entra no total a pagar ao fornecedor; é lançado na 2433 (crédito, com base) e deduzido na 2432 (pela % dedutível).
 - Um código já usado só pode mudar de nome e de estado (ativo/inativo); os inativos deixam de aparecer nos formulários.
+- **Vigência** (v0.14): `valid_from`/`valid_to`. Vendas e compras recusam um código fora das datas do documento e indicam o código a usar (as notas de crédito ficam com o IVA da fatura que corrigem). A vigência de um código usado tem de incluir as datas em que foi usado.
+- **Nova taxa a partir de uma data** (`vat.change_rate`): o código atual acaba na véspera, é criado um código novo com a nova taxa (mesma conta e tipo) e os artigos passam para ele. Os documentos emitidos não mudam.
 - O mapa do IVA por código mostra o liquidado (2433) e o dedutível (2432) em colunas separadas.
 
 ## Retenção na fonte
@@ -68,7 +78,7 @@ Desde a v0.10 (esquema v14). Regras legais usadas e fontes: [20-pessoal-v0.10-pl
   - IRPS (tabela) = fórmula(base do mês) + fórmula(base autónoma); fórmula = taxa × R − parcela, ao centavo, ≤ 0 → 0, abaixo do mínimo → mínimo. IRPS (taxa fixa) = taxa × (base do mês + base autónoma). Um valor escrito à mão sobrepõe-se (apagar volta ao cálculo).
   - As taxas de INPS e a tabela de IRPS ficam **copiadas** no processamento; *Atualizar taxas* volta a copiá-las e recalcula (mantém o IRPS manual).
 - **Lançamento** (diário SAL): D 632 ilíquido, D 635 INPS da entidade, C 245 INPS total, C 242 IRPS, C 238 outros descontos, C 231 líquido.
-- **Pagamento dos salários**: D 231, C caixa/banco. Prazo: último dia útil do mês a que respeitam (art. 200.º do Código Laboral; sábado, domingo e 15 de agosto não contam). Aparece como "Salários líquidos" no cartão de pagamentos, com estado em atraso (v0.13.1).
+- **Pagamento dos salários**: D 231, C caixa/banco. Prazo: último dia útil do mês a que respeitam (art. 200.º do Código Laboral; sábado, domingo e 15 de agosto não contam). Aparece como "Salários líquidos" no cartão de pagamentos, com estado em atraso (v0.14.1).
 - **Obrigações do dia 15**: INPS (trabalhador + entidade) e IRPS retido de cada processamento lançado, com data-limite no dia 15 do mês seguinte (sábado, domingo e 15 de agosto passam para o dia útil seguinte; outros feriados não são considerados) e estado *por pagar*, *em atraso* ou *pago* (com "fora do prazo" se pago depois). O pagamento cria D 245 (ou D 242) / C caixa-banco.
 - Depois de pagos os salários, o INPS ou o IRPS, o processamento já não se anula.
 - **Recibo de vencimento** (cada abono, modo de IRPS e bases), **mapa INPS/IRPS** e **folha de remunerações (FOS)** em Excel. A FOS é um mapa de apoio: o formato oficial do ficheiro do INPS não foi confirmado.

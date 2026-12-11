@@ -1,4 +1,4 @@
-// Teste no browser da fase 0 do Código Laboral (v0.13.1): acesso ao Pessoal por utilizador (arts. 45.º e 47.º),
+// Teste no browser da fase 0 do Código Laboral (v0.14.1): acesso ao Pessoal por utilizador (arts. 45.º e 47.º),
 // prazo dos salários no cartão de pagamentos (art. 200.º) e categoria profissional na ficha (art. 213.º).
 // Uso: BASE=http://127.0.0.1:8765 COMPANY=empresa-demonstracao-lda node tests/e2e/payroll-access.mjs
 // Precisa de uma instalação SEM utilizadores (liga os acessos no início e desliga-os no fim) e, para o cartão de pagamentos,

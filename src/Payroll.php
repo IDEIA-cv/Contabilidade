@@ -334,7 +334,7 @@ final class Payroll
         foreach ($db->all('SELECT li.* FROM payroll_line_items li JOIN payroll_lines l ON l.id = li.line_id WHERE l.run_id = ? ORDER BY li.id', [$id]) as $it) {
             $items[(int) $it['line_id']][] = $it;
         }
-        $min = FiscalParams::get($db, 'min_wage_cents');
+        $min = FiscalParams::get($db, 'min_wage_cents', date('Y-m-t', strtotime(sprintf('%04d-%02d-01', (int) $r['year'], (int) $r['month']))));
         $t = ['gross' => 0, 'inps_employee' => 0, 'irps' => 0, 'other_deductions' => 0, 'net' => 0, 'inps_employer' => 0, 'inps_base' => 0];
         $warnCount = 0;
         foreach ($r['lines'] as &$l) {
@@ -378,14 +378,15 @@ final class Payroll
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             throw new UserError('Data inválida.');
         }
-        $emp = FiscalParams::rate($db, 'inps_employee_bp');
-        $er = FiscalParams::rate($db, 'inps_employer_bp');
+        // regras em vigor no último dia do mês processado (e não na data de hoje): dezembro processado em janeiro usa as de dezembro
+        $emp = FiscalParams::rate($db, 'inps_employee_bp', $last);
+        $er = FiscalParams::rate($db, 'inps_employer_bp', $last);
         $staff = $db->all('SELECT * FROM employees WHERE active = 1 AND (start_date IS NULL OR start_date <= ?) AND (end_date IS NULL OR end_date >= ?) ORDER BY name', [$last, $first]);
         if (!$staff) {
             throw new UserError('Não há trabalhadores ativos neste mês. Registe-os primeiro em Pessoal → Trabalhadores.');
         }
         $needsTable = (bool) array_filter($staff, static fn($e) => $e['irps_mode'] === 'tabela');
-        $table = $needsTable ? FiscalParams::irpsTable($db) : FiscalParams::get($db, 'irps_table');
+        $table = $needsTable ? FiscalParams::irpsTable($db, $last) : FiscalParams::get($db, 'irps_table', $last);
         $fixed = self::employeeItems($db);
         return $db->transaction(static function () use ($db, $year, $month, $date, $emp, $er, $staff, $table, $fixed) {
             $run = ['year' => $year, 'month' => $month, 'date' => $date, 'inps_employee_bp' => $emp, 'inps_employer_bp' => $er, 'irps_table' => $table ? json_encode($table) : null];
@@ -553,10 +554,11 @@ final class Payroll
         if ($r['status'] !== 'rascunho') {
             throw new UserError('O processamento já foi lançado: anule o lançamento para o alterar.');
         }
-        $emp = FiscalParams::rate($db, 'inps_employee_bp');
-        $er = FiscalParams::rate($db, 'inps_employer_bp');
+        $last = date('Y-m-t', strtotime(sprintf('%04d-%02d-01', (int) $r['year'], (int) $r['month'])));
+        $emp = FiscalParams::rate($db, 'inps_employee_bp', $last);
+        $er = FiscalParams::rate($db, 'inps_employer_bp', $last);
         $needsTable = (bool) array_filter($r['lines'], static fn($l) => $l['irps_mode'] === 'tabela' && !(int) $l['irps_manual']);
-        $table = $needsTable ? FiscalParams::irpsTable($db) : FiscalParams::get($db, 'irps_table');
+        $table = $needsTable ? FiscalParams::irpsTable($db, $last) : FiscalParams::get($db, 'irps_table', $last);
         return $db->transaction(static function () use ($db, $id, $r, $emp, $er, $table) {
             $db->run('UPDATE payroll_runs SET inps_employee_bp = ?, inps_employer_bp = ?, irps_table = ? WHERE id = ?', [$emp, $er, $table ? json_encode($table) : null, $id]);
             $run = ['inps_employee_bp' => $emp, 'inps_employer_bp' => $er, 'irps_table' => $table ?: null];

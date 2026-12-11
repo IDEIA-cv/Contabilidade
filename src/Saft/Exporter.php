@@ -23,6 +23,26 @@ final class Exporter
     public const NS = 'urn:OECD:StandardAuditFile-Tax:CV_1.01_01';
     public const VERSION = '1.01_01';
     public const XSD = IDEIA_ROOT . '/resources/efatura/xsd/saftcv1.01_01.xsd';
+    /**
+     * Versão do SAF-T-CV por data de início do período exportado: quando a DNRE publicar uma versão nova, acrescenta-se
+     * aqui (com o XSD) e os exercícios anteriores continuam a ser exportados na versão em vigor nessa altura.
+     */
+    public const VERSIONS = [
+        '0000-01-01' => ['version' => '1.01_01', 'ns' => self::NS, 'xsd' => self::XSD],
+    ];
+
+    /** Versão do SAF-T em vigor numa data (AAAA-MM-DD). */
+    public static function versionFor(string $date): array
+    {
+        $out = null;
+        foreach (self::VERSIONS as $from => $v) {
+            if ($from <= $date) {
+                $out = $v;
+            }
+        }
+        return $out ?? array_values(self::VERSIONS)[0];
+    }
+
     /** O XSD exige o formato 0000-000; Cabo Verde não usa códigos postais, por isso fica este valor quando não há outro. */
     private const NO_POSTAL = '0000-000';
     private const MECHANISMS = ['NU' => 'NU', 'TB' => 'TB', 'CC' => 'CC', 'CH' => 'CH', 'OU' => 'OU'];
@@ -40,17 +60,18 @@ final class Exporter
         }
         $from = $fy['start_date'];
         $to = $fy['end_date'];
+        $ver = self::versionFor($from);
         $w = new XMLWriter();
         $w->openMemory();
         $w->setIndent(true);
         $w->setIndentString('  ');
         $w->startDocument('1.0', 'UTF-8');
         $w->startElement('AuditFile');
-        $w->writeAttribute('xmlns', self::NS);
+        $w->writeAttribute('xmlns', $ver['ns']);
 
         // ---------------------------------------------------------------- Header
         $w->startElement('Header');
-        self::el($w, 'AuditFileVersion', self::VERSION);
+        self::el($w, 'AuditFileVersion', $ver['version']);
         self::el($w, 'CompanyID', $nif);
         self::el($w, 'TaxRegistrationNumber', $nif);
         self::el($w, 'FileContentType', $type);
