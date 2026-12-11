@@ -16,7 +16,13 @@ final class FiscalParams
     /** Parâmetros com data de vigência (os restantes, contas, não mudam com a lei). */
     public const RULE_KEYS = ['irpc_rate_bp', 'inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents',
         // v0.16: limites do Código das Sociedades Comerciais (DL 2/2019), usados nos avisos legais (Company)
-        'audit_turnover_cents', 'audit_employees', 'legal_reserve_min_lda_cents', 'legal_reserve_min_sa_cents'];
+        'audit_turnover_cents', 'audit_employees', 'legal_reserve_min_lda_cents', 'legal_reserve_min_sa_cents',
+        // v0.18: TEU das empresas no REMPE (Lei n.º 70/VIII/2014), usados em Teu
+        'teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp', 'teu_pos_min_share_bp'];
+
+    /** Parâmetros que só aparecem a empresas que estão ou estiveram no REMPE. */
+    public const REMPE_KEYS = ['teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp',
+        'teu_pos_min_share_bp', 'acc_teu', 'acc_teu_cost'];
 
     /** Início das regras "desde sempre" (as que vieram dos Parâmetros fiscais antes da v0.14). */
     public const ALWAYS = '0000-01-01';
@@ -35,6 +41,12 @@ final class FiscalParams
         'audit_employees' => ['Revisão legal de contas (Lda sem fiscal): trabalhadores acima de', 'count', null],
         'legal_reserve_min_lda_cents' => ['Reserva legal mínima das sociedades por quotas', 'money', null],
         'legal_reserve_min_sa_cents' => ['Reserva legal mínima das sociedades anónimas', 'money', null],
+        'teu_rate_bp' => ['REMPE: taxa do Tributo Especial Unificado (TEU)', 'rate', null],
+        'teu_micro_exempt_cents' => ['REMPE: micro empresa isenta de TEU com volume de negócios anual até', 'money', null],
+        'teu_start_reduction_bp' => ['REMPE: redução do TEU no início de atividade (1.º ano; 2.º ano da micro)', 'rate', null],
+        'teu_start_reduction_y2_small_bp' => ['REMPE: redução do TEU no 2.º ano da pequena empresa', 'rate', null],
+        'teu_pos_base_reduction_bp' => ['REMPE: redução do volume de negócios com o incentivo POS', 'rate', null],
+        'teu_pos_min_share_bp' => ['REMPE: parte mínima recebida por cartão para o incentivo POS (mais de)', 'rate', null],
         'acc_withholding_suffered' => ['Retenções sofridas pela empresa (clientes retêm)', 'account', '241'],
         'acc_withholding_made' => ['Retenções feitas pela empresa (fornecedores e pessoal)', 'account', '242'],
         'acc_fx_loss' => ['Diferenças de câmbio desfavoráveis', 'account', '698'],
@@ -45,6 +57,8 @@ final class FiscalParams
         'acc_payroll_charges' => ['Gasto com encargos sobre remunerações (INPS entidade)', 'account', '635'],
         'acc_inps' => ['INPS a pagar', 'account', '245'],
         'acc_payroll_other' => ['Outros descontos ao pessoal', 'account', '238'],
+        'acc_teu_cost' => ['REMPE: gasto com o TEU', 'account', '681'],
+        'acc_teu' => ['REMPE: TEU a pagar', 'account', '2441'],
     ];
 
     // ------------------------------------------------------------------ leitura
@@ -250,10 +264,11 @@ final class FiscalParams
             return [];
         }
         $decided = json_decode((string) $db->meta('regras_decididas'), true) ?: [];
+        $rempe = self::everRempe($db);
         $out = [];
         foreach (self::packs() as $p) {
             foreach ($p['rules'] as $r) {
-                if ($r['valid_from'] === null || isset($decided[$r['id']])) {
+                if ($r['valid_from'] === null || isset($decided[$r['id']]) || (!$rempe && in_array($r['key'], self::REMPE_KEYS, true))) {
                     continue;
                 }
                 $have = $db->one('SELECT value FROM fiscal_rules WHERE key = ? AND valid_from = ?', [$r['key'], $r['valid_from']]);
@@ -266,6 +281,12 @@ final class FiscalParams
         }
         usort($out, static fn($a, $b) => strcmp($a['valid_from'] . $a['key'], $b['valid_from'] . $b['key']));
         return $out;
+    }
+
+    /** A empresa está ou já esteve no REMPE? (as regras do TEU só lhe interessam a ela) */
+    public static function everRempe(Db $db): bool
+    {
+        return in_array(Regime::REMPE, array_column(Regime::history($db), 'regime'), true);
     }
 
     /** Confirma (grava a partir da data indicada no pacote) ou ignora uma regra publicada. */

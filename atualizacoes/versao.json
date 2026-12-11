@@ -1,13 +1,13 @@
 {
-  "versao": "0.17.0",
+  "versao": "0.18.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Importante para empresas no REMPE (micro e pequenas empresas): passam a faturar sem IVA, com a menção \"Tributo Especial Unificado\", e deixam de deduzir IVA e de pagar INPS da entidade.",
+  "resumo": "Importante para empresas no REMPE (micro e pequenas empresas): o programa passa a calcular, lançar e lembrar o Tributo Especial Unificado (TEU) de cada trimestre.",
   "novidades": [
-    "Regime fiscal com data: mudar entre contabilidade organizada e REMPE a partir de um dia, sem alterar o que já foi feito (Empresa e cópias → Mudar de regime)",
-    "No REMPE as faturas não levam IVA: o programa propõe o código TEU com o motivo 20 (Tributo Especial Unificado) e recusa faturas com IVA, também na e-Fatura",
-    "No REMPE o IVA das compras vai para o gasto e os salários não calculam o INPS da entidade (incluído no TEU); a parte do trabalhador e o IRPS continuam",
-    "No REMPE deixam de aparecer o aviso de apuramento de IVA, a estimativa de IRPC e o indicador de IVA no Painel"
+    "Novo ecrã \"Apuramento do TEU\" (Relatórios): 4% do volume de negócios de cada trimestre, sem deduzir descontos, com as notas de crédito, o incentivo POS, a redução dos 2 primeiros anos e a isenção da micro empresa",
+    "Lançar e pagar o TEU (contas 681 e 2441); se o valor mudar depois do lançamento, o programa avisa e corrige com estorno",
+    "Prazos do TEU no Calendário (último dia útil de abril, julho, outubro e janeiro) e a declaração anual da micro isenta em janeiro",
+    "No Painel, o indicador \"TEU do trimestre\" substitui o do IVA nas empresas no REMPE; dados do REMPE (certidão da Pró-Empresa, constituição, POS) no ecrã do TEU"
   ],
   "minima_correta": {},
   "etapas_dias": 0

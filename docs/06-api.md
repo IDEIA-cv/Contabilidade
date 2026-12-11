@@ -40,6 +40,11 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | `company.update` | POST | `name`, `nif`, `address`, `city`, `cash_account_default?`, `bank_account_default?` (contas de caixa/banco por omissão, classe 1 de movimento); v0.16: `legal_form?`, `capital?`, `capital_paid?`, `registry_no?`, `registry_office?`, `establishment?`, `liquidation?`, `supervision?`. Tudo numa transação; devolve `{ok, warnings, missing}` (avisos da firma e menções em falta). `company.info` traz `legal`, `legal_forms`, `identity`, `legal_missing`, `firma_warnings`, `annual_accounts` |
 | `regime.change` | POST (admin) | v0.17: `regime` (`contabilidade_organizada` ou `rempe`), `from` (data), `category?` (`micro` ou `pequena`): muda de regime a partir da data; recusa documentos emitidos em conflito. `company.info` traz `regime` (hoje) e `regime_info` (histórico) |
 | `regime.undo` | POST (admin) | v0.17: desfaz a última mudança de regime |
+| `teu.year` | GET | v0.18: `year`: os 4 trimestres do TEU (vendas, notas de crédito, volume de negócios, parte por cartão, reduções, taxa, valor, prazo, estado, lançamento e pagamento), dados do REMPE e declaração anual da micro isenta |
+| `teu.ficha` | POST (admin) | v0.18: `certificate`, `certificate_date`, `constitution`, `start_reduction`, `pos_from`: grava os dados do REMPE; devolve `{ficha, warnings}` |
+| `teu.post` | POST (admin) | v0.18: `year`, `quarter`: lança o TEU (ou corrige: estorna o lançamento por pagar e lança o valor novo) |
+| `teu.pay` | POST | v0.18: `year`, `quarter`, `date?`, `payment_method?`, `cash_account?`: regista o pagamento |
+| `teu.declare` | POST (admin) | v0.18: `year`, `date` (vazio retira): entrega da declaração anual da micro isenta |
 | `accounts.list` | GET | — (com saldo, nível e indicação de movimento) |
 | `accounts.save` | POST | `code`, `name`, `active` |
 | `thirdparties.list` | GET | `q` (pesquisa) |

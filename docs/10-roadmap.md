@@ -151,6 +151,14 @@ Fase 1 do plano do REMPE ([docs/26](26-rempe.md)), sem mudar o esquema (v18).
 - No REMPE: faturas sem IVA com o motivo 20 "Tributo Especial Unificado" (bloqueio na emissão e na e-Fatura), código TEU proposto, IVA das compras para o gasto, salários sem INPS da entidade, sem aviso de IVA, sem IRPC e sem indicador de IVA no Painel.
 - Próximo: v0.18.0, cálculo, lançamento e prazos do TEU.
 
+## Feito — versão 0.18.0 (REMPE, fase 2: TEU)
+
+Fase 2 do plano do REMPE ([docs/26](26-rempe.md)), sem mudar o esquema (v18).
+- `src/Teu.php`: TEU por trimestre (volume de negócios antes de descontos, notas de crédito, incentivo POS, reduções do início de atividade, micro isenta pelo ano anterior), lançamento 681/2441 com correção por estorno, pagamento.
+- Ecrã "Apuramento do TEU" com os dados do REMPE (certidão, constituição, POS) e a declaração anual da micro isenta; prazos no Calendário; "TEU do trimestre" no Painel.
+- Pacote de regras `cv-rempe` (taxa, isenção, reduções, POS), só visível a empresas REMPE.
+- Próximo: v0.19.0, mapa do Modelo 107, livros e fornecedores REMPE.
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

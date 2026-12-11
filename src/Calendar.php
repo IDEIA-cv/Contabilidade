@@ -16,6 +16,8 @@ namespace Ideia;
  *   n.º 5, e 448.º, n.º 1, do Código das Sociedades Comerciais) e, nas sociedades, depositá-las na conservatória depois de
  *   aprovadas (art. 76.º; prazo da lei do registo, ainda sem data). Saem quando a aprovação/depósito são registados em
  *   Exercícios e fecho (Company::saveAnnualAccounts).
+ * - TEU (v0.18, empresas no REMPE): cada trimestre terminado por lançar ou por pagar, até ao último dia útil de abril,
+ *   julho, outubro e janeiro, e a declaração anual da micro isenta em janeiro (Teu::calendarItems).
  */
 final class Calendar
 {
@@ -48,6 +50,7 @@ final class Calendar
         }
         $items = array_merge($items, self::vatPending($db, $today));
         $items = array_merge($items, self::annualAccounts($db, $today, $until, $status));
+        $items = array_merge($items, Teu::calendarItems($db, $today, $until, $status));
         $order = ['atraso' => 0, 'proximo' => 1, 'futuro' => 2, 'sem_prazo' => 3];
         usort($items, static fn($a, $b) => [$order[$a['status']], $a['due'] ?? '9999', $a['kind']] <=> [$order[$b['status']], $b['due'] ?? '9999', $b['kind']]);
         return ['today' => $today, 'until' => $until, 'soon' => $soon, 'items' => $items];

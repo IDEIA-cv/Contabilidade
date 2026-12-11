@@ -22,7 +22,7 @@ const sharedNotice = (remote) => `<div class="alert info" id="shared-notice" rol
     </ul>
     <button type="button" id="shared-notice-ok">Percebi, não mostrar mais</button></div>`;
 
-const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: 'relatorios/dr', rl: 'relatorios/dr', mfl: 'relatorios/razao?account=1', iva: 'iva' };
+const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: 'relatorios/dr', rl: 'relatorios/dr', mfl: 'relatorios/razao?account=1', iva: 'iva', teu: 'teu' };
 
 export async function render({ view }) {
   setCrumbs('Painel');

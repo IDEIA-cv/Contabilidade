@@ -93,7 +93,15 @@ final class Stats
             $kpi('iva', 'IVA apurado no período', $vat['resultado'], null, $vat['resultado'] >= 0 ? 'A pagar' : 'A recuperar'),
         ];
         if (Regime::isRempe($db, date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $to))))) {
-            $kpis = array_values(array_filter($kpis, static fn($k) => $k['key'] !== 'iva')); // v0.17: no REMPE não há IVA a apurar
+            // v0.17: no REMPE não há IVA a apurar; v0.18: no lugar dele, o TEU do trimestre do último mês do período
+            $q = Teu::quarter($db, $year, intdiv($to - 1, 3) + 1);
+            $hint = match ($q['status']) {
+                'isento' => 'Micro empresa isenta',
+                'pago' => 'Pago',
+                'em_curso' => 'Estimativa até hoje; pagar até ' . date('d/m/Y', strtotime($q['due'])),
+                default => 'Pagar até ' . date('d/m/Y', strtotime($q['due'])),
+            };
+            $kpis = array_values(array_map(static fn($k) => $k['key'] === 'iva' ? $kpi('teu', 'TEU do ' . $q['quarter'] . '.º trimestre', $q['amount'], null, $hint) : $k, $kpis));
         }
         return [
             'year' => $year, 'to' => $to, 'has_previous' => $hasPrev,
