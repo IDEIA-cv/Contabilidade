@@ -5,9 +5,11 @@ Não precisa de instalar nada. Copie esta pasta para onde quiser (Documentos, Am
 trabalho, uma pen USB...) e abra o programa:
 
   Windows:  duplo clique em "Abrir IDEIA.bat"
+            Se aparecer "O Windows protegeu o computador", clique em "Mais informações"
+            e depois em "Executar mesmo assim" (só na primeira vez).
   Mac:      duplo clique em "Abrir IDEIA.command"
-            Na primeira vez o Mac pode recusar: clique com o botão direito no ficheiro,
-            escolha "Abrir" e confirme. Depois disso o duplo clique passa a funcionar.
+            Na primeira vez o Mac mostra "A Apple não conseguiu verificar…": siga o
+            ficheiro "LEIA-ME PRIMEIRO no Mac.txt" (é só uma vez).
   Linux:    ./abrir-ideia.sh
 
 Abre-se uma janela preta (é o motor do programa) e o browser com o IDEIA Contabilidade.
@@ -28,7 +30,10 @@ Cuidados
 
 Atualizar para uma versão nova
 ------------------------------
-Descarregue o pacote novo e substitua as pastas "app" e "php" e os ficheiros "Abrir IDEIA".
-NÃO substitua a pasta "dados". (Ou copie a pasta "dados" antiga para dentro do pacote novo.)
+Quando há uma versão nova aparece um aviso no sino (canto superior direito). Em
+Atualizações, carregue em "Atualizar": o programa faz antes uma cópia verificada de todas as
+empresas e, se algo correr mal, pode voltar à versão anterior no mesmo ecrã.
+Sem internet: descarregue o pacote novo e substitua as pastas "app" e "php" e os ficheiros
+"Abrir IDEIA". NÃO substitua a pasta "dados".
 
 Ajuda e código: https://github.com/IDEIA-cv/Contabilidade
