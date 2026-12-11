@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 16;
+    public const SCHEMA_VERSION = 17;
 
     public PDO $pdo;
     public string $path;
@@ -208,6 +208,19 @@ final class Db
         if ($v < 16) {
             // v16: notificações da empresa (eventos e avisos) e o estado de cada uma por utilizador (lida, apagada).
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 17) {
+            // v17: regras fiscais com data de vigência (fiscal_rules) e vigência dos códigos de IVA. As taxas que estavam nos
+            // Parâmetros fiscais passam a regras "desde sempre": os cálculos de hoje e do passado ficam iguais.
+            $have = array_column($this->all('PRAGMA table_info(vat_codes)'), 'name');
+            foreach (['valid_from', 'valid_to'] as $c) {
+                if (!in_array($c, $have, true)) {
+                    $this->pdo->exec("ALTER TABLE vat_codes ADD COLUMN $c TEXT");
+                }
+            }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            FiscalParams::migrateV17($this);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

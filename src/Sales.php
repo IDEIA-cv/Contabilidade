@@ -579,6 +579,9 @@ final class Sales
                 $totals = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => $total];
             } else {
                 [$lines, $totals] = self::normalizeLines($db, (array) ($d['lines'] ?? []), $info['efatura'] !== null || $info['accounting'], $party, $type, $isAdvance, $id);
+                if ($type !== 'NC') { // a nota de crédito corrige a fatura com o IVA dela, mesmo depois de a taxa mudar
+                    Vat::assertValid($db, array_column($lines, 'vat_code'), $date);
+                }
                 $extra['withholding'] = $totals['withholding'];
                 if ($totals['total'] < 0) {
                     throw new UserError('As deduções de adiantamentos não podem ser maiores do que o valor da fatura.');
@@ -803,6 +806,9 @@ final class Sales
                 throw new UserError('Este documento já foi emitido.');
             }
             $info = self::TYPES[$d['type']];
+            if ($d['type'] !== 'NC') {
+                Vat::assertValid($db, array_column($d['lines'], 'vat_code'), $d['date']);
+            }
             if ($info['efatura'] !== null && $d['date'] > date('Y-m-d')) {
                 throw new UserError('Um documento fiscal não pode ter data futura.');
             }

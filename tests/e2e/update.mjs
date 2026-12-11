@@ -8,7 +8,7 @@
 // PHP_ARGS: argumentos extra para cada chamada ao PHP, separados por "|" (ex. no Windows: -c|php.ini|-d|extension_dir=C:\php\ext)
 import { createRequire } from 'node:module';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, cpSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, cpSync, copyFileSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
@@ -60,8 +60,8 @@ writeFileSync(join(NEW, 'atualizacoes', 'versao.json'), JSON.stringify(meta, nul
 // chave de teste (a aplicação aceita-a só com IDEIA_TEST_UPDATE_KEY) e zip só com app/, como o do CI
 const PRIV = join(WORK, 'teste-privada.pem');
 const PUB = join(WORK, 'teste-publica.pem');
-php(['-r', `$k = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']); openssl_pkey_export($k, $p);
-  file_put_contents($argv[1], $p); file_put_contents($argv[2], openssl_pkey_get_details($k)['key']);`, PRIV, PUB]);
+php(['-r', `require $argv[3]; [$p, $pub] = testEcKeyPair(); file_put_contents($argv[1], $p); file_put_contents($argv[2], $pub);`,
+  PRIV, PUB, join(ROOT, 'tests', 'helpers.php')]);
 const ZIP = join(SRV, `IDEIA-Contabilidade-${NEW_VERSION}-atualizacao.zip`);
 php(['-r', `$z = new ZipArchive(); $z->open($argv[1], ZipArchive::CREATE); $base = dirname($argv[2]);
   foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($argv[2], FilesystemIterator::SKIP_DOTS)) as $f) {
@@ -91,7 +91,14 @@ const procs = [];
 const files = spawn(PHP, [...PHP_ARGS, '-S', `127.0.0.1:${FILES_PORT}`, '-t', SRV], { stdio: 'ignore' });
 procs.push(files);
 // grupo de processos próprio (fora do Windows): no fim termina o lançador e o php -S que ele arrancou
-const launcher = spawn(PHP, [...PHP_ARGS, join(APP, 'tools', 'portable', 'launcher.php'), '--no-browser', `--port=${PORT}`], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+// no Windows, como o "Abrir IDEIA.bat": o lançador corre de uma cópia em dados\ (a pasta app\ tem de poder mudar de nome)
+let LAUNCHER = join(APP, 'tools', 'portable', 'launcher.php');
+if (process.platform === 'win32') {
+  mkdirSync(DATA, { recursive: true });
+  copyFileSync(LAUNCHER, join(DATA, '.lancador.php'));
+  LAUNCHER = join(DATA, '.lancador.php');
+}
+const launcher = spawn(PHP, [...PHP_ARGS, LAUNCHER, '--no-browser', `--port=${PORT}`, `--app=${APP}`], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
 procs.push(launcher);
 let launcherLog = '';
 launcher.stdout.on('data', (d) => { launcherLog += d; });
@@ -192,13 +199,21 @@ try {
   await shot('erro').catch(() => {});
 } finally {
   await browser.close();
-  for (const p of procs) { try { if (p.spawnargs.some((x) => x.endsWith('launcher.php')) && process.platform !== 'win32') process.kill(-p.pid); else p.kill(); } catch { p.kill(); } }
-  await sleep(500);
+  // termina o lançador e o php -S que ele arrancou (no Windows, a árvore de processos com taskkill /T)
+  for (const p of procs) {
+    try {
+      if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' });
+      else if (p.spawnargs.some((x) => /launcher\.php$|lancador\.php$/.test(x))) process.kill(-p.pid);
+      else p.kill();
+    } catch { try { p.kill(); } catch { /* já terminou */ } }
+  }
+  await sleep(1000);
 }
 
 if (errors.length) {
   console.error('\nERROS:\n' + errors.join('\n') + '\n\nLançador:\n' + launcherLog + `\nPasta de teste: ${WORK}`);
   process.exit(1);
 }
-rmSync(WORK, { recursive: true, force: true });
+// a pasta de teste é temporária: se o Windows ainda a segurar, fica para o sistema limpar
+try { rmSync(WORK, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); } catch (e) { console.log(`(pasta de teste não apagada: ${e.code})`); }
 console.log('\nAtualização no browser sem erros.');

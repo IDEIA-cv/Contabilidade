@@ -60,7 +60,7 @@ Sem internet: `Updates::RULES_REVIEWED_UNTIL` diz até quando as regras desta ve
 3. **Cópia** de tudo para `backups/antes-de-<versão>_<data>/`: cada empresa com transação exclusiva (espera até 30 s pelas gravações em curso) + `VACUUM INTO` + `integrity_check`, repetida se o ficheiro mudar; `acesso.json`, `termos.json`, `notificacoes.sqlite`, `config.php`; lista `lista.sha256` relida e conferida.
 4. **Descarga** do zip (só `app/`), conferido com o SHA-256 do manifesto; extração recusa `..`, `data/`, `.ideia` e `config.php`.
 5. **Aplicar**, conforme a instalação (`Updates::strategy`):
-   - `pasta` (pacote portátil, pelo lançador): o pedido cria `atualizacao/reiniciar`; o lançador para o `php -S`, muda `app/` para `app.anterior-<versão>`, põe a nova no lugar e volta a arrancar na mesma porta (no Windows uma pasta em uso não muda de nome, por isso é o lançador que o faz). "Atualizar quando fechar o programa" deixa `pendente.json` para o próximo arranque.
+   - `pasta` (pacote portátil, pelo lançador): o pedido cria `atualizacao/reiniciar`; o lançador para o `php -S`, muda `app/` para `app.anterior-<versão>`, põe a nova no lugar e volta a arrancar na mesma porta (no Windows uma pasta em uso não muda de nome, por isso é o lançador que o faz; e como o PHP mantém aberto o script que corre, o `Abrir IDEIA.bat` corre uma cópia do lançador em `dados\.lancador.php` com `--app=<pasta app>`; a troca tenta de novo durante 5 s se o antivírus segurar um ficheiro). "Atualizar quando fechar o programa" deixa `pendente.json` para o próximo arranque.
    - `no-local` (XAMPP, Apache): copia por cima, guardando a versão atual em `atualizacao/anterior-<versão>/`.
    - `git` e `dados-dentro` (dados dentro da pasta do programa): recusa, com o motivo.
 6. **Terminar** no primeiro pedido à versão nova (`finishIfNeeded`): migrações (com cópia de cada empresa antes de mudar o esquema, `Db::migrate`), **autoteste** (diagnóstico, `integrity_check`, cadeias dos lançamentos e das vendas). Se falhar, o bloqueio fica e o administrador escolhe voltar atrás ou continuar.
@@ -80,5 +80,6 @@ Uma atualização interrompida (computador desligou a meio) é detetada pela ida
 
 ## Testes
 
-- Unitários: `tests/unit/UpdatesTest.php`, `tests/unit/NotificationsTest.php`.
+- Unitários: `tests/unit/UpdatesTest.php`, `tests/unit/NotificationsTest.php`, `tests/unit/FiscalRulesTest.php` (regras com data, v0.14).
+- Migração a partir de versões antigas: `tests/migracao.sh 10` cria a empresa de demonstração com o código de cada uma das últimas 10 versões do histórico e abre-a com a versão atual (`tests/migracao.php`): linhas por tabela iguais, esquema atual, cópia `antes-esquema`, `integrity_check` e cadeias. Corre em cada PR.
 - No browser: `node tests/e2e/update.mjs` monta um pacote portátil da versão atual e uma versão +1 assinada com uma chave de teste, e confirma no browser: aviso no sino, bloqueio pela e-Fatura pendente, atualizar, ecrã de espera, recarregar na versão nova, dados iguais (impressão digital das tabelas), cópia `antes-de` conferida, pasta anterior guardada, escritas recusadas com bloqueio, voltar atrás. Corre no Linux (`servidor.yml`, em cada PR) e no Windows (`portatil.yml`).

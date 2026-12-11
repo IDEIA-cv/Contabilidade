@@ -62,6 +62,8 @@ O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pesso
 
 `node tests/e2e/quality.mjs` (v0.11.2) testa o diálogo pelo teclado (o Tab não sai do diálogo, Escape fecha e o foco volta ao botão que o abriu), a mensagem em português quando o servidor não responde e a ajuda nos ecrãs de faturação.
 
+`node tests/e2e/fiscal-rules.mjs` (v0.14) testa as regras fiscais por data: INPS com nova taxa a partir de 01/01/2026 (histórico de/até, API pela data, apagar devolve o período à regra anterior) e "Nova taxa…" nos códigos de IVA (o código antigo acaba na véspera; fatura depois da data com o código antigo recusada, com o novo aceite). Corre depois do `quality.mjs` no CI.
+
 Requer Node.js e o pacote `playwright` com Chromium disponível.
 
 ## Desempenho
@@ -94,6 +96,12 @@ sair/entrar. Para correr à mão:
 ```bash
 BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-instalacao.txt) NODE_TLS_REJECT_UNAUTHORIZED=0 node tests/e2e/server.mjs
 ```
+
+## Atualizações e migrações (v0.13)
+
+- `node tests/e2e/update.mjs`: ciclo completo de atualização no pacote portátil (versão atual → +1 assinada com chave de teste), com dados iguais, cópia conferida, bloqueio de escritas e voltar atrás. Linux em cada PR, Windows no pacote portátil.
+- `tests/migracao.sh 10`: empresas criadas por cada uma das últimas 10 versões, abertas com a atual (precisa do histórico completo do git).
+- Ver [22-atualizacoes-e-notificacoes](22-atualizacoes-e-notificacoes.md).
 
 ## Antes de cada push
 

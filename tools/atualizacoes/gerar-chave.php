@@ -39,8 +39,18 @@ if (!is_dir($dir) && !mkdir($dir, 0700, true)) {
     fwrite(STDERR, "Não foi possível criar $dir.\n");
     exit(2);
 }
-$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-if ($key === false || !openssl_pkey_export($key, $pem)) {
+// o PHP portátil não traz openssl.cnf: sem ele o OpenSSL não gera chaves, por isso tenta-se também com um mínimo temporário
+$cnf = tempnam(sys_get_temp_dir(), 'ideia-openssl');
+file_put_contents($cnf, "[req]\ndefault_bits = 2048\ndistinguished_name = dn\n[dn]\n");
+foreach ([[], ['config' => $cnf]] as $cfg) {
+    $key = @openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1'] + $cfg);
+    if ($key !== false && @openssl_pkey_export($key, $pem, null, $cfg)) {
+        break;
+    }
+    $key = false;
+}
+@unlink($cnf);
+if ($key === false) {
     fwrite(STDERR, "O OpenSSL do PHP não gerou a chave.\n");
     exit(3);
 }

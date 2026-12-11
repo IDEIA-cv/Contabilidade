@@ -377,6 +377,16 @@ final class Notifications
                 $c = Ledger::chainStatus($db);
                 return $c['ok'] ? null : ['contabilidade.cadeia', 'Cadeia de integridade dos lançamentos quebrada', 'O ficheiro pode ter sido alterado fora do programa. Verifique em Dados e configuração.', 'empresa', 'urgente', ['admin']];
             },
+            'estado:regras-novas' => static function () use ($db) {
+                $p = FiscalParams::pendingRules($db);
+                if (!$p) {
+                    return null;
+                }
+                $first = min(array_column($p, 'valid_from'));
+                return ['parametros.regras', count($p) . ' regra(s) fiscal(is) nova(s) por confirmar', 'A IDEIA publicou valores legais a partir de '
+                    . date('d/m/Y', strtotime($first)) . '. Confirme-os (ou ignore-os) em Empresa e cópias → Parâmetros fiscais.', 'empresa',
+                    $first <= date('Y-m-d', strtotime('+30 days')) ? 'atencao' : 'info', ['admin']];
+            },
             'estado:rascunhos-antigos' => static function () use ($db) {
                 $n = (int) $db->value("SELECT COUNT(*) FROM entries WHERE status = 'rascunho' AND date < ?", [date('Y-m-d', strtotime('-7 days'))]);
                 return $n > 0 ? ['contabilidade.rascunhos', "{$n} lançamento(s) em rascunho há mais de 7 dias", 'Valide-os ou apague-os.', 'lancamentos?status=rascunho', 'info'] : null;

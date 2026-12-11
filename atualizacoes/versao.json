@@ -1,14 +1,14 @@
 {
-  "versao": "0.13.0",
+  "versao": "0.14.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Área de notificações, atualizações dentro da aplicação com cópias de segurança antes, cópias fora deste computador e termos de utilização.",
+  "resumo": "Regras fiscais com data de vigência: cada taxa vale a partir de uma data e os documentos e salários usam a regra do seu período.",
   "novidades": [
-    "Sino de notificações no topo: avisos da empresa (faturas vencidas, e-Fatura, avenças, INPS e IRPS) e do sistema (versões novas, cópias)",
-    "Atualizar a aplicação a partir do aviso, com cópia verificada de todas as empresas antes e botão para voltar à versão anterior",
-    "Cópia automática diária também para uma pen, disco externo ou pasta da nuvem",
-    "Cópia de cada empresa antes de qualquer mudança de esquema da base de dados",
-    "Licença AGPL-3.0 e termos de utilização"
+    "Taxas de INPS, IRPC, tabela de IRPS e salário mínimo com data de início e histórico",
+    "Salários calculados com as taxas do mês processado; IRPC com a taxa em vigor no fim do exercício",
+    "Códigos de IVA com vigência e botão 'Nova taxa a partir de…' para mudanças da lei",
+    "Novas regras publicadas aparecem no sino para o contabilista confirmar ou ignorar",
+    "Teste automático: empresas criadas pelas últimas 10 versões abrem sem perder dados"
   ],
   "minima_correta": {},
   "etapas_dias": 3

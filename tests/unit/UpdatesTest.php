@@ -14,9 +14,8 @@ function updTestKeys(): array
     if ($k === null) {
         $dir = sys_get_temp_dir() . '/ideia-upd-keys-' . getmypid();
         @mkdir($dir, 0700, true);
-        $res = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-        openssl_pkey_export($res, $priv);
-        file_put_contents($dir . '/pub.pem', openssl_pkey_get_details($res)['key']);
+        [$priv, $public] = testEcKeyPair();
+        file_put_contents($dir . '/pub.pem', $public);
         $k = [$priv, $dir . '/pub.pem'];
     }
     return $k;
@@ -61,8 +60,7 @@ return [
         $j['dados'] = str_replace('9.0.0', '9.0.1', $j['dados']);
         throws(fn() => Updates::parseManifest(json_encode($j)), 'assinatura inválida');
         // assinado por outra chave
-        $other = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-        openssl_pkey_export($other, $otherPriv);
+        [$otherPriv] = testEcKeyPair();
         throws(fn() => Updates::parseManifest(Updates::sign(['versao' => '9.0.0'], $otherPriv)), 'assinatura inválida');
         // sem a chave de teste, só valem as chaves da IDEIA
         putenv('IDEIA_TEST_UPDATE_KEY');
@@ -193,10 +191,11 @@ return [
             . ' $p->exec("INSERT INTO meta(key, value) VALUES (\'escrita_longa\', \'feita\')"); touch($argv[2]); sleep(2); $p->exec("COMMIT");');
         $flag = $script . '.started';
         @unlink($flag);
-        $proc = proc_open([PHP_BINARY, $script, $db->path, $flag], [], $pipes);
+        $proc = proc_open([...childPhp(), $script, $db->path, $flag], [], $pipes);
         for ($i = 0; $i < 50 && !is_file($flag); $i++) {
             usleep(100000);
         }
+        check(is_file($flag), 'o processo da gravação longa arrancou');
         $t = microtime(true);
         $dir2 = Updates::backupAll('99.0.1');
         proc_close($proc);
