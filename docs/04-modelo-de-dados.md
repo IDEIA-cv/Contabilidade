@@ -96,7 +96,7 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 4. Se a alteração toca em dados protegidos pela cadeia de hash, veja [Alterar o cálculo do hash](05-regras-contabilisticas.md#integridade).
 5. Teste a migração a partir da versão anterior (ver os testes `migração vX→vY` em `tests/unit/`) e numa cópia de um ficheiro real antigo; acrescente a linha na tabela abaixo.
 
-`Db::SCHEMA_VERSION` (atualmente `15`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
+`Db::SCHEMA_VERSION` (atualmente `17`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
 |--------|-----------|

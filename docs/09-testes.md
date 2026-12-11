@@ -62,6 +62,8 @@ O teste percorre **todos os ecrãs** (30, incluindo os códigos de IVA e o Pesso
 
 `node tests/e2e/quality.mjs` (v0.11.2) testa o diálogo pelo teclado (o Tab não sai do diálogo, Escape fecha e o foco volta ao botão que o abriu), a mensagem em português quando o servidor não responde e a ajuda nos ecrãs de faturação.
 
+`node tests/e2e/fiscal-rules.mjs` (v0.14) testa as regras fiscais por data: INPS com nova taxa a partir de 01/01/2026 (histórico de/até, API pela data, apagar devolve o período à regra anterior) e "Nova taxa…" nos códigos de IVA (o código antigo acaba na véspera; fatura depois da data com o código antigo recusada, com o novo aceite). Corre depois do `quality.mjs` no CI.
+
 Requer Node.js e o pacote `playwright` com Chromium disponível.
 
 ## Desempenho

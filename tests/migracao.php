@@ -21,6 +21,7 @@ require __DIR__ . '/../src/bootstrap.php';
 use Ideia\Companies;
 use Ideia\Config;
 use Ideia\Db;
+use Ideia\FiscalParams;
 use Ideia\Ledger;
 use Ideia\Sales;
 
@@ -50,6 +51,11 @@ foreach ($files as $file) {
             $before[$t] = (int) $raw->query("SELECT COUNT(*) FROM \"$t\"")->fetchColumn();
         }
     }
+    // parâmetros fiscais antes da v17 (meta fp_*): têm de dar o mesmo valor depois, no passado e hoje
+    $fp = [];
+    foreach ($raw->query("SELECT key, value FROM meta WHERE key LIKE 'fp_%' AND value <> ''")->fetchAll(PDO::FETCH_KEY_PAIR) as $k => $v) {
+        $fp[substr($k, 3)] = $v;
+    }
     $raw = null;
 
     $problems = [];
@@ -63,6 +69,17 @@ foreach ($files as $file) {
             $now = (int) $db->value("SELECT COUNT(*) FROM \"$t\"");
             if ($now !== $n) {
                 $problems[] = "tabela $t: $n linhas antes, $now depois";
+            }
+        }
+        foreach ($fp as $k => $v) {
+            if ($from >= 17 || !isset(FiscalParams::DEFS[$k])) {
+                continue;
+            }
+            $want = FiscalParams::DEFS[$k][1] === 'table' ? json_decode($v, true) : (in_array(FiscalParams::DEFS[$k][1], ['rate', 'money'], true) ? (int) $v : $v);
+            foreach (['2000-01-01', date('Y-m-d')] as $day) {
+                if (FiscalParams::get($db, $k, $day) != $want) {
+                    $problems[] = "parâmetro fiscal $k mudou na migração ($day)";
+                }
             }
         }
         if (($ic = (string) $db->value('PRAGMA integrity_check')) !== 'ok') {

@@ -57,8 +57,20 @@ final class Vat
             }
         }
         $active = isset($d['active']) && in_array($d['active'], [false, 0, '0', 'false'], true) ? 0 : 1;
+        $vf = self::optDate($d['valid_from'] ?? null, 'Em vigor a partir de');
+        $vt = self::optDate($d['valid_to'] ?? null, 'Em vigor até');
+        if ($vf !== null && $vt !== null && $vt < $vf) {
+            throw new UserError('A data "em vigor até" não pode ser anterior à data de início.');
+        }
         $row = ['name' => mb_substr($name, 0, 120), 'kind' => $kind, 'rate_bp' => $rate, 'account' => $account, 'deductible_bp' => $deductible, 'reverse_charge' => $reverse, 'active' => $active];
+        if (array_key_exists('valid_from', $d) || array_key_exists('valid_to', $d)) {
+            $row += ['valid_from' => $vf, 'valid_to' => $vt];
+        }
         return $db->transaction(static function () use ($db, $code, $row, $d) {
+            [$first, $last] = self::usedRange($db, $code);
+            if ($first !== null && array_key_exists('valid_from', $row) && (($row['valid_from'] !== null && $row['valid_from'] > $first) || ($row['valid_to'] !== null && $row['valid_to'] < $last))) {
+                throw new UserError("O código {$code} já foi usado entre " . self::dmy($first) . ' e ' . self::dmy($last) . ': a vigência tem de incluir essas datas.');
+            }
             $cur = $db->one('SELECT * FROM vat_codes WHERE code = ?', [$code]);
             if ($cur && !empty($d['new'])) {
                 throw new UserError("O código {$code} já existe.");
@@ -78,6 +90,123 @@ final class Vat
                 $db->audit('iva.codigo_criado', ['code' => $code, 'taxa' => $row['rate_bp'], 'tipo' => $row['kind']]);
             }
             return $db->one('SELECT * FROM vat_codes WHERE code = ?', [$code]);
+        });
+    }
+
+    /** Primeira e última data de documentos ou lançamentos que usam o código (null se nunca usado). */
+    private static function usedRange(Db $db, string $code): array
+    {
+        $r = $db->one("SELECT MIN(d) AS first, MAX(d) AS last FROM (
+            SELECT e.date AS d FROM entry_lines l JOIN entries e ON e.id = l.entry_id WHERE l.vat_code = :c
+            UNION ALL SELECT s.date FROM sales_doc_lines l JOIN sales_docs s ON s.id = l.doc_id WHERE l.vat_code = :c
+            UNION ALL SELECT p.date FROM purchase_doc_lines l JOIN purchase_docs p ON p.id = l.doc_id WHERE l.vat_code = :c)", ['c' => $code]);
+        return [$r['first'] ?? null, $r['last'] ?? null];
+    }
+
+    private static function optDate(mixed $v, string $label): ?string
+    {
+        $v = trim((string) ($v ?? ''));
+        if ($v === '') {
+            return null;
+        }
+        if (preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', $v, $m)) {
+            $v = "{$m[3]}-{$m[2]}-{$m[1]}";
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || !checkdate((int) substr($v, 5, 2), (int) substr($v, 8, 2), (int) substr($v, 0, 4))) {
+            throw new UserError("Data inválida em \"{$label}\".");
+        }
+        return $v;
+    }
+
+    private static function dmy(string $d): string
+    {
+        return substr($d, 8, 2) . '/' . substr($d, 5, 2) . '/' . substr($d, 0, 4);
+    }
+
+    /**
+     * Garante que os códigos de IVA usados num documento estão em vigor na data dele (ex.: depois de uma mudança de
+     * taxa a 1 de janeiro, uma fatura de janeiro não pode levar o código da taxa antiga, e uma de dezembro não leva o novo).
+     */
+    public static function assertValid(Db $db, array $codes, string $date): void
+    {
+        $date = substr(trim($date), 0, 10);
+        if ($date === '') {
+            return;
+        }
+        foreach (array_unique(array_filter(array_map('strval', $codes))) as $c) {
+            $v = $db->one('SELECT code, name, valid_from, valid_to FROM vat_codes WHERE code = ?', [$c]);
+            if (!$v) {
+                continue;
+            }
+            if (($v['valid_from'] ?? null) !== null && $date < $v['valid_from']) {
+                $alt = self::successorOf($db, $c, $date, false);
+                throw new UserError("O código de IVA {$c} ({$v['name']}) só está em vigor a partir de " . self::dmy($v['valid_from']) . ' e o documento é de ' . self::dmy($date) . '.' . ($alt ? " Use o código {$alt}." : ''));
+            }
+            if (($v['valid_to'] ?? null) !== null && $date > $v['valid_to']) {
+                $alt = self::successorOf($db, $c, $date, true);
+                throw new UserError("O código de IVA {$c} ({$v['name']}) deixou de estar em vigor a " . self::dmy($v['valid_to']) . ' e o documento é de ' . self::dmy($date) . '.' . ($alt ? " Use o código {$alt}." : ''));
+            }
+        }
+    }
+
+    /** Código do mesmo tipo e conta em vigor na data (o que substituiu, ou o que foi substituído). */
+    private static function successorOf(Db $db, string $code, string $date, bool $after): ?string
+    {
+        $v = $db->value("SELECT n.code FROM vat_codes o JOIN vat_codes n ON n.kind = o.kind AND n.code <> o.code AND n.active = 1
+            AND (n.valid_from IS NULL OR n.valid_from <= :d) AND (n.valid_to IS NULL OR n.valid_to >= :d)
+            WHERE o.code = :c ORDER BY " . ($after ? 'n.valid_from = date(o.valid_to, \'+1 day\') DESC' : 'n.valid_to = date(o.valid_from, \'-1 day\') DESC') . ", n.code LIMIT 1",
+            ['c' => $code, 'd' => $date]);
+        return $v !== null && $v !== false ? (string) $v : null;
+    }
+
+    /**
+     * Mudança de taxa a partir de uma data: o código atual deixa de estar em vigor na véspera e é criado um código novo
+     * (mesmo tipo, conta e dedutibilidade) com a nova taxa a partir dessa data. Os artigos com o código antigo passam
+     * para o novo (move_items, por omissão sim). Os documentos já emitidos não mudam.
+     * d: code, new_code, rate (%) ou rate_bp, from (dd/mm/aaaa ou aaaa-mm-dd), name (opcional), move_items.
+     */
+    public static function changeRate(Db $db, array $d): array
+    {
+        $code = strtoupper(trim((string) ($d['code'] ?? '')));
+        $old = $db->one('SELECT * FROM vat_codes WHERE code = ?', [$code]);
+        if (!$old) {
+            throw new UserError('Código de IVA não encontrado.');
+        }
+        if ($old['kind'] === 'isento') {
+            throw new UserError('Um código isento não tem taxa para mudar.');
+        }
+        $from = self::optDate($d['from'] ?? null, 'Nova taxa a partir de');
+        if ($from === null) {
+            throw new UserError('Indique a data a partir da qual vale a nova taxa.');
+        }
+        if (($old['valid_from'] ?? null) !== null && $from <= $old['valid_from']) {
+            throw new UserError("A nova taxa tem de começar depois de " . self::dmy($old['valid_from']) . ' (início do código ' . $code . ').');
+        }
+        if (($old['valid_to'] ?? null) !== null) {
+            throw new UserError("O código {$code} já tem fim de vigência (" . self::dmy($old['valid_to']) . ').');
+        }
+        $until = FiscalParams::day($from, -1);
+        [, $last] = self::usedRange($db, $code);
+        if ($last !== null && $last > $until) {
+            throw new UserError("Já há documentos com o código {$code} depois de " . self::dmy($until) . ' (o último é de ' . self::dmy($last) . '). Escolha uma data posterior.');
+        }
+        $newCode = strtoupper(trim((string) ($d['new_code'] ?? '')));
+        $rate = isset($d['rate_bp']) && $d['rate_bp'] !== '' ? (int) $d['rate_bp'] : (int) round(((float) str_replace(',', '.', (string) ($d['rate'] ?? ''))) * 100);
+        if ($rate <= 0 || $rate > 10000) {
+            throw new UserError('Indique a nova taxa do IVA (maior do que zero).');
+        }
+        if ($rate === (int) $old['rate_bp']) {
+            throw new UserError('A nova taxa é igual à atual.');
+        }
+        $name = trim((string) ($d['name'] ?? '')) ?: preg_replace('/\s*\d+([.,]\d+)?\s*%/', '', (string) $old['name']) . ' ' . rtrim(rtrim(number_format($rate / 100, 2, ',', ''), '0'), ',') . '%';
+        $move = !isset($d['move_items']) || !in_array($d['move_items'], [false, 0, '0', 'false'], true);
+        return $db->transaction(static function () use ($db, $old, $code, $newCode, $rate, $name, $from, $until, $move) {
+            self::saveCode($db, ['new' => true, 'code' => $newCode, 'name' => $name, 'kind' => $old['kind'], 'rate_bp' => $rate, 'account' => $old['account'],
+                'deductible_bp' => $old['deductible_bp'], 'reverse_charge' => (int) $old['reverse_charge'], 'valid_from' => $from, 'valid_to' => null]);
+            $db->run('UPDATE vat_codes SET valid_to = ? WHERE code = ?', [$until, $code]);
+            $moved = $move ? $db->run('UPDATE items SET vat_code = ? WHERE vat_code = ?', [$newCode, $code]) : 0;
+            $db->audit('iva.taxa_alterada', ['de' => $code, 'para' => $newCode, 'taxa' => $rate, 'desde' => $from, 'artigos' => $moved]);
+            return ['old' => $db->one('SELECT * FROM vat_codes WHERE code = ?', [$code]), 'new' => $db->one('SELECT * FROM vat_codes WHERE code = ?', [$newCode]), 'items_moved' => $moved];
         });
     }
 

@@ -1,7 +1,15 @@
 // Apuramento do IVA por período e lançamento automático do apuramento.
 import { api } from '../api.js';
 import { state, go, cpath, setCrumbs, refreshInfo } from '../main.js';
-import { esc, money, monthOptions, tableToCsv, confirmDialog, toast, modal, formData, MONTHS_FULL } from '../util.js';
+import { esc, money, monthOptions, tableToCsv, confirmDialog, toast, modal, formData, fmtDate, MONTHS_FULL } from '../util.js';
+
+/** Período em que o código está em vigor (em branco = sem limite). */
+function vigencia(c) {
+  if (!c.valid_from && !c.valid_to) return '<span class="muted">sempre</span>';
+  if (!c.valid_to) return `desde ${fmtDate(c.valid_from)}`;
+  if (!c.valid_from) return `até ${fmtDate(c.valid_to)}`;
+  return `${fmtDate(c.valid_from)} a ${fmtDate(c.valid_to)}`;
+}
 import { tableToXlsx } from '../xlsx.js';
 
 export async function render({ view, query, params }) {
@@ -62,11 +70,11 @@ async function renderCodes(view) {
     <div class="page-head"><div><h1>Códigos de IVA</h1><p class="muted">Taxas usadas nas vendas, nas compras e nos lançamentos. O código vai para o SAF-T (até 10 letras ou algarismos). Confirme as taxas em vigor com o contabilista.</p></div>
       <div class="toolbar"><button class="primary" id="new" data-admin>Novo código</button></div></div>
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th class="num">Taxa</th><th>Compras</th><th>Conta</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
+      <thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th class="num">Taxa</th><th>Compras</th><th>Conta</th><th>Em vigor</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${codes.map((c) => `<tr><td class="mono">${esc(c.code)}</td><td>${esc(c.name)}</td><td>${KINDS[c.kind]}</td><td class="num">${(c.rate_bp / 100).toLocaleString('pt-PT')}%</td>
         <td class="small">${c.kind === 'dedutivel' ? [Number(c.reverse_charge) ? 'autoliquidação' : '', Number(c.deductible_bp) < 10000 ? (Number(c.deductible_bp) ? `${Number(c.deductible_bp) / 100}% dedutível` : 'não dedutível') : ''].filter(Boolean).join(' · ') || 'dedutível' : ''}</td>
-        <td class="mono">${esc(c.account || '')}</td><td>${Number(c.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Desativado</span>'}${Number(c.used) ? ' <span class="small muted">usado</span>' : ''}</td>
-        <td><button class="link-btn" data-edit="${esc(c.code)}" data-admin>Alterar</button></td></tr>`).join('')}</tbody></table></div>
+        <td class="mono">${esc(c.account || '')}</td><td class="small nowrap">${vigencia(c)}</td><td>${Number(c.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Desativado</span>'}${Number(c.used) ? ' <span class="small muted">usado</span>' : ''}</td>
+        <td class="nowrap"><button class="link-btn" data-edit="${esc(c.code)}" data-admin>Alterar</button>${c.kind !== 'isento' && !c.valid_to ? ` · <button class="link-btn" data-rate="${esc(c.code)}" data-admin title="A lei muda a taxa a partir de uma data: este código acaba na véspera e é criado um novo">Nova taxa…</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
       <p class="small muted">Tipos especiais de compras: <b>% dedutível</b> abaixo de 100 (o resto do IVA vai para o gasto: IVA não dedutível ou pro rata) e <b>autoliquidação</b> (serviços adquiridos ao estrangeiro: o IVA não é pago ao fornecedor, é liquidado na 2433 e deduzido na 2432 no mesmo registo).</p></div>`;
   const form = (c = {}) => {
     const used = Number(c.used);
@@ -80,6 +88,8 @@ async function renderCodes(view) {
         <label>Conta<input name="account" class="mono" value="${esc(c.account || '')}" placeholder="2433 (liquidado) ou 2432 (dedutível)" ${used ? 'readonly' : ''}></label>
         <label>% dedutível (compras)<input name="deductible" class="num" inputmode="decimal" value="${c.deductible_bp !== undefined ? String(c.deductible_bp / 100).replace('.', ',') : '100'}" ${used ? 'readonly' : ''}><span class="small muted">0 = IVA não dedutível</span></label>
         <label class="check"><input type="checkbox" name="reverse_charge" ${Number(c.reverse_charge) ? 'checked' : ''} ${used ? 'disabled' : ''}> Autoliquidação (compras)</label>
+        <label>Em vigor a partir de<input name="valid_from" type="date" value="${esc(c.valid_from || '')}"></label>
+        <label>Em vigor até<input name="valid_to" type="date" value="${esc(c.valid_to || '')}"><span class="small muted">Em branco = sem limite. Um documento fora destas datas não pode usar o código.</span></label>
         <label class="check"><input type="checkbox" name="active" ${c.code && !Number(c.active) ? '' : 'checked'}> Ativo</label>
         ${used ? '<p class="small muted wide">Este código já foi usado: só pode mudar a descrição ou desativá-lo.</p>' : ''}</div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
@@ -92,6 +102,26 @@ async function renderCodes(view) {
       } }],
     });
   };
+  const newRate = (c) => {
+    modal({
+      title: `Nova taxa para ${c.code}`,
+      body: `<p class="small muted">Use quando a lei muda a taxa a partir de uma data (ex.: 1 de janeiro). O código ${esc(c.code)} (${(c.rate_bp / 100).toLocaleString('pt-PT')}%) fica em vigor até à véspera, para os documentos anteriores e as notas de crédito deles. É criado um código novo com a nova taxa, com a mesma conta e o mesmo tipo.</p>
+        <div class="form" id="nr">
+        <label>Nova taxa (%)<input name="rate" class="num" inputmode="decimal" required></label>
+        <label>A partir de<input name="from" type="date" required></label>
+        <label>Código novo<input name="new_code" class="mono" maxlength="10" placeholder="ex.: ${esc(c.code)}2027"></label>
+        <label class="wide">Descrição do código novo<input name="name" placeholder="em branco: igual, com a nova taxa"></label>
+        <label class="check wide"><input type="checkbox" name="move_items" checked> Passar os artigos com o código ${esc(c.code)} para o código novo</label></div>`,
+      actions: [{ label: 'Cancelar' }, { label: 'Criar código novo', primary: true, onClick: async (el) => {
+        const f = formData(el.querySelector('#nr'));
+        const r = await api.post('vat.change_rate', { ...f, code: c.code, move_items: f.move_items ? 1 : 0 });
+        toast(`Código ${r.new.code} criado a partir de ${fmtDate(r.new.valid_from)}${r.items_moved ? `; ${r.items_moved} artigo(s) passaram para ele` : ''}.`, 'good');
+        await refreshInfo();
+        renderCodes(view);
+      } }],
+    });
+  };
+  view.querySelectorAll('[data-rate]').forEach((b) => { b.onclick = () => newRate(codes.find((x) => x.code === b.dataset.rate)); });
   view.querySelector('#new').onclick = () => form();
   view.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => form(codes.find((x) => x.code === b.dataset.edit)); });
 }

@@ -113,6 +113,12 @@ Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](
 - Cópia de cada empresa antes de qualquer mudança de esquema; segundo destino das cópias (pen, disco, nuvem) e aviso da última cópia fora do computador.
 - Termos de utilização aceites pelo administrador; licença AGPL-3.0 (bibliotecas e-Fatura/SAF-T em Apache-2.0) e CLA. Ver [docs/22](22-atualizacoes-e-notificacoes.md).
 
+## Feito — versão 0.14 (regras fiscais com data)
+
+- Taxas legais com data de vigência (esquema v17): histórico por taxa, salários pela regra do mês processado, IRPC pela de 31/12; pacotes de regras publicados confirmados pelo contabilista; aviso no sino.
+- Códigos de IVA com vigência e "Nova taxa a partir de…"; documentos de cada lado da data com o código certo; SAF-T com versão escolhida pelo período.
+- CI: as empresas criadas pelas últimas 10 versões abrem e migram sem perder dados (`tests/migracao.sh`). Ver [docs/18](18-fiscalidade-e-pessoal.md#regras-com-data-de-vigência-v014).
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

@@ -88,7 +88,8 @@ async function company({ view }) {
           if (p.type === 'money') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? money(p.value) : ''}" placeholder="por definir"></label>`;
           if (p.type === 'table') return irpsTableEditor(k, p);
           return `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`;
-        }).join('')}</div>
+        }).join('')}
+          <label>Em vigor a partir de<input name="valid_from" type="date"><span class="small muted">Para uma mudança da lei (ex.: nova taxa a 1 de janeiro). Em branco: corrige os valores em vigor hoje. Os documentos e salários de cada período usam a taxa em vigor nessa data.</span></label></div>
         <div class="toolbar" style="margin-top:12px"><button class="primary" id="fp-save" data-admin>Guardar parâmetros</button></div></div>
       <div class="card"><h2>Cópias de segurança e mudança de computador</h2>
         <p class="muted">A cópia é um ficheiro <span class="mono">.ideia</span> completo e verificado. Para usar noutro computador (PC ou Mac), instale a aplicação, vá a Empresas → "Abrir cópia" e escolha o ficheiro.</p>
@@ -99,6 +100,7 @@ async function company({ view }) {
         ${chain.ok ? `<div class="alert good">Cadeia de integridade válida: ${chain.count} lançamento(s) validados verificados.</div>` : `<div class="alert bad">A cadeia de integridade está quebrada no lançamento ${chain.broken_at}. O ficheiro pode ter sido alterado fora da aplicação.</div>`}
       </div>
     </div>
+    <div class="card" id="fiscal-rules"></div>
     <div class="card" id="external-backup"></div>
     <div class="card" id="access"></div>
     <div class="card" id="bugs"></div>
@@ -138,6 +140,7 @@ async function company({ view }) {
     src.textContent = `Valores preenchidos (ainda não gravados): ${pub.source}`;
     toast('Reveja os valores e carregue em "Guardar parâmetros".');
   };
+  fiscalRulesCard(view.querySelector('#fiscal-rules'), () => company({ view }));
   externalBackupCard(view.querySelector('#external-backup'));
   accessCard(view.querySelector('#access'), () => company({ view }));
   bugsCard(view.querySelector('#bugs'));
@@ -317,6 +320,47 @@ async function bugsCard(box) {
   };
   box.querySelector('#bugs-send')?.addEventListener('click', () => send('bugs.flush'));
   box.querySelector('#bugs-test')?.addEventListener('click', () => send('bugs.test'));
+}
+
+/** Valor de uma regra fiscal em texto (taxa, valor em CVE ou tabela de IRPS resumida). */
+function ruleValue(r) {
+  if (r.value === null || r.value === undefined) return '—';
+  if (r.type === 'rate') return String(r.value / 100).replace('.', ',') + '%';
+  if (r.type === 'money') return money(r.value) + ' CVE';
+  if (r.type === 'table') return (r.value.brackets || []).map((b) => `${String(b.rate_bp / 100).replace('.', ',')}%${b.upto_cents === null ? '' : ' até ' + money(b.upto_cents)}`).join(' · ');
+  return String(r.value);
+}
+
+/**
+ * Regras fiscais com data de vigência: novas regras publicadas pela IDEIA por confirmar (o programa nunca as aplica
+ * sozinho) e o histórico de cada taxa (de/até), com a origem.
+ */
+async function fiscalRulesCard(box, reload) {
+  if (!box) return;
+  let data;
+  try { data = await api.get('fiscal.rules'); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message || err)}</div>`; return; }
+  const origin = (o) => (o || '').startsWith('pacote:') ? 'publicada pela IDEIA, confirmada' : 'introduzida na empresa';
+  box.innerHTML = `<h2>Regras fiscais por data <span class="muted small">histórico das taxas legais</span></h2>
+    ${data.pending.length ? `<div class="alert warn"><b>${data.pending.length} regra(s) nova(s) publicada(s) por confirmar.</b> Confirme depois de verificar a fonte; ignore se não se aplicar a esta empresa.</div>
+      <div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>A partir de</th><th>Valor atual nessa data</th><th>Novo valor</th><th>Fonte</th><th></th></tr></thead><tbody>
+      ${data.pending.map((r) => `<tr><td>${esc(r.label)}</td><td>${fmtDate(r.valid_from)}</td><td>${esc(ruleValue({ ...r, value: r.current }))}</td><td><b>${esc(ruleValue(r))}</b></td><td class="small">${esc(r.source || r.pack_title)}</td>
+        <td class="nowrap"><button class="primary" data-admin data-accept="${esc(r.id)}">Confirmar</button> <button data-admin data-ignore="${esc(r.id)}">Ignorar</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${data.rules.length ? `<div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>De</th><th>Até</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>
+      ${data.rules.map((r) => `<tr><td>${esc(r.label)}</td><td>${r.valid_from ? fmtDate(r.valid_from) : 'sempre'}</td><td>${r.valid_to ? fmtDate(r.valid_to) : '—'}</td><td>${esc(ruleValue(r))}</td>
+        <td class="small muted" title="${esc(r.source || '')}">${esc(origin(r.origin))}${r.created_by ? ' · ' + esc(r.created_by) : ''}</td>
+        <td><button data-admin data-del="${r.id}" title="Apagar: a regra anterior passa a valer também neste período">Apagar</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">Ainda não há taxas gravadas. Preencha os Parâmetros fiscais acima.</p>'}`;
+  const decide = async (id, accept) => {
+    try { await api.post('fiscal.rule_decide', { id, accept: accept ? 1 : 0 }); toast(accept ? 'Regra confirmada.' : 'Regra ignorada.', 'good'); reload(); } catch (err) { toast(err, 'bad'); }
+  };
+  box.querySelectorAll('[data-accept]').forEach((b) => { b.onclick = () => decide(b.dataset.accept, true); });
+  box.querySelectorAll('[data-ignore]').forEach((b) => { b.onclick = () => decide(b.dataset.ignore, false); });
+  box.querySelectorAll('[data-del]').forEach((b) => {
+    b.onclick = async () => {
+      if (!(await confirmDialog('Apagar esta regra?', 'A regra anterior passa a valer também neste período. Os salários já processados não mudam.', 'Apagar'))) return;
+      try { await api.post('fiscal.rule_delete', { id: Number(b.dataset.del) }); toast('Regra apagada.'); reload(); } catch (err) { toast(err, 'bad'); }
+    };
+  });
 }
 
 /** Editor da tabela de retenção de IRPS: escalões (até, taxa, parcela a abater) e mínimo de retenção. */

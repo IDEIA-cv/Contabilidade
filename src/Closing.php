@@ -24,7 +24,7 @@ final class Closing
             throw new UserError('Os acréscimos e as deduções indicam-se em valor positivo.');
         }
         $base = max(0, $rai + $add - $ded);
-        $rate = FiscalParams::get($db, 'irpc_rate_bp');
+        $rate = FiscalParams::get($db, 'irpc_rate_bp', "{$year}-12-31"); // taxa em vigor no fim do exercício
         $tax = $rate === null ? null : intdiv($base * (int) $rate + 5000, 10000);
         $acc = (string) FiscalParams::get($db, 'acc_irpc');
         $balance = (int) $db->value("SELECT COALESCE(SUM(l.debit_cents - l.credit_cents),0) FROM entry_lines l JOIN entries e ON e.id = l.entry_id
@@ -43,7 +43,7 @@ final class Closing
             if ($p['posted']) {
                 throw new UserError("A estimativa de IRPC de {$year} já foi lançada ({$p['posted']['journal']}/{$p['posted']['number']}). Para a refazer, estorne esse lançamento.");
             }
-            FiscalParams::rate($db, 'irpc_rate_bp');
+            FiscalParams::rate($db, 'irpc_rate_bp', "{$year}-12-31");
             if (!$p['tax']) {
                 throw new UserError('Não há imposto estimado a lançar (matéria coletável nula).');
             }

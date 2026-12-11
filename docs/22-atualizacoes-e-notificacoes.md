@@ -80,6 +80,6 @@ Uma atualização interrompida (computador desligou a meio) é detetada pela ida
 
 ## Testes
 
-- Unitários: `tests/unit/UpdatesTest.php`, `tests/unit/NotificationsTest.php`.
+- Unitários: `tests/unit/UpdatesTest.php`, `tests/unit/NotificationsTest.php`, `tests/unit/FiscalRulesTest.php` (regras com data, v0.14).
 - Migração a partir de versões antigas: `tests/migracao.sh 10` cria a empresa de demonstração com o código de cada uma das últimas 10 versões do histórico e abre-a com a versão atual (`tests/migracao.php`): linhas por tabela iguais, esquema atual, cópia `antes-esquema`, `integrity_check` e cadeias. Corre em cada PR.
 - No browser: `node tests/e2e/update.mjs` monta um pacote portátil da versão atual e uma versão +1 assinada com uma chave de teste, e confirma no browser: aviso no sino, bloqueio pela e-Fatura pendente, atualizar, ecrã de espera, recarregar na versão nova, dados iguais (impressão digital das tabelas), cópia `antes-de` conferida, pasta anterior guardada, escritas recusadas com bloqueio, voltar atrás. Corre no Linux (`servidor.yml`, em cada PR) e no Windows (`portatil.yml`).
