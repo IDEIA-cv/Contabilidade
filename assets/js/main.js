@@ -19,6 +19,7 @@ import * as efatura from './views/efatura.js';
 import * as imobilizado from './views/assets.js';
 import * as payroll from './views/payroll.js';
 import * as recurring from './views/recurring.js';
+import * as activity from './views/activity.js';
 import * as notificacoes from './views/notifications.js';
 import * as atualizacoes from './views/updates.js';
 import { attachHelp, helpKey } from './help.js';
@@ -47,7 +48,7 @@ const NAV = [
   { key: 'pessoal', label: 'Pessoal', href: 'pessoal' },
   { key: 'relatorios', label: 'Relatórios', items: [['relatorios/balancete', 'Balancete'], ['relatorios/razao', 'Extrato de conta'], ['relatorios/diario', 'Diário'], ['relatorios/balanco', 'Balanço'], ['relatorios/dr', 'Demonstração dos resultados'], ['iva', 'Apuramento do IVA']] },
   { key: 'estatisticas', label: 'Estatísticas', items: [['estatisticas/racios', 'Rácios financeiros'], ['estatisticas/vendas', 'Vendas e artigos'], ['estatisticas/compras', 'Compras'], ['estatisticas/prazos', 'Prazos de pagamento'], ['estatisticas/gastos', 'Estrutura de gastos'], ['estatisticas/terceiros', 'Clientes e fornecedores'], ['estatisticas/orcamento', 'Orçamento'], ['estatisticas/previsao', 'Previsão'], ['estatisticas/indicadores', 'Indicadores próprios'], ['estatisticas/relatorio', 'Relatório de gestão']] },
-  { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias']] },
+  { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias'], ['atividade', 'Histórico de atividade']] },
 ];
 const icon = (k) => `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const openGroups = () => { try { return JSON.parse(localStorage.getItem('ideia.nav') || '[]'); } catch { return []; } };
@@ -62,7 +63,7 @@ function navActive(p, cur, full) {
 
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
-  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring,
+  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity,
   notificacoes, atualizacoes,
 };
 /** Ecrãs que também abrem sem empresa (a partir do sino ou da faixa de atualização). */

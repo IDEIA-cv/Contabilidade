@@ -409,3 +409,6 @@ dl.kv dt { color: var(--muted); }
 dl.kv dd { margin: 0; }
 
 #acc-name { margin-top: 14px; }
+
+/* o atributo hidden vence regras de display (ex.: botões com display:inline-flex) */
+[hidden] { display: none !important; }

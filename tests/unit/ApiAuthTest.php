@@ -130,6 +130,50 @@ return [
         same(['admin', 'admin'], [Auth::status()['user']['username'], Auth::role()]);
         Auth::disable('antiga-123');
     },
+    'histórico de atividade: filtros por utilizador, área, período e texto; cada um vê só a sua' => function () {
+        $db = demoCompany();
+        $c = basename($db->path, '.ideia');
+        $h = ['HTTP_X_REQUESTED_WITH' => 'IDEIA'];
+        Auth::actAs(null);
+        $before = (int) $db->value('SELECT COUNT(*) FROM audit_log');
+        same($before, callApi('activity.list', ['c' => $c])['data']['total'], 'sem utilizadores vê tudo');
+        Auth::setup('chefe', 'Chefe', 'segredo-forte');
+        Auth::saveUser(['username' => 'rui', 'name' => 'Rui', 'role' => 'colaborador', 'password' => 'colab-123']);
+        Auth::saveUser(['username' => 'lia', 'name' => 'Lia', 'role' => 'leitura', 'password' => 'leitura-1']);
+        Auth::logout();
+        Auth::login('rui', 'colab-123');
+        callApi('items.save', ['c' => $c], 'POST', ['name' => 'Artigo do Rui', 'price' => '100'], $h);
+        $mine = callApi('activity.list', ['c' => $c, 'user' => 'chefe'])['data'];
+        same('rui', $mine['user'], 'o colaborador não vê a atividade dos outros');
+        same(['artigo.guardado'], array_column($mine['rows'], 'action'));
+        same([], $mine['users'], 'nem a lista de utilizadores');
+        same('rui', callApi('audit.list', ['c' => $c])['data'][0]['user'] ?? null, 'audit.list também só mostra as suas');
+        same(1, count(callApi('audit.list', ['c' => $c])['data']));
+        Auth::logout();
+        Auth::login('lia', 'leitura-1');
+        same(0, callApi('activity.list', ['c' => $c])['data']['total'], 'só leitura ainda não fez nada');
+        same(true, callApi('activity.list', ['c' => $c, 'access' => '1'])['data']['total'] >= 1, 'mas vê as suas entradas');
+        check(!array_filter(callApi('activity.list', ['c' => $c, 'area' => 'acessos'])['data']['rows'], fn($r) => $r['user'] !== 'lia'), 'só as suas entradas');
+        Auth::logout();
+        Auth::login('chefe', 'segredo-forte');
+        $all = callApi('activity.list', ['c' => $c])['data'];
+        same($before + 1, $all['total'], 'o contabilista vê todos');
+        same(['chefe', 'lia', 'rui'], $all['users']);
+        same(1, callApi('activity.list', ['c' => $c, 'user' => 'rui'])['data']['total']);
+        same($before, callApi('activity.list', ['c' => $c, 'user' => '-'])['data']['total'], 'sem utilizador = antes dos acessos');
+        same(0, callApi('activity.list', ['c' => $c, 'q' => '%'])['data']['total'], '% procurado à letra, não como curinga');
+        same(1, callApi('activity.list', ['c' => $c, 'user' => 'rui', 'q' => 'artigo.guard'])['data']['total'], 'pesquisa também na operação');
+        same(0, callApi('activity.list', ['c' => $c, 'from' => '2099-01-01'])['data']['total']);
+        check(str_contains(callApi('activity.list', ['c' => $c, 'from' => '31/12/2025'])['error'] ?? '', 'Data inválida'));
+        check(str_contains(callApi('activity.list', ['c' => $c, 'area' => "x' OR 1"])['error'] ?? '', 'Área desconhecida'));
+        same(true, callApi('activity.list', ['c' => $c, 'area' => 'artigo'])['data']['total'] >= 1);
+        $acc = callApi('activity.list', ['c' => $c, 'user' => 'lia', 'access' => '1'])['data']['rows'];
+        check($acc && $acc[0]['source'] === 'acessos' && array_key_exists('ip', $acc[0]), 'acessos de outro utilizador com IP para o contabilista');
+        $p2 = callApi('activity.list', ['c' => $c, 'limit' => '10', 'page' => '2'])['data'];
+        same([10, 2, max(0, min(10, $before + 1 - 10))], [$p2['limit'], $p2['page'], count($p2['rows'])], 'paginação');
+        same(true, count(callApi('activity.list', ['c' => $c, 'limit' => 'all'])['data']['rows']) === $before + 1, 'exportação leva tudo');
+        Auth::disable('segredo-forte');
+    },
     'diagnóstico da instalação' => function () {
         $r = Ideia\System::check();
         check(count($r['checks']) >= 5);

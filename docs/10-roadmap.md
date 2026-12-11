@@ -102,6 +102,10 @@ Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](
 - Avatar de quem entrou no canto superior direito, com menu: a minha conta (detalhes, nome, palavra-passe), utilizadores e acessos, registo de acessos, sair. Espaço reservado à esquerda para o sino de notificações. Ver [docs/17](17-utilizadores.md).
 - Aviso do Painel sobre uso partilhado atualizado: conflitos de edição avisados (v0.12) e texto próprio no modo servidor.
 
+## Feito — versão 0.12.2 (histórico de atividade)
+
+- Histórico de atividade por utilizador: filtros (utilizador, área, período, pesquisa), descrições legíveis com ligação, entradas e saídas, Excel. "A minha atividade" no menu do avatar; colaborador e só leitura veem só a sua. Cartão de auditoria de Empresa e cópias com os mesmos filtros. Ver [docs/17](17-utilizadores.md).
+
 ## Feito — versão 0.13 (atualizações, notificações e cópias)
 
 - Sino de notificações (empresa e sistema), painel lateral, vista com histórico e filtros; esquema v16.

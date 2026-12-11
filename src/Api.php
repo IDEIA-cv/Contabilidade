@@ -44,7 +44,7 @@ final class Api
         'ping', 'auth.status', 'auth.users', 'auth.log', 'system.check', 'bugs.status', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
         'reports.trial', 'reports.ledger', 'reports.journal', 'reports.balance', 'reports.income', 'vat.settlement',
         'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms', 'stats.debts',
-        'chain.verify', 'audit.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
+        'chain.verify', 'audit.list', 'activity.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
         'bank.accounts', 'bank.template', 'bank.statements', 'bank.pending', 'bank.matches', 'bank.report',
         'items.list', 'items.families', 'sales.debtors', 'sales.customer', 'sales.statement', 'party.statement', 'party.statement_print', 'sales.meta', 'sales.list', 'sales.export_zip', 'sales.get', 'sales.print', 'sales.series', 'sales.summary', 'sales.verify',
         'purchases.meta', 'purchases.list', 'purchases.export_zip', 'purchases.get', 'purchases.creditors', 'purchases.schedule', 'purchases.supplier', 'purchases.summary', 'purchases.last_account',
@@ -810,8 +810,12 @@ final class Api
             // ---------------------------------------------------------------- integridade, cópias, auditoria
             case 'chain.verify':
                 return Ledger::verifyChain($db);
-            case 'audit.list':
-                return $db->all('SELECT * FROM audit_log ORDER BY id DESC LIMIT 300');
+            case 'audit.list': // colaborador e só leitura veem só as suas operações (como em activity.list)
+                return Auth::role() === 'admin'
+                    ? $db->all('SELECT * FROM audit_log ORDER BY id DESC LIMIT 300')
+                    : $db->all('SELECT * FROM audit_log WHERE user IS ? ORDER BY id DESC LIMIT 300', [Auth::author()]);
+            case 'activity.list':
+                return Activity::list($db, $in);
             case 'imports.list':
                 return $db->all('SELECT id, ts, source, filename, summary FROM import_log ORDER BY id DESC');
             case 'backup.create':
