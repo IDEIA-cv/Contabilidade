@@ -1,8 +1,9 @@
-// Exercícios (criar, bloquear, fechar, abrir seguinte) e Empresa (dados, cópias de segurança, integridade, auditoria).
+// Exercícios (criar, bloquear, fechar, abrir seguinte) e Empresa (dados, cópias de segurança, integridade, auditoria com filtros: activity.js).
 import { api } from '../api.js';
 import { state, setCrumbs, refreshInfo, rerender, cpath } from '../main.js';
 import { esc, toast, confirmDialog, formData, fmtDate, modal, money, toCents } from '../util.js';
 import { accessCard } from './users.js';
+import { activityPanel } from './activity.js';
 import { resetMeta as resetSalesMeta } from './sales.js';
 import { resetMeta as resetPurchasesMeta } from './purchases.js';
 
@@ -55,7 +56,7 @@ async function years({ view }) {
 async function company({ view }) {
   setCrumbs('Empresa e cópias');
   const info = await refreshInfo();
-  const [chain, audit, series, salesChain, fp] = await Promise.all([api.get('chain.verify'), api.get('audit.list'), api.get('sales.series'), api.get('sales.verify'), api.get('fiscal.params')]);
+  const [chain, series, salesChain, fp] = await Promise.all([api.get('chain.verify'), api.get('sales.series'), api.get('sales.verify'), api.get('fiscal.params')]);
   view.innerHTML = `
     <div class="page-head"><div><h1>Empresa e cópias</h1><p class="muted">Ficheiro: <span class="mono">${esc(info.path)}</span></p></div></div>
     <div class="grid cols-2">
@@ -106,9 +107,8 @@ async function company({ view }) {
         ${series.map((s) => `<tr><td>${esc(s.name)} (${esc(s.type)})</td><td>${esc(s.series)}</td><td class="num">${s.last_number}</td><td>${esc(s.last_date || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Ainda não foi emitido nenhum documento de venda.</p>'}
       ${salesChain.documents ? (salesChain.ok ? `<div class="alert good small">Numeração e assinaturas dos ${salesChain.documents} documentos emitidos estão corretas.</div>` : `<div class="alert bad small">${salesChain.errors.map(esc).join('<br>')}</div>`) : ''}
     </div>
-    <div class="card"><h2>Registo de auditoria <span class="muted small">últimas 300 operações</span></h2><div class="table-wrap" style="max-height:420px;overflow:auto" tabindex="0" role="region" aria-label="Registo de auditoria"><table>
-      <thead><tr><th>Data</th><th>Utilizador</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>
-      ${audit.map((a) => `<tr><td class="small">${esc(a.ts)}</td><td class="small">${esc(a.user || '—')}</td><td>${esc(a.action)}</td><td class="small mono">${esc(a.details || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
+    <div class="card"><h2>Registo de auditoria <span class="muted small">quem fez o quê nesta empresa</span></h2><div id="audit"><div class="loading">A carregar…</div></div></div>`;
+  activityPanel(view.querySelector('#audit'), { compact: true }).catch((err) => toast(err, 'bad'));
   view.querySelector('#save').onclick = async () => {
     try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err, 'bad'); }
   };

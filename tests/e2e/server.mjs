@@ -134,6 +134,20 @@ await a.waitForFunction(() => document.querySelector('#avatar-btn .avatar')?.tex
 await a.screenshot({ path: `${OUT}servidor-avatar.png` });
 ok('avatar com menu e mudança do próprio nome');
 
+// histórico de atividade: a minha atividade (avatar) e filtro por utilizador no histórico da empresa
+await a.click('#avatar-btn');
+await a.click('#user-pop [data-act=activity]');
+await a.waitForSelector('h1:has-text("A minha atividade")');
+await a.waitForFunction(() => /registo/.test(document.querySelector('#act-count')?.textContent || '') && document.querySelector('table.activity tbody a'));
+const users = new Set(await a.$$eval('table.activity tbody tr td:nth-child(2)', (tds) => tds.map((t) => t.innerText.trim())));
+if ([...users].some((u) => u !== 'contabilista')) fail(`a minha atividade mostra outros utilizadores: ${[...users].join(', ')}`);
+await a.goto(`${BASE}/#/c/${c}/atividade`);
+await a.waitForSelector('#act-f [name=user]');
+await a.selectOption('#act-f [name=user]', 'contabilista');
+await a.check('#act-f [name=access]');
+await a.waitForFunction(() => /Entradas e utilizadores/.test(document.querySelector('table.activity tbody')?.innerText || ''));
+ok('histórico de atividade por utilizador (com entradas)');
+
 // sair (menu do avatar) e voltar a entrar
 await a.click('#avatar-btn');
 await a.click('#logout');

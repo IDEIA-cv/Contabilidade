@@ -115,6 +115,17 @@ final class Auth
         return array_values(array_filter(array_map(static fn($l) => json_decode($l, true), array_reverse(array_slice($lines, -$limit)))));
     }
 
+    /**
+     * Todos os registos de acesso, do mais recente para o mais antigo, sem verificar o perfil:
+     * quem chama filtra (Activity mostra a cada utilizador só os seus). O ficheiro nunca passa de ~1 MB.
+     */
+    public static function accessEntries(): array
+    {
+        $f = self::logFile();
+        $lines = is_file($f) ? (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
+        return array_values(array_filter(array_map(static fn($l) => json_decode($l, true), array_reverse($lines)), 'is_array'));
+    }
+
     public static function enabled(): bool
     {
         return (bool) array_filter(self::read()['users'], static fn($u) => !empty($u['active']));

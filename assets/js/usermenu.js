@@ -47,7 +47,7 @@ export function renderUserMenu(a, hooks) {
           : '<b>Sem utilizadores</b><div class="small muted">O programa abre sem palavra-passe neste computador.</div>'}</div></div>
       ${u?.last_login ? `<p class="small muted user-meta">Entrada: ${esc(fmtDate(u.last_login))}${a.mode === 'servidor' ? ' · servidor' : ''}</p>` : ''}
       <div class="user-actions">
-        ${u ? '<button type="button" data-act="account">A minha conta</button>' : ''}
+        ${u ? '<button type="button" data-act="account">A minha conta</button><button type="button" data-act="activity">A minha atividade</button>' : ''}
         ${isAdmin ? `<button type="button" data-act="access">${u ? 'Utilizadores e acessos' : 'Ativar utilizadores e palavra-passe'}</button>` : ''}
         ${u && isAdmin ? '<button type="button" data-act="log">Registo de acessos</button>' : ''}
         ${a.enabled ? '<button type="button" id="logout" data-act="logout" class="danger-text">Sair</button>' : ''}
@@ -85,6 +85,11 @@ export function renderUserMenu(a, hooks) {
       if (act === 'account') return accountDialog(a, hooks);
       if (act === 'access') return accessDialog(hooks);
       if (act === 'log') return accessDialog(hooks, true);
+      if (act === 'activity') {
+        const c = location.hash.match(/^#\/c\/([^/?]+)/);
+        if (c) { location.hash = `#/c/${c[1]}/atividade?mine=1`; return; }
+        toast('Abra uma empresa para ver a sua atividade nela.');
+      }
     };
   });
 }
