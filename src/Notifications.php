@@ -162,7 +162,8 @@ final class Notifications
     {
         $role = Auth::role();
         $user = self::user();
-        $w = "($alias.roles IS NULL OR ',' || $alias.roles || ',' LIKE " . $pdo->quote('%,' . $role . ',%') . ')';
+        $w = "($alias.roles IS NULL OR ',' || $alias.roles || ',' LIKE " . $pdo->quote('%,' . $role . ',%')
+            . (Auth::canPayroll() ? " OR ',' || $alias.roles || ',' LIKE '%,pessoal,%'" : '') . ')';
         if ($user !== '') {
             $w .= " AND ($alias.actor IS NULL OR $alias.actor <> " . $pdo->quote($user) . ')';
         }
@@ -370,8 +371,8 @@ final class Notifications
                 if (!$late && !$due) {
                     return null;
                 }
-                return ['pessoal.obrigacoes', $late ? "{$late} pagamento(s) de INPS/IRPS em atraso" : "{$due} pagamento(s) de INPS/IRPS até ao dia 15",
-                    'Veja as obrigações em Pessoal.', 'pessoal', $late ? 'urgente' : 'atencao', ['admin']];
+                return ['pessoal.obrigacoes', $late ? "{$late} pagamento(s) do Pessoal em atraso" : "{$due} pagamento(s) do Pessoal nos próximos 7 dias",
+                    'Salários (até ao último dia útil do mês), INPS e IRPS (até ao dia 15). Veja os pagamentos em Pessoal.', 'pessoal', $late ? 'urgente' : 'atencao', ['admin', 'pessoal']];
             },
             'estado:cadeia' => static function () use ($db) {
                 $c = Ledger::chainStatus($db);

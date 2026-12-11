@@ -113,6 +113,14 @@ Todos os módulos avaliados e corrigidos até 9,5. Ver [13-avaliacao-qualidade](
 - Cópia de cada empresa antes de qualquer mudança de esquema; segundo destino das cópias (pen, disco, nuvem) e aviso da última cópia fora do computador.
 - Termos de utilização aceites pelo administrador; licença AGPL-3.0 (bibliotecas e-Fatura/SAF-T em Apache-2.0) e CLA. Ver [docs/22](22-atualizacoes-e-notificacoes.md).
 
+## Feito — versão 0.13.1 (Pessoal e Código Laboral, fase 0)
+
+Ver a [análise do Código Laboral](23-codigo-laboral-analise.md) (DL 5/2007, DL 1/2016 e Lei 32/X/2023) e o [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md).
+- Permissão **Acesso ao Pessoal** por utilizador (o administrador tem sempre); sem ela o menu, o ecrã e as ações `payroll.*` ficam fechados (403) e as notificações do Pessoal não aparecem.
+- Prazo dos salários no último dia útil do mês (art. 200.º): nova obrigação "Salários líquidos" no cartão de pagamentos e no aviso do sino.
+- Aviso de categoria profissional em falta (art. 213.º); "Função" passa a "Categoria profissional".
+- Teste que garante que o envio de erros não leva o nome do trabalhador (art. 47.º).
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |

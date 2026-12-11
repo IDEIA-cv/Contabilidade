@@ -191,6 +191,9 @@ final class Api
         if ($role !== 'admin' && in_array($action, self::ADMIN, true)) {
             throw new UserError('Esta operação é reservada ao contabilista (administrador). O seu perfil é "' . (Auth::ROLES[$role]['name'] ?? $role) . '".');
         }
+        if (str_starts_with($action, 'payroll.') && !Auth::canPayroll()) {
+            throw new UserError('Não tem acesso ao Pessoal (salários e dados dos trabalhadores). Peça ao administrador para lho dar em Dados e configuração → Empresa e cópias → Utilizadores e acessos.', 403);
+        }
     }
 
     /** Empresa indicada em ?c= (opcional nas ações globais): a sua ligação, ou null. */

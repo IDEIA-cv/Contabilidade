@@ -68,7 +68,7 @@ Desde a v0.10 (esquema v14). Regras legais usadas e fontes: [20-pessoal-v0.10-pl
   - IRPS (tabela) = fórmula(base do mês) + fórmula(base autónoma); fórmula = taxa × R − parcela, ao centavo, ≤ 0 → 0, abaixo do mínimo → mínimo. IRPS (taxa fixa) = taxa × (base do mês + base autónoma). Um valor escrito à mão sobrepõe-se (apagar volta ao cálculo).
   - As taxas de INPS e a tabela de IRPS ficam **copiadas** no processamento; *Atualizar taxas* volta a copiá-las e recalcula (mantém o IRPS manual).
 - **Lançamento** (diário SAL): D 632 ilíquido, D 635 INPS da entidade, C 245 INPS total, C 242 IRPS, C 238 outros descontos, C 231 líquido.
-- **Pagamento dos salários**: D 231, C caixa/banco.
+- **Pagamento dos salários**: D 231, C caixa/banco. Prazo: último dia útil do mês a que respeitam (art. 200.º do Código Laboral; sábado, domingo e 15 de agosto não contam). Aparece como "Salários líquidos" no cartão de pagamentos, com estado em atraso (v0.13.1).
 - **Obrigações do dia 15**: INPS (trabalhador + entidade) e IRPS retido de cada processamento lançado, com data-limite no dia 15 do mês seguinte (sábado, domingo e 15 de agosto passam para o dia útil seguinte; outros feriados não são considerados) e estado *por pagar*, *em atraso* ou *pago* (com "fora do prazo" se pago depois). O pagamento cria D 245 (ou D 242) / C caixa-banco.
 - Depois de pagos os salários, o INPS ou o IRPS, o processamento já não se anula.
 - **Recibo de vencimento** (cada abono, modo de IRPS e bases), **mapa INPS/IRPS** e **folha de remunerações (FOS)** em Excel. A FOS é um mapa de apoio: o formato oficial do ficheiro do INPS não foi confirmado.
