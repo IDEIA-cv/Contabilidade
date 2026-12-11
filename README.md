@@ -62,10 +62,14 @@ Em cada pull request, o GitHub Actions (`.github/workflows/servidor.yml`) corre 
 
 ## Estado
 
-Versão 0.12, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
+Versão 0.13, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
 
 ## Ramos
 
 - `main`: versões estáveis
 - `develop`: integração
 - `feature/*`: desenvolvimento de cada funcionalidade
+
+## Licença
+
+AGPL-3.0 ([LICENSE](LICENSE)); bibliotecas e-Fatura e SAF-T em Apache-2.0 ([LICENSE-APACHE-2.0](LICENSE-APACHE-2.0)). Contribuições externas: [CLA](CLA.md).

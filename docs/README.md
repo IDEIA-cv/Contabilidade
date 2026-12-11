@@ -27,6 +27,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 18 | [Fiscalidade e pessoal](18-fiscalidade-e-pessoal.md) | Códigos de IVA, retenção, câmbio, adiantamentos, devoluções, salários, estimativa de IRPC, parâmetros fiscais |
 | 19 | [Envio de erros](19-envio-de-erros.md) | IdeiaBugCatcher: fila local, envio quando há internet, o que é (e não é) enviado, chave no pacote portátil |
 | 21 | [Servidor online](21-servidor.md) | Instalar em Apache/cPanel ou na nuvem: modo servidor, HTTPS, pasta de dados, primeiro contabilista, cópias por cron, nginx |
+| 22 | [Atualizações e notificações](22-atualizacoes-e-notificacoes.md) | Sino de notificações, atualizações assinadas dentro da app (cópias, bloqueio, autoteste, voltar atrás), cópias fora do computador, termos e licença |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |
 

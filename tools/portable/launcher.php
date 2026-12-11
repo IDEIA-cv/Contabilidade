@@ -45,6 +45,8 @@ if ($missing) {
 }
 
 $stateFile = ($data ?? sys_get_temp_dir()) . DIRECTORY_SEPARATOR . '.servidor.json';
+// a aplicação sabe que corre pelo lançador (atualizações: a troca da pasta app/ é feita aqui, com o servidor parado)
+putenv('IDEIA_LAUNCHER=1');
 
 // Já está aberto? Então só abre o browser.
 $state = is_file($stateFile) ? json_decode((string) file_get_contents($stateFile), true) : null;
@@ -55,6 +57,11 @@ if (is_array($state) && isset($state['port']) && isOurs((int) $state['port'], $d
         openBrowser($url);
     }
     exit(0);
+}
+
+// atualização pendente ("Atualizar quando fechar a app") ou interrompida: aplica-a antes de arrancar o servidor
+if ($data !== null && ($msg = applyPendingUpdate($app, $data)) !== null) {
+    say('  ' . $msg);
 }
 
 $port = isset($opts['port']) ? (int) $opts['port'] : freePort();
@@ -77,33 +84,16 @@ foreach (['-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'memory_limit=51
     $cmd[] = $a;
 }
 $env = getenv();
+$env['IDEIA_LAUNCHER'] = '1';
 if (PHP_OS_FAMILY !== 'Windows') {
     $env['PHP_CLI_SERVER_WORKERS'] = '4'; // vários pedidos em paralelo (não suportado no Windows)
 }
 
 $log = ($data ?? sys_get_temp_dir()) . DIRECTORY_SEPARATOR . 'servidor.log';
-$proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $app, $env);
-if (!is_resource($proc)) {
-    fail('Não foi possível arrancar o servidor.');
-}
-
-$ready = false;
-for ($i = 0; $i < 100; $i++) {
-    usleep(100000);
-    $st = proc_get_status($proc);
-    if (!$st['running']) {
-        break;
-    }
-    if (isOurs($port, $data)) {
-        $ready = true;
-        break;
-    }
-}
-if (!$ready) {
-    proc_terminate($proc);
+$proc = startServer($cmd, $env, $app, $log, $port, $data);
+if ($proc === null) {
     fail("O servidor não arrancou. Veja o registo em {$log}");
 }
-
 @file_put_contents($stateFile, json_encode(['port' => $port, 'pid' => proc_get_status($proc)['pid'], 'started' => date('c')]));
 
 say('');
@@ -119,11 +109,110 @@ if ($browser) {
     openBrowser($url);
 }
 
-$code = proc_close($proc);
+// Enquanto o servidor corre: a aplicação pode pedir um reinício (atualizar agora / voltar à versão anterior) criando
+// <dados>/atualizacao/reiniciar. O lançador para o servidor, troca a pasta app/ e volta a arrancá-lo na mesma porta.
+$restartFlag = $data !== null ? $data . DIRECTORY_SEPARATOR . 'atualizacao' . DIRECTORY_SEPARATOR . 'reiniciar' : null;
+while (true) {
+    $st = proc_get_status($proc);
+    if (!$st['running']) {
+        $code = $st['exitcode'];
+        break;
+    }
+    if ($restartFlag !== null && is_file($restartFlag)) {
+        @unlink($restartFlag);
+        usleep(500000); // deixa o pedido que criou o sinal acabar de responder ao browser
+        say('  A atualizar: a parar o programa por um momento…');
+        stopServer($proc, $port);
+        if (($msg = applyPendingUpdate($app, $data)) !== null) {
+            say('  ' . $msg);
+        }
+        $proc = startServer($cmd, $env, $app, $log, $port, $data);
+        if ($proc === null) {
+            @unlink($stateFile);
+            fail("O servidor não voltou a arrancar depois da atualização. Feche esta janela e abra de novo \"Abrir IDEIA\". Registo: {$log}");
+        }
+        @file_put_contents($stateFile, json_encode(['port' => $port, 'pid' => proc_get_status($proc)['pid'], 'started' => date('c')]));
+        say('  Pronto: IDEIA Contabilidade aberto de novo em ' . $url);
+        continue;
+    }
+    usleep(500000);
+}
+proc_close($proc);
 @unlink($stateFile);
-exit($code);
+exit((int) $code);
 
 // ---------------------------------------------------------------------------------------------
+
+/** Arranca o servidor embutido e espera que responda (devolve null se não arrancou). */
+function startServer(array $cmd, array $env, string $app, string $log, int $port, ?string $data)
+{
+    for ($attempt = 0; $attempt < 3; $attempt++) {
+        $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $app, $env);
+        if (!is_resource($proc)) {
+            return null;
+        }
+        for ($i = 0; $i < 100; $i++) {
+            usleep(100000);
+            $st = proc_get_status($proc);
+            if (!$st['running']) {
+                break;
+            }
+            if (isOurs($port, $data)) {
+                return $proc;
+            }
+        }
+        proc_terminate($proc);
+        proc_close($proc);
+        sleep(1); // a porta pode ainda estar presa pelo servidor anterior (reinício)
+    }
+    return null;
+}
+
+/** Para o servidor e espera que a porta fique livre. */
+function stopServer($proc, int $port): void
+{
+    proc_terminate($proc);
+    for ($i = 0; $i < 50 && proc_get_status($proc)['running']; $i++) {
+        usleep(100000);
+    }
+    if (proc_get_status($proc)['running']) {
+        proc_terminate($proc, 9);
+    }
+    proc_close($proc);
+    for ($i = 0; $i < 50; $i++) {
+        $s = @stream_socket_server("tcp://127.0.0.1:{$port}", $errno, $errstr);
+        if ($s) {
+            fclose($s);
+            return;
+        }
+        usleep(100000);
+    }
+}
+
+/**
+ * Atualização pendente (ou voltar atrás): carrega a aplicação atual e deixa-a trocar a pasta app/ (src/Updates.php).
+ * Só se houver alguma coisa a fazer; devolve a mensagem para esta janela.
+ */
+function applyPendingUpdate(string $app, string $data): ?string
+{
+    $dir = $data . DIRECTORY_SEPARATOR . 'atualizacao';
+    if (!is_file($dir . DIRECTORY_SEPARATOR . 'pendente.json') && !is_file($dir . DIRECTORY_SEPARATOR . 'reverter')) {
+        return null;
+    }
+    $lock = $data . DIRECTORY_SEPARATOR . '.atualizacao.lock';
+    $pending = json_decode((string) @file_get_contents($dir . DIRECTORY_SEPARATOR . 'pendente.json'), true);
+    // "agora" já preparado pela aplicação (bloqueio "a-reiniciar"), "ao fechar" ou voltar atrás
+    $now = is_array($pending) && ($pending['quando'] ?? '') === 'agora';
+    if ($now && !is_file($lock) && !is_file($dir . DIRECTORY_SEPARATOR . 'reverter')) {
+        return null; // bloqueio já libertado (atualização terminada ou cancelada): nada a trocar
+    }
+    try {
+        require_once $app . '/src/bootstrap.php';
+        return \Ideia\Updates::launcherApply();
+    } catch (\Throwable $e) {
+        return 'A atualização não foi aplicada: ' . $e->getMessage();
+    }
+}
 
 function say(string $s): void
 {

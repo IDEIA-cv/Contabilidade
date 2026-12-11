@@ -9,6 +9,10 @@ async function parse(res) {
     const err = new Error(body.error || 'Erro desconhecido');
     err.server = true; // já tratado (ou registado) no servidor: o browser não o volta a reportar
     if (body.auth) { err.auth = true; window.dispatchEvent(new CustomEvent('ideia:auth')); }
+    // atualização em curso: as alterações estão bloqueadas; mostra o ecrã de espera
+    if (body.updating) { err.updating = true; window.dispatchEvent(new CustomEvent('ideia:updating')); }
+    // versão sem as regras fiscais em vigor: a operação só continua se o utilizador confirmar
+    if (body.outdated) err.outdated = true;
     throw err;
   }
   return body.data;
@@ -34,11 +38,12 @@ export const api = {
   },
 
   post(action, body = {}, params = {}) {
-    return request(url(action, { c: this.company, ...params }), {
+    const send = (extra) => request(url(action, { c: this.company, ...params, ...extra }), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'IDEIA' },
       body: JSON.stringify(body),
     }).then(parse);
+    return send({}).catch((err) => confirmOutdated(err).then(() => send({ confirmar_desatualizado: 1 })));
   },
 
   upload(action, file, fields = {}, params = {}) {
@@ -52,7 +57,8 @@ export const api = {
 
   /** Descarrega um ficheiro gerado pela API; um erro (ex.: filtros sem documentos) chega como exceção com a mensagem. */
   download(action, params = {}, fallbackName = 'ficheiro') {
-    return save(request(url(action, { c: this.company, ...params })), fallbackName);
+    const get = (extra) => save(request(url(action, { c: this.company, ...params, ...extra })), fallbackName);
+    return get({}).catch((err) => confirmOutdated(err).then(() => get({ confirmar_desatualizado: 1 })));
   },
 
   /** Como download, mas por POST (ex.: dados que não devem ir no endereço, como uma palavra-passe). */
@@ -69,6 +75,17 @@ export const api = {
     return url(action, { c: this.company, ...params });
   },
 };
+
+/**
+ * Versão desatualizada (regras fiscais mudaram): pergunta se quer continuar mesmo assim. Se sim, a promessa resolve e
+ * o pedido é repetido com confirmar_desatualizado=1 (fica registado na auditoria); senão, mantém o erro.
+ */
+async function confirmOutdated(err) {
+  if (!err.outdated) throw err;
+  const { confirmDialog } = await import('./util.js');
+  const ok = await confirmDialog('Versão desatualizada', `${err.message.replace(/[<>&]/g, '')}<br><br><a href="#/atualizacoes">Ver a atualização</a>`, 'Continuar mesmo assim');
+  if (!ok) { err.cancelled = true; err.message = 'Operação cancelada: atualize o programa primeiro.'; throw err; }
+}
 
 async function save(request, fallbackName) {
   const res = await request;

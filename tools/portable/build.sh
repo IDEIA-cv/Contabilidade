@@ -31,6 +31,11 @@ if [ -n "${IDEIABUGCATCHER_API_KEY:-}" ] || [ -n "${IDEIABUGCATCHER_RELEASE_STAG
   echo "Envio de erros: ambiente $STAGE${KEY:+ (chave do segredo)}"
 fi
 
+# Canal de atualizações deste pacote (develop = versões de teste; estavel = lançamentos): app/canal.json
+CANAL="$(printf '%s' "${IDEIA_CANAL:-estavel}" | tr -cd 'a-z')"
+printf '{"canal":"%s"}\n' "$CANAL" > "$WORK/app/canal.json"
+echo "Canal de atualizações: $CANAL"
+
 make_pkg() { # make_pkg <sufixo> <plataformas...>
   local suffix="$1"; shift
   local dir="$WORK/pkg-$suffix/$NAME"
@@ -51,6 +56,17 @@ make_pkg() { # make_pkg <sufixo> <plataformas...>
   (cd "$WORK/pkg-$suffix" && zip -qr -X "$zip" "$NAME")
   echo "$zip ($(du -h "$zip" | cut -f1))"
 }
+
+# Pacote de atualização (igual para todos os sistemas): só a pasta app/, sem PHP, lançadores nem dados.
+# É o ficheiro que a aplicação descarrega quando o utilizador aceita uma atualização (docs/22-atualizacoes-e-notificacoes.md).
+upd="$WORK/pkg-atualizacao"
+mkdir -p "$upd"
+cp -R "$WORK/app" "$upd/app"
+rm -rf "$upd/app/data"
+zip_upd="$OUT/IDEIA-Contabilidade-$VERSION-atualizacao.zip"
+rm -f "$zip_upd"
+(cd "$upd" && zip -qr -X "$zip_upd" app)
+echo "$zip_upd ($(du -h "$zip_upd" | cut -f1))"
 
 make_pkg windows windows
 make_pkg mac mac-arm64 mac-x64

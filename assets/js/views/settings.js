@@ -98,6 +98,7 @@ async function company({ view }) {
         ${chain.ok ? `<div class="alert good">Cadeia de integridade válida: ${chain.count} lançamento(s) validados verificados.</div>` : `<div class="alert bad">A cadeia de integridade está quebrada no lançamento ${chain.broken_at}. O ficheiro pode ter sido alterado fora da aplicação.</div>`}
       </div>
     </div>
+    <div class="card" id="external-backup"></div>
     <div class="card" id="access"></div>
     <div class="card" id="bugs"></div>
     <div class="card"><h2>Numeração dos documentos de venda</h2>
@@ -137,6 +138,7 @@ async function company({ view }) {
     src.textContent = `Valores preenchidos (ainda não gravados): ${pub.source}`;
     toast('Reveja os valores e carregue em "Guardar parâmetros".');
   };
+  externalBackupCard(view.querySelector('#external-backup'));
   accessCard(view.querySelector('#access'), () => company({ view }));
   bugsCard(view.querySelector('#bugs'));
   view.querySelector('#logo').onchange = async (e) => {
@@ -149,6 +151,42 @@ async function company({ view }) {
   view.querySelector('#backup').onclick = async () => {
     try { const r = await api.post('backup.create'); toast('Cópia guardada em ' + r.file, 'good'); } catch (err) { toast(err, 'bad'); }
   };
+}
+
+/**
+ * Segundo destino das cópias (pen, disco externo, pasta da nuvem): a cópia automática diária vai também para lá.
+ * As cópias são da responsabilidade do cliente (termos de utilização): aqui vê-se quando foi a última fora deste computador.
+ */
+export async function externalBackupCard(box) {
+  let st;
+  try { st = await api.get('backup.external_status'); } catch (err) { box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
+  const lvl = { ok: 'good', aviso: 'warn', alerta: 'bad', nunca: 'warn' }[st.level];
+  const when = st.last ? `${st.last.ts.slice(8, 10)}/${st.last.ts.slice(5, 7)}/${st.last.ts.slice(0, 4)}${st.days ? ` (há ${st.days} dia${st.days === 1 ? '' : 's'})` : ' (hoje)'}${st.last.how ? ` · ${esc(st.last.how)}` : ''}` : 'nunca';
+  box.innerHTML = `<h2>Cópias fora deste computador</h2>
+    <p class="muted">Se o computador avariar ou for roubado, as cópias guardadas nele perdem-se com ele. Escolha uma pasta noutro disco: uma pen, um disco externo ou a pasta do OneDrive/Google Drive.
+      A cópia automática diária de cada empresa passa a ir também para lá (ficam as últimas 14).</p>
+    <div class="alert ${lvl}">Última cópia fora deste computador: <b>${when}</b>.${st.level === 'alerta' || st.level === 'nunca' ? ' Faça uma agora: as cópias são da sua responsabilidade.' : ''}</div>
+    ${st.server ? '<p class="small muted">Nesta instalação em servidor, a pasta indicada é do servidor (por exemplo, um segundo disco ou uma pasta sincronizada com outro local).</p>' : ''}
+    <form class="toolbar" id="ext-form" style="margin-top:8px">
+      <label style="flex:1;min-width:260px">Pasta para as cópias <input id="ext-dir" class="mono" value="${esc(st.dir || '')}" placeholder="Ex.: D:\\Cópias IDEIA ou /Volumes/PEN/IDEIA" data-admin></label>
+      <button type="submit" data-admin>Guardar pasta</button>
+      ${st.configured ? '<button type="button" id="ext-remove" data-admin>Deixar de usar</button>' : ''}
+    </form>
+    ${st.configured && !st.reachable ? '<div class="alert warn small">A pasta não está disponível neste momento (a pen ou o disco estão desligados?). As cópias automáticas continuam na pasta de dados.</div>' : ''}
+    ${st.configured ? '<div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="ext-now">Copiar todas as empresas agora</button></div>' : ''}`;
+  const reload = () => externalBackupCard(box);
+  box.querySelector('#ext-form').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api.post('backup.external_save', { dir: box.querySelector('#ext-dir').value }); toast('Pasta guardada.', 'good'); reload(); } catch (err) { toast(err, 'bad'); }
+  };
+  box.querySelector('#ext-remove')?.addEventListener('click', async () => {
+    try { await api.post('backup.external_save', { dir: '' }); toast('As cópias deixam de ir para essa pasta.'); reload(); } catch (err) { toast(err, 'bad'); }
+  });
+  box.querySelector('#ext-now')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = 'A copiar…';
+    try { const r = await api.post('backup.external_now'); toast(`Copiadas ${r.copied.length} empresa(s) para ${r.dir}.`, 'good'); reload(); } catch (err) { toast(err, 'bad'); e.target.disabled = false; e.target.textContent = 'Copiar todas as empresas agora'; }
+  });
 }
 
 /** Inventário periódico: compras (31) → inventário (32/33) → custo das mercadorias vendidas (611/612). */
