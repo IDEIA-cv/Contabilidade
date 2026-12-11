@@ -349,3 +349,5 @@ tr.deduction td { background: var(--warn-soft); }
 dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
 dl.kv dt { color: var(--muted); }
 dl.kv dd { margin: 0; }
+
+#acc-name { margin-top: 14px; }
