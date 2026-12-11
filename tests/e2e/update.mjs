@@ -8,7 +8,7 @@
 // PHP_ARGS: argumentos extra para cada chamada ao PHP, separados por "|" (ex. no Windows: -c|php.ini|-d|extension_dir=C:\php\ext)
 import { createRequire } from 'node:module';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, cpSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, cpSync, copyFileSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
@@ -91,7 +91,14 @@ const procs = [];
 const files = spawn(PHP, [...PHP_ARGS, '-S', `127.0.0.1:${FILES_PORT}`, '-t', SRV], { stdio: 'ignore' });
 procs.push(files);
 // grupo de processos próprio (fora do Windows): no fim termina o lançador e o php -S que ele arrancou
-const launcher = spawn(PHP, [...PHP_ARGS, join(APP, 'tools', 'portable', 'launcher.php'), '--no-browser', `--port=${PORT}`], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+// no Windows, como o "Abrir IDEIA.bat": o lançador corre de uma cópia em dados\ (a pasta app\ tem de poder mudar de nome)
+let LAUNCHER = join(APP, 'tools', 'portable', 'launcher.php');
+if (process.platform === 'win32') {
+  mkdirSync(DATA, { recursive: true });
+  copyFileSync(LAUNCHER, join(DATA, '.lancador.php'));
+  LAUNCHER = join(DATA, '.lancador.php');
+}
+const launcher = spawn(PHP, [...PHP_ARGS, LAUNCHER, '--no-browser', `--port=${PORT}`, `--app=${APP}`], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
 procs.push(launcher);
 let launcherLog = '';
 launcher.stdout.on('data', (d) => { launcherLog += d; });
@@ -192,7 +199,7 @@ try {
   await shot('erro').catch(() => {});
 } finally {
   await browser.close();
-  for (const p of procs) { try { if (p.spawnargs.some((x) => x.endsWith('launcher.php')) && process.platform !== 'win32') process.kill(-p.pid); else p.kill(); } catch { p.kill(); } }
+  for (const p of procs) { try { if (p.spawnargs.some((x) => /launcher\.php$|lancador\.php$/.test(x)) && process.platform !== 'win32') process.kill(-p.pid); else p.kill(); } catch { p.kill(); } }
   await sleep(500);
 }
 

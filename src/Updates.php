@@ -777,6 +777,24 @@ final class Updates
     }
 
     /**
+     * Muda o nome de uma pasta. No Windows o antivírus ou o indexador podem segurar um ficheiro durante um instante:
+     * tenta de novo durante até 5 segundos antes de desistir.
+     */
+    private static function renameDir(string $from, string $to): bool
+    {
+        for ($i = 0; $i < 20; $i++) {
+            if (@rename($from, $to)) {
+                return true;
+            }
+            if (PHP_OS_FAMILY !== 'Windows') {
+                return false;
+            }
+            usleep(250000);
+        }
+        return false;
+    }
+
+    /**
      * Chamado pelo lançador do pacote portátil, antes de arrancar (ou reiniciar) o servidor: aplica uma atualização
      * pendente trocando a pasta app/. Devolve uma mensagem para a janela do lançador, ou null se não havia nada.
      */
@@ -810,10 +828,10 @@ final class Updates
             $root = IDEIA_ROOT;
             $old = dirname($root) . '/app.anterior-' . preg_replace('/[^\w.-]/', '', (string) $p['de']);
             self::removeTree($old);
-            if (!@rename($root, $old)) {
+            if (!self::renameDir($root, $old)) {
                 throw new UserError('Não foi possível mudar o nome da pasta app (está aberta noutro programa?).');
             }
-            if (!@rename($p['app'], $root)) {
+            if (!self::renameDir($p['app'], $root)) {
                 @rename($old, $root);
                 throw new UserError('Não foi possível colocar a nova versão no lugar da anterior.');
             }
@@ -999,7 +1017,7 @@ final class Updates
             $root = IDEIA_ROOT;
             $failed = dirname($root) . '/app.revertida-' . preg_replace('/[^\w.-]/', '', (string) ($lock['de'] ?? IDEIA_VERSION));
             self::removeTree($failed);
-            if (!@rename($root, $failed) || !@rename($prev, $root)) {
+            if (!self::renameDir($root, $failed) || !self::renameDir($prev, $root)) {
                 if (!is_dir($root) && is_dir($failed)) {
                     @rename($failed, $root);
                 }

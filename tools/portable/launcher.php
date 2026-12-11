@@ -4,7 +4,11 @@ declare(strict_types=1);
 /**
  * Lançador da versão portátil: arranca o servidor embutido do PHP e abre o browser.
  * Chamado pelos ficheiros "Abrir IDEIA" (Windows .bat, Mac .command, Linux .sh); também funciona sozinho:
- *   php tools/portable/launcher.php [--no-browser] [--port=8765]
+ *   php tools/portable/launcher.php [--no-browser] [--port=8765] [--app=<pasta app>]
+ *
+ * No Windows uma pasta não muda de nome enquanto um ficheiro dela está aberto, e o PHP mantém aberto o script que está
+ * a correr. Por isso o "Abrir IDEIA.bat" corre uma cópia deste ficheiro em dados\.lancador.php com --app=<pasta app>:
+ * assim a troca da pasta app/ numa atualização (ou ao voltar atrás) não fica bloqueada pelo próprio lançador.
  *
  * Estrutura do pacote portátil (copiar para qualquer pasta, sem instalar nada):
  *   IDEIA-Contabilidade/
@@ -22,8 +26,8 @@ if (PHP_SAPI !== 'cli') {
 const IDEIA_FIRST_PORT = 8765;
 const IDEIA_LAST_PORT = 8799;
 
-$app = dirname(__DIR__, 2);
-$opts = getopt('', ['no-browser', 'port:', 'data:']);
+$opts = getopt('', ['no-browser', 'port:', 'data:', 'app:']);
+$app = isset($opts['app']) ? (realpath(rtrim((string) $opts['app'], '\\/')) ?: rtrim((string) $opts['app'], '\\/')) : dirname(__DIR__, 2);
 $browser = !isset($opts['no-browser']);
 
 // Pasta de dados: ao lado de app/ quando é o pacote portátil; senão a definida em config.php.
@@ -80,7 +84,7 @@ if (PHP_OS_FAMILY === 'Windows' && ini_get('extension_dir')) {
     $cmd[] = 'extension_dir=' . ini_get('extension_dir');
 }
 foreach (['-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'memory_limit=512M', '-d', 'upload_max_filesize=64M', '-d', 'post_max_size=80M',
-          '-S', "127.0.0.1:{$port}", '-t', $app, __DIR__ . DIRECTORY_SEPARATOR . 'router.php'] as $a) {
+          '-S', "127.0.0.1:{$port}", '-t', $app, $app . DIRECTORY_SEPARATOR . 'tools' . DIRECTORY_SEPARATOR . 'portable' . DIRECTORY_SEPARATOR . 'router.php'] as $a) {
     $cmd[] = $a;
 }
 $env = getenv();
