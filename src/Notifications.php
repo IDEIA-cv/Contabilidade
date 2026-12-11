@@ -412,7 +412,7 @@ final class Notifications
             },
             'estado:contas-anuais' => static function () use ($db) {
                 // a mesma fonte do Painel e do Calendário, só a parte das contas anuais
-                $items = array_values(array_filter(Calendar::upcoming($db, 30, null, false)['items'], static fn($o) => $o['group'] === 'contas' && $o['due'] !== null));
+                $items = array_values(array_filter(Calendar::upcoming($db, 30, null, false)['items'], static fn($o) => $o['kind'] === 'contas' && $o['due'] !== null));
                 if (!$items) {
                     return null;
                 }
@@ -420,6 +420,16 @@ final class Notifications
                 $o = $items[0];
                 return ['contabilidade.contas_anuais', $o['label'], 'Relatório de gestão, balanço, demonstração dos resultados e anexo, assinados por todos os gerentes ou administradores (arts. 56.º a 58.º do Código Comercial; arts. 71.º e 448.º do Código das Sociedades Comerciais). Registe a aprovação em Exercícios e fecho.',
                     'exercicios', $late ? 'urgente' : 'atencao', ['admin']];
+            },
+            'estado:dividendos' => static function () use ($db) {
+                // v0.19: dividendos deliberados e por pagar com o prazo de 30 dias perto ou ultrapassado
+                $items = array_values(array_filter(Calendar::upcoming($db, 7, null, false)['items'], static fn($o) => $o['kind'] === 'dividendos' && $o['due'] !== null));
+                if (!$items) {
+                    return null;
+                }
+                $o = $items[0];
+                return ['contabilidade.dividendos', $o['label'] . ' até ' . date('d/m/Y', strtotime($o['due'])), 'O crédito do sócio aos lucros vence-se 30 dias depois da deliberação (arts. 183.º, n.º 2, e 252.º, n.º 2, do Código das Sociedades Comerciais). Registe o pagamento a débito da conta 264.',
+                    'socios', $o['status'] === 'atraso' ? 'urgente' : 'atencao', ['admin']];
             },
             'estado:cadeia' => static function () use ($db) {
                 $c = Ledger::chainStatus($db);

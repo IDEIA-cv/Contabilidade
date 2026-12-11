@@ -37,6 +37,8 @@ As contas por omissão são uma primeira proposta (SNCRF) a validar com o contab
 
 Chaves novas com data de vigência, no pacote `cv-sociedades-2019` (em vigor desde 22/10/2019, por confirmar pelo contabilista): `audit_turnover_cents` e `audit_employees` (revisão legal de contas das Lda sem órgão de fiscalização, art. 222.º, n.º 2), `legal_reserve_min_lda_cents` e `legal_reserve_min_sa_cents` (reserva legal mínima, arts. 184.º e 254.º; usadas na fase 2). `audit_employees` é do tipo novo `count` (número inteiro). Sem regra confirmada, o aviso de revisão legal não aparece. Ver [docs/25](25-codigo-comercial-sociedades.md).
 
+Desde a v0.19, no mesmo pacote: `legal_reserve_capital_bp` (1/5 do capital, art. 254.º, n.º 2; nas Lda pelo art. 184.º, n.º 2, com o mínimo de 200.000$ em vez de 2.500.000$), `legal_reserve_profit_bp` (1/20 do lucro), `dividend_min_bp` (metade do distribuível, arts. 183.º e 252.º), `dividend_due_days` (30 dias), `quota_min_cents` (100$, art. 185.º), `share_min_cents` (1.000$, art. 237.º), `deferral_max_lda_bp` (50%, art. 176.º), `deferral_max_sa_bp` (70%, art. 238.º) e `deferral_years_lda` (3 anos). A aplicação de resultados pede as quatro primeiras confirmadas, na versão em vigor no fim do exercício; os avisos dos sócios só usam as que estiverem confirmadas.
+
 ## Códigos de IVA (ecrã *Dados e configuração → Códigos de IVA*)
 
 - Criar códigos novos (código até 10 letras ou algarismos, aceite no SAF-T): liquidado (conta 2433…), dedutível (2432…) ou isento.

@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS third_parties (
     email    TEXT,
     phone    TEXT,
     account  TEXT REFERENCES accounts(code),  -- conta corrente por omissão
-    external_id TEXT                          -- identificador no sistema de origem (importação)
+    external_id TEXT,                         -- identificador no sistema de origem (importação)
+    related  INTEGER NOT NULL DEFAULT 0       -- v19: sócio ou parte relacionada (CSC 72.º, n.º 3, f); 230.º)
 );
 CREATE INDEX IF NOT EXISTS ix_tp_nif ON third_parties(nif);
 
@@ -599,3 +600,34 @@ CREATE TABLE IF NOT EXISTS fiscal_rules (
     created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_fiscal_rules ON fiscal_rules(key, valid_from);
+
+-- v19: sócios e capital (Código das Sociedades Comerciais, arts. 185.º, 237.º; registo simples, não substitui o livro de
+-- registo de ações das SA) e aplicação de resultados (arts. 40.º, 41.º, 183.º, 184.º, 252.º, 254.º).
+CREATE TABLE IF NOT EXISTS partners (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT NOT NULL,
+    nif           TEXT,
+    third_party   INTEGER REFERENCES third_parties(id),   -- terceiro (marcado como parte relacionada) para os dividendos
+    shares        INTEGER,                                -- n.º de ações (SA); NULL numa quota
+    nominal_cents INTEGER NOT NULL CHECK (nominal_cents > 0),  -- valor nominal da quota ou do conjunto das ações
+    paid_cents    INTEGER NOT NULL DEFAULT 0 CHECK (paid_cents >= 0),
+    since         TEXT,                                   -- data de entrada (contrato ou aquisição)
+    until         TEXT,                                   -- data de saída (NULL = sócio atual)
+    notes         TEXT
+);
+CREATE TABLE IF NOT EXISTS profit_allocations (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    year                INTEGER NOT NULL,                 -- exercício cujo resultado se aplica
+    date                TEXT NOT NULL,                    -- data da deliberação
+    minutes             TEXT,                             -- ata (n.º ou referência)
+    profit_cents        INTEGER NOT NULL,
+    losses_cents        INTEGER NOT NULL DEFAULT 0,       -- prejuízos transitados cobertos
+    legal_reserve_cents INTEGER NOT NULL DEFAULT 0,
+    other_reserves_cents INTEGER NOT NULL DEFAULT 0,
+    dividends_cents     INTEGER NOT NULL DEFAULT 0,
+    retained_cents      INTEGER NOT NULL DEFAULT 0,       -- fica em resultados transitados
+    below_min_reason    TEXT,                             -- cláusula ou deliberação para dividendo abaixo do mínimo
+    entry_id            INTEGER REFERENCES entries(id),
+    created_at          TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS ix_profit_alloc_year ON profit_allocations(year);

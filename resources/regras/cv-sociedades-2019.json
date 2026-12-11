@@ -6,6 +6,15 @@
     { "chave": "audit_turnover_cents", "vigente_de": "2019-10-22", "valor": 1000000000, "fonte": "CSC, art. 222.º, n.º 2 (volume de negócios superior a 10.000.000$00)" },
     { "chave": "audit_employees", "vigente_de": "2019-10-22", "valor": 10, "fonte": "CSC, art. 222.º, n.º 2 (mais de dez trabalhadores)" },
     { "chave": "legal_reserve_min_lda_cents", "vigente_de": "2019-10-22", "valor": 20000000, "fonte": "CSC, art. 184.º, n.º 1 (nunca inferior a 200.000$00)" },
-    { "chave": "legal_reserve_min_sa_cents", "vigente_de": "2019-10-22", "valor": 250000000, "fonte": "CSC, art. 254.º, n.º 2 (nunca inferior a 2.500.000$00)" }
+    { "chave": "legal_reserve_min_sa_cents", "vigente_de": "2019-10-22", "valor": 250000000, "fonte": "CSC, art. 254.º, n.º 2 (nunca inferior a 2.500.000$00)" },
+    { "chave": "legal_reserve_capital_bp", "vigente_de": "2019-10-22", "valor": 2000, "fonte": "CSC, art. 254.º, n.º 2 (quinta parte do capital social), aplicável às sociedades por quotas pelo art. 184.º, n.º 2" },
+    { "chave": "legal_reserve_profit_bp", "vigente_de": "2019-10-22", "valor": 500, "fonte": "CSC, art. 254.º, n.º 2 (vigésima parte dos lucros, até a reserva estar preenchida)" },
+    { "chave": "dividend_min_bp", "vigente_de": "2019-10-22", "valor": 5000, "fonte": "CSC, arts. 183.º, n.º 1, e 252.º, n.º 1 (pelo menos metade do lucro distribuível)" },
+    { "chave": "dividend_due_days", "vigente_de": "2019-10-22", "valor": 30, "fonte": "CSC, arts. 183.º, n.º 2, e 252.º, n.º 2 (trinta dias após a deliberação)" },
+    { "chave": "quota_min_cents", "vigente_de": "2019-10-22", "valor": 10000, "fonte": "CSC, art. 185.º, n.º 2 (quota nunca inferior a 100$00, divisível por 1$00)" },
+    { "chave": "share_min_cents", "vigente_de": "2019-10-22", "valor": 100000, "fonte": "CSC, art. 237.º, n.º 2 (ação nunca inferior a 1.000$00)" },
+    { "chave": "deferral_max_lda_bp", "vigente_de": "2019-10-22", "valor": 5000, "fonte": "CSC, art. 176.º, n.º 2 (não mais de metade das entradas em dinheiro)" },
+    { "chave": "deferral_max_sa_bp", "vigente_de": "2019-10-22", "valor": 7000, "fonte": "CSC, art. 238.º, n.º 2 (até setenta por cento do valor nominal das ações)" },
+    { "chave": "deferral_years_lda", "vigente_de": "2019-10-22", "valor": 3, "fonte": "CSC, art. 176.º, n.º 2 (diferimento até três anos desde o contrato de sociedade)" }
   ]
 }

@@ -58,6 +58,13 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | `years.lock` | POST | `year`, `until` (data; vazio desbloqueia) |
 | `years.close` | POST | `year` |
 | `years.open_next` | POST | `year` (o que fecha); devolve `{year, entry}` |
+| `partners.list` | GET | `year?`: sócios, avisos legais, capital pela contabilidade (`subscribed`, `unpaid`, `paid` e os dos dados legais), aplicações de resultados e dividendos por pagar (v0.19) |
+| `partners.save` / `partners.delete` | POST (admin) | `id?`, `name`, `nif?`, `shares?`, `nominal`, `paid?`, `since?`, `until?`, `notes?` / `id`: grava o sócio (e o terceiro parte relacionada) e devolve os avisos |
+| `partners.related` | GET | `year`: movimentos com terceiros marcados como sócio / parte relacionada; `missing_document` na unipessoal |
+| `capital.operation` | POST (admin) | `kind` (`subscricao`, `realizacao`, `incorporacao`), `date`, `amount`, `cash_account?`, `from_account?`, `partner_id?`, `document?`: lança e atualiza o capital dos dados legais |
+| `capital.sync` | POST (admin) | `year`: o capital social e realizado dos dados legais passam a ser os da contabilidade |
+| `profits.preview` | GET | `year` (fechado, com o seguinte aberto): lucro, prejuízos cobertos, reserva legal mínima, distribuível, limites dos arts. 40.º e 254.º, dividendo mínimo e proposta |
+| `profits.post` / `profits.undo` | POST (admin) | `year`, `date`, `minutes`, `legal_reserve`, `other_reserves`, `dividends`, `below_min_reason?` / `year`, `date?`: regista a aplicação (lançamento 56 → 551/552/264) ou anula-a por estorno |
 | `years.accounts` | POST (admin) | `year`, `approved?`, `minutes?`, `deposited?` (datas vazias limpam): regista a aprovação e o depósito das contas anuais (v0.16); tira o prazo do Calendário |
 
 ## Lançamentos

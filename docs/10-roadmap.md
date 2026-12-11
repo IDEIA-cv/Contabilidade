@@ -142,7 +142,7 @@ Fase 1 da [análise do Código Comercial e do Código das Sociedades Comerciais]
 - Avisos: menções em falta, firma que não bate com a forma jurídica (arts. 174.º, 229.º, 236.º), capital próprio abaixo de metade do capital social (art. 43.º), revisão legal de contas obrigatória (art. 222.º) e SA sem órgão de fiscalização (art. 239.º).
 - Contas anuais no Calendário: aprovar até 31/03 e depositar na conservatória; registo das datas em Exercícios e fecho.
 - Limites do CSC como regras com data (pacote `cv-sociedades-2019`, por confirmar pelo contabilista); novo tipo de parâmetro "número inteiro".
-- Próximo: fase 2 (aplicação de resultados, reserva legal, sócios, subcontas 26/25), com esquema novo combinado com a fase B1 do Pessoal.
+- Próximo: fase 2 (feita na v0.19.0).
 
 ## Feito — versão 0.17.0 (REMPE, fase 1: faturar certo)
 
@@ -157,7 +157,18 @@ Fase 2 do plano do REMPE ([docs/26](26-rempe.md)), sem mudar o esquema (v18).
 - `src/Teu.php`: TEU por trimestre (volume de negócios antes de descontos, notas de crédito, incentivo POS, reduções do início de atividade, micro isenta pelo ano anterior), lançamento 681/2441 com correção por estorno, pagamento.
 - Ecrã "Apuramento do TEU" com os dados do REMPE (certidão, constituição, POS) e a declaração anual da micro isenta; prazos no Calendário; "TEU do trimestre" no Painel.
 - Pacote de regras `cv-rempe` (taxa, isenção, reduções, POS), só visível a empresas REMPE.
-- Próximo: v0.19.0, mapa do Modelo 107, livros e fornecedores REMPE.
+- Próximo: mapa do Modelo 107, livros e fornecedores REMPE.
+
+## Feito — versão 0.19.0 (Código das Sociedades, fase 2: capital, reservas e lucros)
+
+Fase 2 da [análise do CC e do CSC](25-codigo-comercial-sociedades.md) (pontos 6, 8, 9, 10, 11, 12, 13 e 28), esquema v19.
+- `src/Partners.php`: tabela `partners` (sócios com quota ou ações, realizado, entrada e saída), cada sócio ligado a um terceiro marcado como parte relacionada (`third_parties.related`); avisos dos arts. 176.º, 185.º, 228.º, 237.º e 238.º; capital pela contabilidade (51; 261 + 262) e operações de capital (subscrição, realização, incorporação de reservas) que atualizam os dados legais; movimentos com partes relacionadas e "falta documento escrito" na unipessoal (art. 230.º).
+- `src/Profits.php`: aplicação de resultados (`profit_allocations`) depois de fechar N e abrir N+1: prejuízos transitados (41.º), reserva legal (184.º, 254.º), limite do art. 40.º, dividendo mínimo (183.º, 252.º) com a cláusula ou deliberação quando fica abaixo; lançamento 56 → 551 / 552 / 264 por sócio; anular por estorno.
+- Dividendos por pagar no Calendário e na notificação (30 dias, regra `dividend_due_days`).
+- Plano de contas: 253, 262, 263, 265 (migração só acrescenta, a confirmar com o contabilista).
+- Pacote `cv-sociedades-2019` com mais 9 regras (frações da reserva legal, dividendo mínimo e prazo, quota e ação mínimas, diferimento das entradas).
+- Ecrã "Sócios, capital e lucros" (Contabilidade, só para sociedades) e a marca "sócio ou parte relacionada" na ficha do terceiro.
+- Próximo: fase 3 (Balanço com N-1, pacote de contas com Anexo, relatório de gestão legal, ata).
 
 ## Próximo — validação (antes de qualquer cliente real)
 

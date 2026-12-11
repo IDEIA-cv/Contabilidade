@@ -155,7 +155,7 @@ return [
         legalLda($db);
         same(null, Company::auditRequired($db), 'limites ainda não confirmados: não avisa');
         $pending = array_filter(FiscalParams::pendingRules($db), fn($r) => $r['pack'] === 'cv-sociedades-2019');
-        same(4, count($pending), 'o pacote do CSC fica por confirmar');
+        same(13, count($pending), 'o pacote do CSC fica por confirmar');
         confirmSociedadesPack($db);
         same(1000000000, FiscalParams::get($db, 'audit_turnover_cents', '2019-10-22'));
         same(null, FiscalParams::get($db, 'audit_turnover_cents', '2019-10-21'), 'antes de o código entrar em vigor não há regra');
