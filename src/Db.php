@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 19;
+    public const SCHEMA_VERSION = 20;
 
     public PDO $pdo;
     public string $path;
@@ -250,6 +250,25 @@ final class Db
             }
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             Partners::migrateV19($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 20) {
+            // v20: Pessoal fase B1 (Código Laboral): feriados com histórico, calendário de trabalho da empresa, registo de
+            // faltas e de horas extra; prazos guardados no lançamento; valor-hora e acréscimos guardados em cada linha.
+            $add = function (string $table, array $cols): void {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            };
+            $add('payroll_runs', ['labour' => 'TEXT', 'salary_due_date' => 'TEXT', 'inps_due_date' => 'TEXT', 'irps_due_date' => 'TEXT']);
+            $add('payroll_lines', ['absence_manual_cents' => 'INTEGER NOT NULL DEFAULT 0', 'hourly_cents' => 'INTEGER', 'absence_detail' => 'TEXT']);
+            $add('payroll_items', ['hourly' => 'INTEGER NOT NULL DEFAULT 1']);
+            $add('payroll_line_items', ['source' => 'TEXT', 'minutes' => 'INTEGER', 'hourly_cents' => 'INTEGER', 'uplift_bp' => 'INTEGER']);
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            Payroll::migrateV20($this);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }
