@@ -41,7 +41,7 @@ export async function accessCard(box, onChange) {
     ${isAdmin ? `<div class="table-wrap"><table id="users"><caption class="sr-only">Utilizadores</caption><thead><tr><th>Utilizador</th><th>Nome</th><th>Perfil</th><th>Última entrada</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${data.users.map((u) => `<tr><td class="mono">${esc(u.username)}${u.active ? '' : ' <span class="badge">Desativado</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.role_name)}</td><td class="small">${esc(u.last_login || '—')}</td>
         <td><button data-edit="${esc(u.username)}">Alterar</button>${u.username !== me.username ? ` <button class="danger" data-del="${esc(u.username)}">Apagar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
-      <div class="toolbar" style="margin-top:10px"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button id="acc-log">Registo de acessos</button><button class="danger" id="acc-off">Desligar acessos</button></div>
+      <div class="toolbar" style="margin-top:10px"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button id="acc-log">Registo de acessos</button>${auth.mode === 'servidor' ? '' : '<button class="danger" id="acc-off">Desligar acessos</button>'}</div>
       <ul class="small muted" style="margin-top:10px">${Object.entries(data.roles).map(([k, r]) => `<li><b>${esc(r.name)}</b>: ${esc(r.help || ROLE_HELP[k])}</li>`).join('')}</ul>`
       : `<p class="muted small">${esc(ROLE_HELP[auth.role] || '')} Os utilizadores são geridos pelo administrador.</p><div class="toolbar"><button id="pw-mine">Mudar a minha palavra-passe</button></div>`}`;
 
@@ -107,7 +107,8 @@ export async function accessCard(box, onChange) {
       try { await api.post('auth.user_delete', { username: b.dataset.del }); toast('Utilizador apagado.'); onChange(); } catch (err) { toast(err, 'bad'); }
     };
   });
-  box.querySelector('#acc-off').onclick = () => modal({
+  const off = box.querySelector('#acc-off');
+  if (off) off.onclick = () => modal({
     title: 'Desligar acessos?',
     body: '<p>Todos os utilizadores são apagados e a aplicação volta a abrir sem palavra-passe neste computador.</p><div class="form"><label class="wide">A sua palavra-passe<input type="password" name="password" autocomplete="current-password"></label></div>',
     actions: [{ label: 'Cancelar' }, { label: 'Desligar acessos', danger: true, onClick: async (el) => {

@@ -42,7 +42,9 @@ php tests/run.php
 
 | `ConcurrencyTest.php` | 4 processos PHP a emitir faturas ao mesmo tempo no mesmo ficheiro: nenhuma falha, numeração seguida e cadeia de integridade válida |
 
-Estado atual: **130 testes, todos a passar** (v0.11.2).
+| `ServerModeTest.php` | Modo servidor (v0.12): variáveis `IDEIA_*` acima do `config.php`, rede local exige utilizadores e não ativa acessos, HTTPS obrigatório, primeiro contabilista com código, acessos que não se desligam, erro interno só com referência, diagnóstico do servidor, proxy de confiança, conflito de edição em vendas e lançamentos |
+
+Estado atual: **136 testes, todos a passar** (v0.12.0).
 
 ## Teste no browser (Playwright)
 
@@ -80,6 +82,18 @@ As listas grandes são paginadas no servidor: lançamentos (100 por página), ra
 ## Acessibilidade e ecrãs pequenos
 
 Auditoria com axe-core (WCAG 2 A/AA) em 13 páginas: 0 violações. Em 390 px de largura nenhuma página tem deslocamento horizontal; tabelas largas deslizam dentro do seu contentor. Há foco visível (`:focus-visible`), rótulos em todos os campos e ligações sublinhadas em texto.
+
+## Apache real e modo servidor (v0.12)
+
+O workflow `.github/workflows/servidor.yml` corre em cada pull request e push: testes unitários, depois instala Apache + PHP (módulo),
+monta dois sites (modo local numa subpasta, modo servidor com HTTPS e certificado de teste) e corre `smoke`, `recurring` e `quality`
+no modo local e `tests/e2e/server.mjs` no modo servidor: 22 caminhos internos fechados, cabeçalhos de segurança, HTTP recusado,
+API fechada sem sessão, `ping` reduzido, primeiro contabilista com código de instalação, conflito de edição com dois separadores e
+sair/entrar. Para correr à mão:
+
+```bash
+BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-instalacao.txt) NODE_TLS_REJECT_UNAUTHORIZED=0 node tests/e2e/server.mjs
+```
 
 ## Antes de cada push
 

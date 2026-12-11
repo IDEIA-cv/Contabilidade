@@ -2,7 +2,7 @@
 
 Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF), que funciona **no seu computador** (PC ou Mac), sem cloud. Cada empresa é um único ficheiro `.ideia` que se copia para outro computador.
 
-## Funcionalidades (v0.9)
+## Funcionalidades (v0.12)
 
 - **Vendas**: artigos (produtos e serviços), faturas, faturas-recibo, orçamentos, pró-formas, guias de entrega e de transporte, notas de crédito e de débito, recibos — numeração automática por tipo e série, impressão A4/PDF, lançamento contabilístico automático (a comunicação e-Fatura à DNRE será ligada quando houver credenciais)
 - **Documentos relacionados**: nota de crédito e recibo a partir da lista, associar documentos (ex.: orçamento ↔ fatura), duplicar para outro tipo com associação
@@ -26,10 +26,14 @@ Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF
 - **Estatísticas**: painel (com imobilizado), rácios, vendas por artigo e por tipo de artigo com margem, compras por fornecedor e conta, prazos reais de recebimento e pagamento, gastos, antiguidade de saldos, orçamento, previsão, indicadores próprios, relatório de gestão
 - Cópias de segurança verificadas (automáticas todos os dias) e restauro
 - **Utilizadores com perfis** (contabilista, colaborador, só leitura), autor no registo de auditoria, e diagnóstico automático da instalação
+- **Avenças** (faturas recorrentes) e **lembretes de cobrança** aos clientes em atraso (v0.11)
+- **Duas formas de instalar** (v0.12): pasta local no PC/Mac, sem instalação, ou **servidor online** (Apache/cPanel, nuvem) com HTTPS e utilizadores obrigatórios, cópias por cron e aviso quando duas pessoas editam o mesmo documento
 
 ## Começar
 
 **Utilizadores:** descarregue a versão portátil (zip com o PHP incluído) nos lançamentos do GitHub, descompacte em qualquer pasta e faça duplo clique em `Abrir IDEIA`. Não precisa de instalar nada. Ver [docs/02-instalacao.md](docs/02-instalacao.md).
+
+**Servidor online** (Apache/cPanel, nuvem): pacote `-servidor.zip` e modo servidor com HTTPS e utilizadores obrigatórios. Ver [docs/21-servidor.md](docs/21-servidor.md).
 
 **Programadores:** PHP 8.0+ com `pdo_sqlite` (incluído no XAMPP).
 
@@ -54,9 +58,11 @@ php tests/run.php            # testes unitários
 node tests/e2e/smoke.mjs     # teste no browser (Playwright), com o servidor a correr
 ```
 
+Em cada pull request, o GitHub Actions (`.github/workflows/servidor.yml`) corre os testes unitários e os testes no browser atrás de um Apache real, nos modos local e servidor ([docs/09-testes.md](docs/09-testes.md)).
+
 ## Estado
 
-Versão 0.9, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
+Versão 0.12, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
 
 ## Ramos
 

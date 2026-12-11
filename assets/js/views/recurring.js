@@ -98,7 +98,7 @@ async function editor(r, frequencies, done) {
       { label: 'Guardar avença', primary: true, onClick: async (el) => {
         const f = formData(el.querySelector('#rec-form'));
         const lines = [...el.querySelectorAll('#rec-lines tbody tr')].map((tr) => Object.fromEntries([...tr.querySelectorAll('input, select')].map((i) => [i.name, i.hidden ? '' : i.value])));
-        await api.post('recurring.save', { ...f, active: el.querySelector('[name=active]').checked ? 1 : 0, id: r?.id || '', lines });
+        await api.post('recurring.save', { ...f, active: el.querySelector('[name=active]').checked ? 1 : 0, id: r?.id || '', rev: r?.rev || '', lines });
         toast('Avença guardada.', 'good');
         done();
       } },

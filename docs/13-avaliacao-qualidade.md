@@ -1,5 +1,26 @@
 # 13. Avaliação de qualidade
 
+## Modo servidor (v0.12.0, 11/12/2026)
+
+Implementação do plano "Versão para servidor online" e revisão à procura de falhas. Verificado com Apache 2.4 + PHP 8.3 real
+(subpasta em modo local; raiz em modo servidor com HTTPS) e nginx 1.24 + PHP-FPM 8.3.
+
+| Área | Nota | Verificação |
+|---|---|---|
+| Pastas e ficheiros expostos | 9,5 | 22 caminhos internos fechados (Apache e nginx), sem listagens; aviso no diagnóstico quando o `.htaccess` não é lido (testado com `AllowOverride None`) |
+| HTTPS e cabeçalhos | 9,5 | HTTP recusado sem ciclo de redirecionamento; CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, HSTS; sem `X-Powered-By` |
+| Acessos | 9,5 | Primeiro contabilista com código; acessos não se desligam no servidor; rede local exige utilizadores; sessões separadas por instalação; bloqueio em `acesso.json` |
+| Erros e informação exposta | 9,5 | Erro interno só com referência; `ping` sem versões nem pastas; envio de erros desligado e fechado a anónimos |
+| Edição em simultâneo | 9,5 | Conflito avisado em vendas, compras, lançamentos e avenças (teste com dois separadores); sem mudança de esquema |
+| Cópias | 9,5 | `tools/backup.php` (cifradas, retenção, recusa root), aviso de cópia fora do servidor |
+| Modo local (sem regressões) | 9,5 | 136 testes unitários, 4 e2e no `php -S` e no Apache, 72 ecrãs com axe sem erros, 197 ações sem erro 500 (local e servidor com sessão) |
+
+Falhas encontradas na revisão e corrigidas antes do PR: código de instalação não era criado quando o primeiro pedido vinha sem código;
+regra nginx com `try_files` servia o código do `index.php`; sessões partilhadas entre duas instalações no mesmo servidor; envio de
+erros aberto a visitantes anónimos; atualizar substituía o `.htaccess` com as variáveis (passou a `config.php` mínimo); `backup_dir`
+antigo dentro do site; cron como root deixaria ficheiros do SQLite sem permissão para o site; sonda de ficheiros expostos enchia a
+consola no modo local (passou a só servidor).
+
 ## Revisão por módulo até 9,5 (v0.11.2, 11/12/2026)
 
 Pedido do responsável do projeto: avaliar todos os módulos, corrigir cada falha ou melhoria encontrada e repetir até cada módulo ter pelo menos 9,5.

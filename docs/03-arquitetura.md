@@ -23,6 +23,8 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 |------------------|----------|
 | `index.php` | Página única: barra lateral, barra superior, menu de contexto `#ctx-nav` (submenus da secção atual, desenhado por `main.js` a partir de `NAV`), área `#view`, modal e toasts |
 | `api.php` | Ponto de entrada da API (uma linha: `Api::handle()`) |
+| `.htaccess` | Apache (v0.12): lista branca — só `index.php`, `api.php` e `assets/` (`.css`, `.js`, `.svg`); pastas e ficheiros com ponto respondem 404; cabeçalhos de segurança. Cada pasta interna tem ainda o seu `.htaccess` |
+| `config.sample.php` / `config.php` | Valores por omissão / o que muda nesta instalação (ver [instalação](02-instalacao.md#configuração-configphp)) |
 | `src/` | Domínio em PHP, namespace `Ideia\` (autoload PSR-4 em `src/bootstrap.php`) |
 | `src/Saft/` | `Exporter` e `Importer` do SAF-T |
 | `src/Import/` | `Csv` (modelos, leitura, validação) e `ImportFailed` |
@@ -33,9 +35,10 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `assets/js/` | `main.js` (estado, rotas, cromado), `api.js`, `util.js`, `charts.js`, `xlsx.js` (exportação Excel sem bibliotecas), `selection.js` (seleção de documentos e exportação ZIP), `theme.js` (tema escolhido no rodapé do menu, carregado no `<head>`) |
 | `assets/js/views/` | Um módulo por ecrã: `home` (empresas), `dashboard`, `entries`, `accounts`, `parties`, `bank`, `reports`, `vat` (apuramento e códigos de IVA), `stats`, `imports`, `settings` (exercícios, fecho, IRPC, empresa, cópias, parâmetros fiscais), `sales`, `purchases`, `efatura`, `assets` (imobilizado), `users`, `payroll` (pessoal) |
 | `assets/css/app.css` | Tema: automático (segue o sistema), claro ou escuro (`data-theme` em `<html>`, guardado em `localStorage` `ideia.theme`); layout, impressão |
-| `tools/` | Utilitários de linha de comando: `seed-demo.php` (empresa de demonstração), `bench.php` (desempenho); `tools/portable/` (versão portátil: `router.php` do servidor embutido, lançadores, `build.sh`) |
-| `tests/` | Testes unitários (`run.php`, `helpers.php`, `unit/`), fixtures e teste no browser (`e2e/smoke.mjs`) |
-| `.github/workflows/portatil.yml` | Monta os zips da versão portátil (ver [instalação](02-instalacao.md)) |
+| `tools/` | Utilitários de linha de comando: `seed-demo.php` (empresa de demonstração), `bench.php` (desempenho), `backup.php` (cópias para o cron, v0.12); `tools/portable/` (versão portátil: `router.php` do servidor embutido, lançadores, `build.sh`, que monta também o pacote `-servidor.zip`); `tools/servidor/LEIA-ME.txt` (vai no pacote do servidor) |
+| `tests/` | Testes unitários (`run.php`, `helpers.php`, `unit/`), fixtures e testes no browser (`e2e/`: `smoke`, `recurring`, `quality`, `payroll`, `server`) |
+| `.github/workflows/portatil.yml` | Monta os zips da versão portátil e do servidor (ver [instalação](02-instalacao.md)) |
+| `.github/workflows/servidor.yml` | Em cada pull request e push: testes unitários e e2e atrás de um Apache real, modo local e modo servidor (ver [testes](09-testes.md)) |
 | `data/` | Ficheiros das empresas (ignorado pelo Git) |
 | `docs/` | Esta documentação |
 
@@ -43,7 +46,9 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 
 | Classe | Responsabilidade |
 |--------|------------------|
-| `Config` | Lê `config.php` com valores por omissão; `override()` para testes e ferramentas |
+| `Config` | `config.sample.php` (omissão) + `config.php` + variáveis `IDEIA_*` do servidor; `override()` para testes e ferramentas |
+| `Server` | Modo (`local`/`servidor`), IP do cliente e HTTPS (com proxy de confiança), regras de login/HTTPS, cabeçalhos de segurança, código de instalação |
+| `Revision` | Aviso de conflito de edição: impressão digital do registo e linhas (`rev`), verificada na gravação |
 | `Db` | Envolve o PDO: `all/one/value/run/insert`, `transaction()`, `meta()/setMeta()`, `audit()`; cria o esquema num ficheiro novo |
 | `Companies` | Lista, cria, abre, cópia (`VACUUM INTO`) e restauro de empresas; valida o identificador |
 | `Bank` | Reconciliação bancária: leitura de extratos, conciliação automática e manual, mapa |
@@ -77,8 +82,9 @@ As classes de domínio são `final` com métodos estáticos que recebem a ligaç
 ## Fluxo de um pedido
 
 1. A vista chama `api.get('reports.trial', { year, from, to })`. O `api.js` junta o parâmetro `c` (empresa ativa) e, nos POST, o cabeçalho `X-Requested-With`.
-2. `Api::handle()` valida origem e método, junta parâmetros GET, corpo JSON ou multipart, e abre a empresa com `Companies::open($c)` (salvo nas ações globais).
-3. `dispatch()` chama o domínio e devolve `{ "ok": true, "data": … }` ou `{ "ok": false, "error": "…" }`. Um objeto `Download` é enviado como ficheiro.
+2. `Api::handle()` valida origem (`Server::isLocalRequest`, `allow_remote`), HTTPS no modo servidor (`Server::requiresHttps`) e método, junta parâmetros GET, corpo JSON ou multipart, confirma a sessão (`Auth::loggedIn`, que no modo servidor e para pedidos de outros computadores exige sempre utilizador) e o perfil, e abre a empresa com `Companies::open($c)` (salvo nas ações globais).
+3. As gravações de rascunhos (`sales.save`, `purchases.save`, `entries.save`, `recurring.save`) passam por `Revision::save`, que compara o `rev` enviado pelo editor com o registo atual na mesma transação.
+4. `dispatch()` chama o domínio e devolve `{ "ok": true, "data": … }` ou `{ "ok": false, "error": "…" }`. Um objeto `Download` é enviado como ficheiro.
 
 ## Front-end
 
@@ -121,4 +127,6 @@ As classes de domínio são `final` com métodos estáticos que recebem a ligaç
 
 - Cada escrita relevante corre em `Db::transaction()`. A validação de lançamentos atribui número e hash dentro da mesma transação.
 - As transações começam com `BEGIN IMMEDIATE` (desde a v0.11): com vários utilizadores a gravar ao mesmo tempo, quem chega depois espera até 5 s (`busy_timeout`) em vez de falhar. Com `BEGIN` normal, duas transações que já tinham lido e depois tentavam escrever davam "database is locked" de imediato (40 a 70 % de falhas em 4 processos a emitir faturas). `ConcurrencyTest` verifica 4 processos × 25 faturas sem erros nem números repetidos.
+- Edição em simultâneo (v0.12): `Revision` guarda uma impressão digital (`rev`) do registo e das linhas ao abrir e recusa a gravação se mudou entretanto, com o autor e a hora da última gravação (`audit_log` `registo.gravado`). Não muda o esquema.
+- `acesso.json` é alterado sob `flock` em `acesso.lock` (v0.12): duas entradas ao mesmo tempo não apagam a alteração uma da outra.
 - SQLite em `journal_mode=DELETE` (não WAL) para que a empresa seja sempre **um só ficheiro**, fácil de copiar. Com um utilizador por computador não há perda de desempenho visível.

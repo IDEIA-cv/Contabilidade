@@ -34,6 +34,10 @@ Em **Empresa e cópias → Envio de erros** o administrador liga ou desliga o en
 enviado"), envia logo ou manda um erro de teste. Desligar apaga a fila. Em `config.php`, `'bugcatcher_enabled' => false`
 desliga sempre.
 
+No modo servidor (v0.12, [21-servidor](21-servidor.md)) o envio vem desligado, salvo `IDEIA_BUGCATCHER=1` ou
+`'bugcatcher_enabled' => true` no `config.php`, porque os erros podem levar nomes de clientes. Mesmo ligado, `bugs.report` e
+`bugs.flush` só aceitam pedidos com sessão iniciada (no modo local continuam abertos, para registar erros do ecrã de entrada).
+
 ## Chave do projeto
 
 A chave de ingestão do projeto está no código (`BugCatcher::DEFAULT_KEY`). É pública por decisão do Bruno (2026-11-29):

@@ -55,3 +55,15 @@ make_pkg() { # make_pkg <sufixo> <plataformas...>
 make_pkg windows windows
 make_pkg mac mac-arm64 mac-x64
 make_pkg todos windows mac-arm64 mac-x64 linux-x64
+
+# Pacote para servidor (Apache/cPanel, nuvem): só a aplicação, sem PHP portátil nem lançadores.
+# O conteúdo da pasta "contabilidade" vai para a pasta pública do site; os dados ficam fora dela (docs/21-servidor.md).
+srv="$WORK/pkg-servidor/contabilidade"
+mkdir -p "$srv"
+cp -R "$WORK/app/." "$srv/"
+rm -rf "$srv/tools/portable" "$srv/bugcatcher.json"
+cp "$ROOT/tools/servidor/LEIA-ME.txt" "$WORK/pkg-servidor/LEIA-ME-SERVIDOR.txt"
+zip="$OUT/IDEIA-Contabilidade-$VERSION-servidor.zip"
+rm -f "$zip"
+(cd "$WORK/pkg-servidor" && zip -qr -X "$zip" contabilidade LEIA-ME-SERVIDOR.txt)
+echo "$zip ($(du -h "$zip" | cut -f1))"
