@@ -16,7 +16,7 @@ final class Api
     private const GLOBAL = ['ping', 'bugs.report', 'bugs.flush', 'bugs.status', 'bugs.save', 'bugs.test', 'auth.status', 'auth.login', 'auth.logout', 'auth.setup', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'auth.password', 'auth.profile', 'auth.log', 'system.check', 'companies.list', 'companies.create', 'companies.restore', 'portfolio',
         'terms.status', 'terms.accept', 'notifications.list', 'notifications.count', 'notifications.read', 'notifications.delete',
         'updates.status', 'updates.check', 'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings',
-        'backup.external_status', 'backup.external_save', 'backup.external_now'];
+        'backup.external_status', 'backup.external_save', 'backup.external_now', 'system.techdoc'];
 
     /** Ações disponíveis sem sessão iniciada (quando há palavra-passe). */
     private const PUBLIC = ['ping', 'auth.status', 'auth.login', 'bugs.report', 'bugs.flush'];
@@ -36,10 +36,12 @@ final class Api
         // atualizações e cópias externas (v0.13)
         'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings', 'backup.external_save',
         // feriados e calendário de trabalho da empresa (v0.20)
-        'calendar.holiday_save', 'calendar.holiday_remove', 'calendar.holidays_fill', 'calendar.workweek_save', 'calendar.holiday_work'];
+        'calendar.holiday_save', 'calendar.holiday_remove', 'calendar.holidays_fill', 'calendar.workweek_save', 'calendar.holiday_work',
+        // integridade e comunicação à AT (v0.24, DL 79/2020)
+        'integrity.report', 'integrity.resolve', 'efatura.communicated'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
-    private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted', 'notifications.read', 'notifications.delete'];
+    private const READONLY_EXTRA = ['integrity.check', 'auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted', 'notifications.read', 'notifications.delete'];
 
     /** Ações de leitura (GET). As restantes exigem POST. */
     private const READ = [
@@ -52,6 +54,7 @@ final class Api
         'purchases.meta', 'purchases.list', 'purchases.export_zip', 'purchases.get', 'purchases.creditors', 'purchases.schedule', 'purchases.supplier', 'purchases.summary', 'purchases.last_account',
         'assets.meta', 'assets.list', 'assets.get', 'assets.preview', 'inventory.status', 'inventory.preview',
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
+        'efatura.files', 'efatura.file', 'efatura.received_xml', 'efatura.communication', 'integrity.status', 'integrity.file', 'system.techdoc', 'efatura.manifests',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
         'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'payroll.leave', 'payroll.annual', 'payroll.declaration', 'month.close', 'month.close_year', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
@@ -114,7 +117,17 @@ final class Api
             }
             // versão que já não conhece uma regra fiscal em vigor: confirmação antes de emitir, processar ou exportar
             Updates::requireFiscalConfirm($action, $db, $in);
+            // DL 79/2020, art. 9.º: com a integridade quebrada a empresa fica só de leitura até ao relato técnico do produtor
+            Integrity::guard($action, $db, $method);
+            Sales::$issued = [];
             $result = self::dispatch($action, $db, $in);
+            if ($db && Sales::$issued) {
+                // art. 7.º, n.º 1: documento fiscal emitido vai logo à e-Fatura (sem ligação fica pendente, em contingência)
+                $auto = Efatura::autoSend($db, Sales::$issued);
+                if ($auto && is_array($result)) {
+                    $result['efatura_auto'] = $auto;
+                }
+            }
             Notifications::afterAction($action, $db, $in, $result);
             if ($result instanceof Download) {
                 $result->send();
@@ -126,6 +139,10 @@ final class Api
         } catch (OutdatedError $e) {
             self::json(['ok' => false, 'error' => $e->getMessage(), 'outdated' => true], 409);
         } catch (UserError $e) {
+            if ($e->getCode() === 423) {
+                self::json(['ok' => false, 'error' => $e->getMessage(), 'locked' => true], 423);
+                return;
+            }
             self::json(['ok' => false, 'error' => $e->getMessage()], $e->getCode() === 403 ? 403 : 400);
         } catch (\TypeError $e) {
             // parâmetros com o tipo errado (ex.: lista onde se espera uma data) só chegam de pedidos feitos à mão;
@@ -358,6 +375,7 @@ final class Api
                     'city' => $db->meta('company_city'),
                     'regime' => Regime::at($db),
                     'regime_info' => Regime::info($db),
+                    'integrity_locked' => Integrity::locked($db),
                     'path' => $db->path,
                     'allow_remote' => (bool) Config::get('allow_remote', false),
                     'years' => Ledger::fiscalYears($db),
@@ -527,7 +545,11 @@ final class Api
             case 'sales.summary':
                 return Sales::summary($db, $year());
             case 'sales.verify':
-                return Sales::verifyChain($db);
+                $r = Sales::verifyChain($db);
+                if (!$r['ok']) {
+                    Integrity::check($db);
+                }
+                return $r;
             case 'sales.debtors':
                 $r = Sales::debtors($db, $in);
                 $last = Reminders::lastByParty($db);
@@ -582,6 +604,8 @@ final class Api
                     'docs' => array_map(static fn($d) => ['title' => $d[1], 'size' => (int) @filesize(IDEIA_ROOT . '/resources/efatura/docs/' . $d[0]), 'file' => $d[0]], Efatura::DOCS),
                     'links' => Efatura::LINKS, 'middleware' => Efatura::MIDDLEWARE_DOWNLOADS,
                     'php' => ['curl' => function_exists('curl_init'), 'zip' => class_exists(\ZipArchive::class), 'dom' => class_exists(\DOMDocument::class)],
+                    // v0.24 (DL 79/2020): XML guardados, comunicação à AT e notas de crédito por manifestar
+                    'files' => EfaturaFiles::summary($db), 'communication' => Efatura::communication($db), 'manifests' => Efatura::manifests($db),
                 ];
             case 'efatura.codes':
                 return ['exemptions' => Efatura::codes()['exemptions'], 'units' => Efatura::codes()['units'], 'units_common' => Efatura::codes()['units_common'],
@@ -601,10 +625,71 @@ final class Api
                 }
                 return ['ok' => !$errors, 'errors' => $errors];
             case 'efatura.xml':
+                // v0.24 (DL 79/2020, art. 10.º): o XML guardado tal como foi enviado ou, quando existe, o assinado e autorizado;
+                // só um documento ainda não enviado é gerado de novo (pré-visualização)
                 $id = self::int($in, 'id', 0);
-                $xml = Efatura::buildXml($db, $id);
                 $iud = (string) $db->value('SELECT iud FROM sales_docs WHERE id = ?', [$id]);
-                return new Download($xml, $iud . '.xml', 'application/xml');
+                if ($f = EfaturaFiles::issuedXml($db, $id)) {
+                    $f = EfaturaFiles::get($db, (int) $f['id']);
+                    return new Download((string) $f['xml'], $iud . ($f['kind'] === 'assinado' ? '' : '-enviado') . '.xml', 'application/xml');
+                }
+                return new Download(Efatura::buildXml($db, $id), $iud . '-nao-enviado.xml', 'application/xml');
+            case 'efatura.files':
+                return ['files' => EfaturaFiles::forDoc($db, ($in['sale'] ?? '') !== '' ? self::int($in, 'sale', 0) : null, ($in['purchase'] ?? '') !== '' ? self::int($in, 'purchase', 0) : null),
+                    'kinds' => EfaturaFiles::KINDS];
+            case 'efatura.file':
+                $f = EfaturaFiles::get($db, self::int($in, 'id', 0));
+                return new Download((string) $f['xml'], (string) ($f['file_name'] ?: ($f['iud'] ?: 'dfe') . '.xml'), 'application/xml');
+            case 'efatura.received_xml':
+                $f = EfaturaFiles::receivedXml($db, self::int($in, 'id', 0));
+                if (!$f) {
+                    throw new UserError('Esta compra não tem o XML da e-Fatura guardado.');
+                }
+                $f = EfaturaFiles::get($db, (int) $f['id']);
+                return new Download((string) $f['xml'], (string) ($f['file_name'] ?: $f['iud'] . '.xml'), 'application/xml');
+            case 'efatura.fetch_signed':
+                if (!empty($in['all'])) {
+                    $ok = 0;
+                    $ids = array_column($db->all("SELECT d.id FROM sales_docs d WHERE d.efatura_status = 'autorizado'
+                        AND NOT EXISTS (SELECT 1 FROM efatura_files f WHERE f.sales_doc_id = d.id AND f.kind = 'assinado') ORDER BY d.id LIMIT 200"), 'id');
+                    $last = '';
+                    foreach ($ids as $sid) {
+                        $r = EfaturaFiles::fetchSigned($db, (int) $sid);
+                        $ok += $r['ok'] ? 1 : 0;
+                        $last = $r['ok'] ? $last : $r['message'];
+                    }
+                    return ['ok' => $ok === count($ids), 'fetched' => $ok, 'total' => count($ids),
+                        'message' => "{$ok} de " . count($ids) . ' XML assinado(s) obtido(s).' . ($last !== '' ? ' ' . $last : '')];
+                }
+                return EfaturaFiles::fetchSigned($db, self::int($in, 'id', 0));
+            case 'efatura.attach_signed':
+                [, $name, $content] = self::upload();
+                return EfaturaFiles::attachSigned($db, self::int($in, 'id', 0), $name, $content);
+            case 'efatura.communication':
+                return Efatura::communication($db);
+            case 'efatura.communicated':
+                return Efatura::markCommunicated($db);
+            case 'efatura.manifests':
+                return Efatura::manifests($db);
+            case 'sales.manifest':
+                return Sales::recordManifest($db, self::int($in, 'id', 0), (string) ($in['status'] ?? ''), (string) ($in['date'] ?? ''));
+            case 'purchases.manifest':
+                return Purchases::recordManifest($db, self::int($in, 'id', 0), (string) ($in['date'] ?? ''));
+
+            // ---------------------------------------------------------------- integridade (v0.24)
+            case 'integrity.status':
+            case 'integrity.check':
+                return Integrity::check($db);
+            case 'integrity.report':
+                return Integrity::report($db);
+            case 'integrity.resolve':
+                $file = $_FILES['file'] ?? null;
+                $has = $file && ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
+                return Integrity::resolve($db, $in, $has ? (string) $file['name'] : null, $has ? (string) file_get_contents($file['tmp_name']) : null);
+            case 'integrity.file':
+                return Integrity::producerFile($db, self::int($in, 'id', 0));
+            case 'system.techdoc':
+                return TechDoc::document($db);
             case 'efatura.send':
                 $ids = array_map('intval', (array) ($in['ids'] ?? []));
                 if (!$ids && !empty($in['pending'])) {
@@ -981,7 +1066,11 @@ final class Api
 
             // ---------------------------------------------------------------- integridade, cópias, auditoria
             case 'chain.verify':
-                return Ledger::verifyChain($db);
+                $r = Ledger::verifyChain($db);
+                if (!$r['ok']) {
+                    Integrity::check($db);
+                }
+                return $r;
             case 'audit.list': // colaborador e só leitura veem só as suas operações (como em activity.list)
                 return Auth::role() === 'admin'
                     ? $db->all('SELECT * FROM audit_log ORDER BY id DESC LIMIT 300')

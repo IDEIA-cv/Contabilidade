@@ -83,6 +83,19 @@ A chave de unicidade da DNRE é (NIF, ano, LED, tipo, número), sem a série. Po
 | `erro` | Não foi possível gerar ou validar o XML (dados em falta) |
 | `excluido` | Não comunicar (anterior à data de início, ou marcado pelo utilizador) |
 
+## Regime jurídico da fatura eletrónica (DL 79/2020), v0.24
+
+A análise do DL 79/2020 (11/12/2026) encontrou 6 pontos; todos estão feitos desde a v0.24.0 (esquema v23).
+
+| Ponto | Artigo | Como funciona |
+|---|---|---|
+| XML guardados sem alterações | 10.º e 11.º | Na autorização grava-se em `efatura_files` o XML enviado e a resposta da e-Fatura; depois pede-se ao Middleware o XML assinado e autorizado (`GET /v1/dfe/xml/{IUD}`, manual técnico 10.3). Sem ele, o documento mostra "Obter XML assinado" e "Carregar XML da Plataforma" (só aceita o DFE do mesmo IUD e com assinatura). O botão "Descarregar XML" serve sempre o guardado (assinado, se existir); só um documento ainda não enviado é gerado de novo (`…-nao-enviado.xml`). Os XML recebidos ficam guardados tal como vieram, ligados à compra; importar de novo um DFE já importado guarda o original em falta. A tabela só aceita linhas novas (gatilhos recusam alterar e apagar) e o SHA-256 de cada ficheiro entra na verificação de integridade. |
+| Bloqueio com a integridade quebrada | 9.º, n.º 2, c) | `src/Integrity.php` verifica a cadeia dos lançamentos, a dos documentos de venda (e saltos na numeração) e os SHA-256 dos XML: antes de qualquer escrita (no máximo de hora a hora), ao restaurar uma cópia, ao atualizar e a pedido. Com falhas abre um incidente (`integrity_incidents`) e a empresa fica só de leitura: a API responde 423 a todas as escritas exceto o relatório, o desbloqueio, a verificação, cópias cifradas e sessão. O administrador descarrega o relatório técnico (JSON: falhas com o hash guardado e o calculado, versão, SHA-256 do ficheiro, `PRAGMA integrity_check`, últimos 100 registos de auditoria) e envia-o à IDEIA; com o relato técnico (referência, conclusões e ficheiro opcional) desbloqueia. As falhas do incidente ficam aceites em `meta integrity_accepted` e as cadeias continuam a ser verificadas a partir delas; uma falha nova volta a bloquear. Ecrã: Empresa e cópias → Integridade dos dados; faixa vermelha em todos os ecrãs e botões de escrita escondidos. |
+| Envio ao emitir | 7.º, n.º 1 | Com a e-Fatura ativa e "Enviar cada documento à e-Fatura logo ao emitir" ligado (por omissão), cada documento fiscal emitido pela API (emitir, recibos, avenças) vai logo ao Middleware, com 3 s de espera pela ligação. Sem ligação fica pendente, em contingência, como antes; sem chave do Middleware não tenta e diz porquê. O resultado aparece no aviso da emissão. |
+| Manifestação das notas de crédito | 8.º, n.º 2 (CIVA 65.º, n.º 5) | NC emitida com IVA a cliente com NIF fica "aguarda a manifestação do cliente" (`sales_docs.credit_manifest`, `credit_manifest_at`); regista-se "aceitou" ou "recusou" com a data. NC recebida da e-Fatura com IVA pede a manifestação da empresa na Plataforma (`purchase_docs.manifest_at`). O apuramento do IVA lista as do período, a página e-Fatura lista todas e há aviso no sino ao fim de 15 dias. A Plataforma não tem serviço para isto no manual técnico v11.0: o estado regista-se à mão. |
+| Documentação técnica por versão | 9.º, n.os 3 e 5 | `src/TechDoc.php` gera o documento (funcionalidades, ciclos, controlos, integridade, conservação, comunicação à AT e dicionário de dados lido do `schema.sql`); `php tools/doc-tecnica.php` guarda a cópia da versão em `docs/tecnica/`. Um teste falha se a cópia da versão atual faltar ou não corresponder ao código. No programa: Fatura eletrónica → Documentação oficial → Documentação técnica. |
+| Estabelecimento e programa comunicados | 13.º | Configuração mostra os dados a comunicar na Plataforma (NIF, estabelecimento, LED, programa, produtor, código e versão) e "Já comuniquei estes dados". Se a morada, o LED ou o código mudarem depois, a página e o sino avisam; a versão é informativa. Vários estabelecimentos com séries próprias ficam para quando um cliente precisar. |
+
 ## Documentos recebidos (compras)
 
 Menu **Fatura eletrónica → Documentos recebidos** (`src/EfaturaReceived.php`). O utilizador descarrega da Plataforma Eletrónica os DFE em que a empresa é adquirente (XML, ou um ZIP com vários, até 500) e envia o ficheiro. Primeiro vê o que vai acontecer a cada documento; depois importa.
@@ -134,17 +147,23 @@ Menu **Fatura eletrónica → Conferência do IVA** (`Efatura::conference`). Par
 | Ficheiro | Papel |
 |---|---|
 | `src/Efatura.php` | Configuração, códigos oficiais, IUD, `buildXml`, `validate`, fila, `send` pelo Middleware, `test` |
-| `src/EfaturaReceived.php` | Leitura dos DFE recebidos (XML/ZIP), pré-visualização e criação das compras |
+| `src/EfaturaReceived.php` | Leitura dos DFE recebidos (XML/ZIP), pré-visualização e criação das compras (guarda o XML original) |
+| `src/EfaturaFiles.php` | v0.24: arquivo dos XML enviados, assinados e recebidos (`efatura_files`), XML assinado do Middleware ou da Plataforma |
+| `src/Integrity.php` | v0.24: verificação de integridade, bloqueio, relatório técnico e desbloqueio com o relato do produtor |
+| `src/TechDoc.php`, `tools/doc-tecnica.php` | v0.24: documentação técnica por versão (`docs/tecnica/`) |
 | `src/Qr.php` | Código QR (modo byte, ECC M, versões 1–10) em SVG |
 | `src/Sales.php` | Talão de venda, NIF na FR, contador comum das guias, motivo e origem das notas, códigos de isenção e unidades, IUD na emissão |
 | `src/SalesPrint.php` | IUD, QR e avisos de contingência na impressão |
 | `assets/js/views/efatura.js` | Menu e-Fatura |
 | `tests/unit/EfaturaTest.php` | IUD, códigos, configuração, XML de todos os tipos validado com o XSD, envio simulado (autorizado, rejeitado, sem ligação), impressão, migração v7→v8 |
 | `tests/unit/EfaturaReceivedTest.php` | Documentos recebidos, conferência do IVA, migração v8→v9 |
+| `tests/unit/FaturaEletronicaTest.php` | v0.24, DL 79/2020: XML guardados e servidos, XML assinado, recebidos, bloqueio e desbloqueio (XML, lançamento, documento, cópia restaurada), envio ao emitir, manifestação, comunicação à AT, documentação técnica, migração v22→v23 |
+| `tests/e2e/fatura-eletronica.mjs`, `tests/support/fake-middleware.php` | v0.24 no browser, com um Middleware de teste |
 
 ## Limitações conhecidas
 
 - O formato exato da resposta do Middleware (`succeeded`/`messages`) foi deduzido da documentação da API; a interpretação (`Efatura::parseResponse`) pode precisar de ajuste na homologação.
+- O caminho do XML assinado no Middleware (`/v1/dfe/xml/{IUD}`) segue o da API da e-Fatura (manual 10.3); se o Middleware não o expuser, carrega-se o ficheiro da Plataforma.
 - Os DFE recebidos são importados a partir do ficheiro descarregado; a consulta automática pelo Middleware (`GET /v1/dfe`) ainda não existe.
 - O modo OFF (sem sistema, com IUC) não se aplica: a aplicação está sempre disponível localmente.
 - Clientes estrangeiros: o NIF é enviado tal como está, com o país da ficha; convém confirmar na homologação.

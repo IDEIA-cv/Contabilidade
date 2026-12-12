@@ -41,14 +41,17 @@ await page.fill('#f [name=registry_no]', '4321/2020');
 await page.fill('#f [name=registry_office]', 'Praia');
 await page.fill('#f [name=capital]', '1 000 000');
 await page.fill('#f [name=capital_paid]', '');
+let oldForm = await page.$('#f');
 await page.click('#save');
 await page.waitForSelector('.toast');
+await oldForm.waitForElementState('hidden'); // o formulário é redesenhado depois de guardar
 const toast = await page.innerText('.toast');
 if (!toast.includes('Limitada')) fail(`aviso da firma sem "Lda" em falta: ${toast}`); else ok('aviso da firma sem "Lda"');
 await page.waitForSelector('#f [name=legal_form]');
 await page.fill('#f [name=name]', 'Empresa Demonstração, Lda');
+oldForm = await page.$('#f');
 await page.click('#save');
-await page.waitForTimeout(600);
+await oldForm.waitForElementState('hidden');
 await go(`${c}/empresa`, '#identity-preview');
 const preview = await page.innerText('#identity-preview');
 if (!preview.includes('Capital social 1 000 000 ECV') || !preview.includes('Matrícula n.º 4321/2020 na Conservatória do Registo Comercial de Praia')) fail(`pré-visualização: ${preview}`);
