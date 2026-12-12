@@ -17,6 +17,14 @@ const CREATABLE = ['FT', 'TV', 'FR', 'OR', 'PF', 'GE', 'GT'];
 const QUICK = [['FT', 'Nova fatura'], ['TV', 'Novo talão de venda'], ['OR', 'Novo orçamento']];
 /** Pagos no ato: meio de pagamento e cliente opcional (com nome/NIF sem ficha). */
 const PAID_NOW = ['FR', 'TV'];
+/** Envio automático à e-Fatura ao emitir (DL 79/2020, art. 7.º, n.º 1): texto a juntar ao aviso e o tipo de aviso. */
+export function efAuto(r) {
+  const a = r?.efatura_auto?.[0];
+  if (!a) return ['', 'good'];
+  if (a.ok) return [' Autorizado pela e-Fatura.', 'good'];
+  return [a.status === 'pendente' ? ` ${a.message}` : ` A e-Fatura recusou: ${a.message}`, a.status === 'pendente' ? '' : 'bad'];
+}
+const MANIFEST = { pendente: ['Aguarda a manifestação do cliente', 'warn'], aceite: ['Aceite pelo cliente', 'good'], recusada: ['Recusada pelo cliente', 'bad'] };
 const EF_STATUS = { pendente: ['Por comunicar', 'info'], autorizado: ['Autorizado', 'good'], rejeitado: ['Rejeitado', 'bad'], erro: ['Com erros', 'bad'], excluido: ['Não comunicar', ''] };
 
 /** Opções do motivo de isenção (lista oficial da e-Fatura: código — menção). */
@@ -428,7 +436,8 @@ async function renderEditor({ view, query }, doc) {
     if (!ok) return;
     try {
       const r = await save(true);
-      toast(`${info.name} ${r.doc_no} ${['OR', 'TV', 'RC'].includes(r.type) ? 'emitido' : 'emitida'}.`, 'good');
+      const [ef, kind] = efAuto(r);
+      toast(`${info.name} ${r.doc_no} ${['OR', 'TV', 'RC'].includes(r.type) ? 'emitido' : 'emitida'}.${ef}`, kind);
       go(cpath('vendas/' + r.id));
     } catch (e) { toast(e, 'bad'); }
   };
@@ -536,6 +545,7 @@ async function renderDoc(ctx, id) {
   if (open !== null) badges.push(open < 0 ? `<span class="badge warn">Saldo a favor do cliente: ${money(-open)}</span>` : open === 0 ? '<span class="badge good">Pago</span>' : `<span class="badge ${overdue ? 'bad' : 'warn'}">${overdue ? 'Vencido' : 'Por pagar'}: ${money(open)}</span>`);
   if (Number(d.is_advance)) badges.push(`<span class="badge">Adiantamento${d.advance_info ? ` · por deduzir ${money(d.advance_info.net)} + IVA ${money(d.advance_info.vat)}` : ''}</span>`);
   if (d.efatura_status && d.status === 'emitido') { const [el, ec] = EF_STATUS[d.efatura_status] || [d.efatura_status, '']; badges.push(`<span class="badge ${ec}">e-Fatura: ${esc(el)}</span>`); }
+  if (d.credit_manifest && d.status === 'emitido') { const [ml, mc] = MANIFEST[d.credit_manifest]; badges.push(`<span class="badge ${mc}">${esc(ml)}</span>`); }
   const isGuide = d.type === 'GE' || d.type === 'GT';
   const canPay = d.status === 'emitido' && open > 0;
   const canCredit = d.status === 'emitido' && ['FT', 'FR', 'TV', 'ND'].includes(d.type);
@@ -585,9 +595,16 @@ async function renderDoc(ctx, id) {
       <dl class="dl"><dt>Estado</dt><dd>${esc((EF_STATUS[d.efatura_status] || [d.efatura_status])[0])}${d.efatura_at ? ` · ${fmtDate(d.efatura_at.slice(0, 10))} ${esc(d.efatura_at.slice(11, 16))}` : ''}</dd>
         ${d.iud ? `<dt>IUD</dt><dd class="mono" style="word-break:break-all">${esc(d.iud)}</dd>` : ''}
         ${d.efatura_message ? `<dt>Resposta</dt><dd class="small">${esc(d.efatura_message)}</dd>` : ''}</dl>
-      ${d.iud ? `<div class="toolbar"><button id="ef-check">Verificar com o XSD oficial</button><a class="btn" href="${api.href('efatura.xml', { id: d.id })}">Descarregar XML</a>
-        ${META.efatura && !['autorizado', 'excluido'].includes(d.efatura_status) ? '<button class="primary" id="ef-send">Enviar à e-Fatura</button>' : ''}<a href="#/${cpath('efatura')}" class="small">Página e-Fatura</a></div><div id="ef-out"></div>`
+      ${d.iud ? `<div class="toolbar"><button id="ef-check">Verificar com o XSD oficial</button><a class="btn" href="${api.href('efatura.xml', { id: d.id })}">${d.efatura_status === 'autorizado' ? 'Descarregar XML guardado' : 'Descarregar XML'}</a>
+        ${META.efatura && !['autorizado', 'excluido'].includes(d.efatura_status) ? '<button class="primary" id="ef-send">Enviar à e-Fatura</button>' : ''}<a href="#/${cpath('efatura')}" class="small">Página e-Fatura</a></div>
+        <div id="ef-files"></div><div id="ef-out"></div>`
         : `<p class="small muted">${META.efatura ? 'Documento anterior à adesão: sem IUD.' : `A e-Fatura não está ativa. <a href="#/${cpath('efatura')}">Configurar a e-Fatura</a>`}</p>`}</div>` : ''}
+    ${d.credit_manifest && d.status === 'emitido' ? `<div class="card no-print" id="manifest-card"><h2>Manifestação do cliente</h2>
+      <p class="small">Uma nota de crédito que reduz o IVA só pode ser regularizada a favor da empresa com a manifestação do cliente na Plataforma Eletrónica (DL 79/2020, art. 8.º, n.º 2; CIVA, art. 65.º, n.º 5). Confirme na Plataforma e registe aqui o resultado.</p>
+      <dl class="dl"><dt>Estado</dt><dd><span class="badge ${MANIFEST[d.credit_manifest][1]}">${esc(MANIFEST[d.credit_manifest][0])}</span>${d.credit_manifest_at ? ` em ${fmtDate(d.credit_manifest_at)}` : ''}</dd></dl>
+      <div class="form" id="mf-form"><label>Data da manifestação<input type="date" name="date" value="${esc(d.credit_manifest_at || today())}"></label></div>
+      <div class="toolbar">${d.credit_manifest !== 'aceite' ? '<button class="primary" id="mf-ok">Cliente aceitou</button>' : ''}${d.credit_manifest !== 'recusada' ? '<button id="mf-no">Cliente recusou</button>' : ''}${d.credit_manifest !== 'pendente' ? '<button id="mf-undo">Voltar a "aguarda"</button>' : ''}</div>
+      ${d.credit_manifest === 'recusada' ? '<div class="alert warn small">Recusada: o IVA desta nota não pode ser deduzido. Acerte o IVA no apuramento (regularização a favor do Estado).</div>' : ''}</div>` : ''}
     ${d.receipts.length || d.derived.length || d.links.length || d.origin || d.status === 'emitido' ? `<div class="card" id="related"><h2>Documentos relacionados</h2><ul>
       ${d.origin ? `<li><a href="#/${cpath('vendas/' + d.origin.id)}">${esc(d.origin.doc_no || T[d.origin.type].name + ' (rascunho)')}</a> · ${esc(T[d.origin.type].name)} · documento de origem</li>` : ''}
       ${d.links.map((x) => `<li><a href="#/${cpath('vendas/' + x.id)}">${esc(x.doc_no || T[x.type].name + ' (rascunho)')}</a> · ${esc(T[x.type].name)} de ${fmtDate(x.date)} · ${money(x.total_cents)} ${x.status !== 'emitido' ? `<span class="badge ${STATUS[x.status][1]}">${STATUS[x.status][0]}</span>` : ''}
@@ -610,6 +627,35 @@ async function renderDoc(ctx, id) {
     view.querySelector('#ef-out').innerHTML = r.ok ? '<div class="alert good">O XML do documento cumpre o XSD oficial da e-Fatura.</div>'
       : `<div class="alert bad"><b>Corrija antes de enviar:</b><ul>${r.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   });
+  const files = view.querySelector('#ef-files');
+  if (files) {
+    api.get('efatura.files', { sale: d.id }).then(({ files: list, kinds }) => {
+      const signed = list.some((f) => f.kind === 'assinado');
+      files.innerHTML = list.length ? `<h3 style="margin-top:12px">XML guardados <span class="small muted">sem alterações (DL 79/2020, art. 10.º)</span></h3><ul class="small">
+        ${list.map((f) => `<li><a href="${api.href('efatura.file', { id: f.id })}">${esc(kinds[f.kind] || f.kind)}</a> · ${fmtDate(f.created_at.slice(0, 10))} ${esc(f.created_at.slice(11, 16))}
+          · <span class="mono" title="SHA-256">${esc(f.sha256.slice(0, 12))}…</span></li>`).join('')}</ul>
+        ${d.efatura_status === 'autorizado' && !signed ? `<p class="small muted">Falta o XML assinado e autorizado: obtenha-o do Middleware ou carregue o ficheiro descarregado da Plataforma Eletrónica.</p>
+          <div class="toolbar"><button id="ef-fetch">Obter XML assinado</button><label class="btn">Carregar XML da Plataforma<input type="file" id="ef-upload" accept=".xml,application/xml,text/xml" hidden></label></div>` : ''}` : '';
+      files.querySelector('#ef-fetch')?.addEventListener('click', async () => {
+        try { const r = await api.post('efatura.fetch_signed', { id: d.id }); toast(r.message, r.ok ? 'good' : 'bad'); if (r.ok) renderDoc(ctx, id); } catch (e) { toast(e, 'bad'); }
+      });
+      files.querySelector('#ef-upload')?.addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try { const r = await api.upload('efatura.attach_signed', f, { id: d.id }); toast(r.message, 'good'); renderDoc(ctx, id); } catch (err) { toast(err, 'bad'); }
+      });
+    }).catch(() => {});
+  }
+  const manifest = async (status) => {
+    try {
+      await api.post('sales.manifest', { id: d.id, status, date: view.querySelector('#mf-form [name=date]').value });
+      toast('Manifestação registada.', 'good');
+      renderDoc(ctx, id);
+    } catch (e) { toast(e, 'bad'); }
+  };
+  view.querySelector('#mf-ok')?.addEventListener('click', () => manifest('aceite'));
+  view.querySelector('#mf-no')?.addEventListener('click', () => manifest('recusada'));
+  view.querySelector('#mf-undo')?.addEventListener('click', () => manifest('pendente'));
   view.querySelector('#ef-send')?.addEventListener('click', async () => {
     const [r] = await api.post('efatura.send', { ids: [d.id] });
     toast(r.message, r.ok ? 'good' : 'bad');
@@ -686,7 +732,8 @@ function payDialog(d, done) {
         <label class="wide">Observações<input name="notes"></label></div>`,
     actions: [{ label: 'Cancelar' }, { label: 'Emitir recibo', primary: true, onClick: async (el) => {
       const r = await api.post('sales.pay', { id: d.id, ...formData(el) });
-      toast(`Recibo ${r.doc_no} emitido.`, 'good');
+      const [ef, kind] = efAuto(r);
+      toast(`Recibo ${r.doc_no} emitido.${ef}`, kind);
       done();
     } }],
   });

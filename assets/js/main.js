@@ -91,8 +91,23 @@ export function go(path) {
 }
 export function cpath(path) { return `c/${state.company}/${path}`; }
 
+/** Faixa da empresa bloqueada (DL 79/2020, art. 9.º, n.º 2, c)): só leitura até ao relato técnico do produtor. */
+function lockBanner() {
+  return `<div class="alert bad lock-banner" role="alert"><b>Empresa bloqueada: só leitura.</b> A verificação de integridade encontrou dados alterados fora do programa.
+    Pode consultar, imprimir e exportar; emitir, validar e enviar à e-Fatura ficam bloqueados até o administrador registar o relato técnico do produtor.
+    <a href="#/${cpath('empresa?integridade=1')}">Ver a integridade</a></div>`;
+}
+// uma escrita recusada pelo bloqueio: atualiza o estado da empresa e mostra a faixa
+window.addEventListener('ideia:locked', async () => {
+  if (!state.company || state.info?.integrity_locked) return;
+  try { await refreshInfo(); } catch { return; }
+  const view = document.getElementById('view');
+  if (state.info?.integrity_locked && !view.querySelector('.lock-banner, #integrity')) view.insertAdjacentHTML('afterbegin', lockBanner());
+});
+
 export async function refreshInfo() {
   state.info = await api.get('company.info');
+  document.body.dataset.locked = state.info.integrity_locked ? '1' : '';
   const years = state.info.years.map((y) => Number(y.year));
   const saved = Number(localStorage.getItem('ideia.year.' + state.company));
   if (!state.year || !years.includes(state.year)) state.year = years.includes(saved) ? saved : Math.max(...years);
@@ -226,6 +241,7 @@ async function route_() {
     view.innerHTML = '<div class="loading">A carregar…</div>';
     if (!mod) { view.innerHTML = '<div class="empty">Página não encontrada.</div>'; return; }
     await mod.render({ view, section, params: parts.slice(3), query, state });
+    if (my === routing && state.info?.integrity_locked && !view.querySelector('#integrity')) view.insertAdjacentHTML('afterbegin', lockBanner());
     if (my === routing) { currentHelp = helpKey(section, parts.slice(3)); attachHelp(view, currentHelp); refreshBell(); }
     view.focus({ preventScroll: true });
   } catch (err) {

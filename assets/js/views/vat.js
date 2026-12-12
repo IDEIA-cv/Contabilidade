@@ -25,6 +25,9 @@ export async function render({ view, query, params }) {
       <div class="toolbar no-print" id="tb"><label>De<select name="from">${monthOptions(q.from)}</select></label><label>Até<select name="to">${monthOptions(q.to)}</select></label>
         ${r.posted.length ? '' : '<button id="post" class="primary" data-admin>Gerar lançamento de apuramento</button>'}<button data-print>Imprimir</button></div></div>
     ${r.posted.length ? `<div class="alert good">Este período já foi apurado: ${r.posted.map(([f, t, id]) => `<a href="#/${cpath('lancamento/' + id)}">${MONTHS_FULL[f - 1]}${f !== t ? ' a ' + MONTHS_FULL[t - 1] : ''}</a>`).join(', ')}. Para refazer, estorne esse lançamento.</div>` : ''}
+    ${r.manifests && (r.manifests.sales.length || r.manifests.purchases.length) ? `<div class="alert warn" id="manifests"><b>Notas de crédito do período à espera de manifestação</b> (DL 79/2020, art. 8.º, n.º 2; CIVA, art. 65.º, n.º 5)<ul class="small">
+      ${r.manifests.sales.map((m) => `<li><a href="#/${cpath('vendas/' + m.id)}">${esc(m.doc_no)}</a> · ${esc(m.customer_name || '')} · IVA ${money(m.vat_cents)}: a regularização a favor da empresa só vale com a manifestação do cliente.</li>`).join('')}
+      ${r.manifests.purchases.map((m) => `<li><a href="#/${cpath('compras/' + m.id)}">${esc(m.supplier_doc || m.doc_no)}</a> · ${esc(m.supplier || '')} · IVA ${money(m.vat_cents)}: manifeste-se na Plataforma Eletrónica e registe a data na compra.</li>`).join('')}</ul></div>` : ''}
     <div class="kpis">
       <div class="kpi"><div class="label">IVA liquidado (vendas)</div><div class="value">${money(r.liquidado)}</div></div>
       <div class="kpi"><div class="label">IVA dedutível (compras)</div><div class="value">${money(r.dedutivel)}</div></div>

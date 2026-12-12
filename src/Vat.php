@@ -288,6 +288,22 @@ final class Vat
             'by_code' => $byCode,
             'by_party' => $byParty,
             'posted' => array_values(array_filter(self::postedPeriods($db, $year), static fn($p) => $from <= $p[1] && $to >= $p[0])),
+            'manifests' => self::pendingManifests($db, sprintf('%04d-%02d-01', $year, $from), date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $to)))),
+        ];
+    }
+
+    /**
+     * Notas de crédito do período ainda sem manifestação (DL 79/2020, art. 8.º, n.º 2; CIVA, art. 65.º, n.º 5): as emitidas
+     * com IVA a clientes com NIF (a regularização a favor da empresa depende do cliente) e as recebidas da e-Fatura em que
+     * é a empresa que tem de se manifestar na Plataforma Eletrónica.
+     */
+    public static function pendingManifests(Db $db, string $from, string $to): array
+    {
+        return [
+            'sales' => $db->all("SELECT id, doc_no, date, customer_name, vat_cents FROM sales_docs WHERE type = 'NC' AND status = 'emitido' AND credit_manifest = 'pendente'
+                AND date BETWEEN ? AND ? ORDER BY date, id", [$from, $to]),
+            'purchases' => $db->all("SELECT d.id, d.doc_no, d.supplier_doc, d.date, d.vat_cents, t.name AS supplier FROM purchase_docs d LEFT JOIN third_parties t ON t.id = d.third_party
+                WHERE d.type = 'NF' AND d.status = 'registado' AND d.iud IS NOT NULL AND d.vat_cents > 0 AND d.manifest_at IS NULL AND d.date BETWEEN ? AND ? ORDER BY d.date, d.id", [$from, $to]),
         ];
     }
 

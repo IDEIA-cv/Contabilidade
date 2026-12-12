@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 22;
+    public const SCHEMA_VERSION = 23;
 
     public PDO $pdo;
     public string $path;
@@ -282,6 +282,22 @@ final class Db
         if ($v < 22) {
             // v22: Pessoal fase C: fecho do mês (marcações manuais).
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 23) {
+            // v23: DL 79/2020: XML da e-Fatura conservados (efatura_files), incidentes de integridade, manifestação das notas de crédito.
+            foreach (['sales_docs' => ['credit_manifest' => 'TEXT', 'credit_manifest_at' => 'TEXT'], 'purchase_docs' => ['manifest_at' => 'TEXT']] as $table => $cols) {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            // notas de crédito com IVA já emitidas a clientes com NIF: ficam a aguardar a manifestação do cliente
+            $this->pdo->exec("UPDATE sales_docs SET credit_manifest = 'pendente' WHERE type = 'NC' AND status = 'emitido' AND vat_cents > 0
+                AND COALESCE(customer_nif, '') <> '' AND credit_manifest IS NULL");
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

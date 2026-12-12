@@ -258,6 +258,8 @@ CREATE TABLE IF NOT EXISTS sales_docs (
     efatura_at      TEXT,                              -- data/hora da última tentativa
     efatura_mode    INTEGER,                           -- 1 online, 2 offline (contingência)
     issue_reason    TEXT,                              -- NC/ND: motivo de emissão (IssueReasonCode)
+    credit_manifest TEXT,                              -- v23: NC com IVA: manifestação do cliente (pendente / aceite / recusada), art. 8.º, n.º 2 do DL 79/2020
+    credit_manifest_at TEXT,                           -- v23: data da manifestação
     hash            TEXT,
     prev_hash       TEXT,
     hash_v          INTEGER NOT NULL DEFAULT 1,        -- v12: versão do hash (2 inclui as linhas do documento)
@@ -377,6 +379,7 @@ CREATE TABLE IF NOT EXISTS purchase_docs (
     created_at     TEXT NOT NULL DEFAULT (datetime('now')),
     registered_at  TEXT,
     iud            TEXT,                                 -- v9: IUD do DFE quando importado da e-Fatura
+    manifest_at    TEXT,                                 -- v23: nota de crédito recebida: data em que a empresa se manifestou na Plataforma
     UNIQUE (type, series, number)
 );
 CREATE INDEX IF NOT EXISTS ix_purchase_party ON purchase_docs(third_party, date);
@@ -735,4 +738,46 @@ CREATE TABLE IF NOT EXISTS month_close (
     done_at       TEXT NOT NULL,
     note          TEXT,
     UNIQUE (year, month, item)
+);
+
+-- v23: DL 79/2020 (regime jurídico da fatura eletrónica).
+-- Art. 10.º e 11.º: XML dos documentos emitidos (o enviado e, quando se obtém, o assinado e autorizado) e dos recebidos,
+-- conservados sem alterações. Só se acrescentam linhas: os gatilhos recusam alterar ou apagar. O SHA-256 entra na
+-- verificação de integridade (Integrity). Sem chaves estrangeiras: o XML recebido fica mesmo que a compra (rascunho) seja apagada.
+CREATE TABLE IF NOT EXISTS efatura_files (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    direction       TEXT NOT NULL CHECK (direction IN ('emitido','recebido')),
+    kind            TEXT NOT NULL CHECK (kind IN ('enviado','assinado','recebido')),
+    sales_doc_id    INTEGER,                           -- documento de venda (emitidos)
+    purchase_doc_id INTEGER,                           -- compra criada a partir do DFE (recebidos)
+    iud             TEXT,
+    file_name       TEXT,
+    xml             BLOB NOT NULL,                     -- bytes exatamente como foram enviados ou recebidos
+    sha256          TEXT NOT NULL,
+    response        TEXT,                              -- resposta da e-Fatura ao envio
+    source          TEXT NOT NULL,                     -- envio, middleware, plataforma (carregado pelo utilizador), recebidos
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by      TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_efatura_files_sale ON efatura_files(sales_doc_id);
+CREATE INDEX IF NOT EXISTS ix_efatura_files_purchase ON efatura_files(purchase_doc_id);
+CREATE INDEX IF NOT EXISTS ix_efatura_files_iud ON efatura_files(iud);
+CREATE TRIGGER IF NOT EXISTS efatura_files_no_update BEFORE UPDATE ON efatura_files
+BEGIN SELECT RAISE(ABORT, 'Os ficheiros da e-Fatura não podem ser alterados (DL 79/2020, art. 10.º).'); END;
+CREATE TRIGGER IF NOT EXISTS efatura_files_no_delete BEFORE DELETE ON efatura_files
+BEGIN SELECT RAISE(ABORT, 'Os ficheiros da e-Fatura não podem ser apagados (DL 79/2020, art. 10.º).'); END;
+
+-- v23: art. 9.º, n.º 2, c): com a integridade quebrada o programa deixa de poder ser usado (só leitura) até haver um
+-- relato técnico do produtor. Cada incidente guarda o que falhou, o relatório enviado e o relato que desbloqueou.
+CREATE TABLE IF NOT EXISTS integrity_incidents (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    detected_at     TEXT NOT NULL,
+    details         TEXT NOT NULL,                     -- JSON: falhas (chave, descrição, registo)
+    report_at       TEXT,                              -- último relatório técnico descarregado para enviar ao produtor
+    producer_ref    TEXT,                              -- referência do relato técnico do produtor
+    producer_text   TEXT,                              -- conclusões do relato
+    producer_file   BLOB,
+    producer_file_name TEXT,
+    resolved_at     TEXT,
+    resolved_by     TEXT
 );

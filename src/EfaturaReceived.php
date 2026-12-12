@@ -151,11 +151,20 @@ final class EfaturaReceived
         foreach (self::files($name, $content) as $file => $xml) {
             $r = self::analyse($db, $file, $xml);
             if ($r['status'] !== 'novo') {
+                // v0.24: documento já importado antes de se guardarem os XML: fica agora o original (DL 79/2020, art. 10.º)
+                if ($r['status'] === 'duplicado' && !empty($r['iud']) && !$db->value("SELECT 1 FROM efatura_files WHERE direction = 'recebido' AND iud = ?", [$r['iud']])) {
+                    self::keep($db, $file, $xml, (string) $r['iud'], (int) $db->value('SELECT id FROM purchase_docs WHERE iud = ?', [$r['iud']]) ?: null);
+                    $r['message'] = trim(($r['message'] ?? '') . ' XML original guardado.');
+                }
                 $results[] = array_diff_key($r, ['data' => 1]);
                 continue;
             }
             try {
-                $doc = $db->transaction(static fn() => self::create($db, $r['data'], $register));
+                $doc = $db->transaction(static function () use ($db, $r, $register, $file, $xml) {
+                    $doc = self::create($db, $r['data'], $register);
+                    self::keep($db, $file, $xml, (string) $r['data']['iud'], (int) $doc['id']);
+                    return $doc;
+                });
                 $r['message'] = str_replace('Fornecedor novo: será criado.', 'Fornecedor criado.', $r['message']);
                 $results[] = array_diff_key($r, ['data' => 1]) + ['created_id' => $doc['id'], 'created_status' => $doc['status'], 'created' => $doc['doc_no'] ?? null];
             } catch (UserError $e) {
@@ -167,6 +176,13 @@ final class EfaturaReceived
             'summary' => count($created) . ' importado(s), ' . (count($results) - count($created)) . ' ignorado(s)/duplicado(s)/com erro']);
         $db->audit('efatura.recebidos', ['ficheiro' => $name, 'importados' => count($created)]);
         return ['rows' => $results, 'created' => count($created)];
+    }
+
+    /** Guarda o XML recebido tal como veio (DL 79/2020, art. 10.º e 11.º). */
+    private static function keep(Db $db, string $file, string $xml, string $iud, ?int $purchaseId): void
+    {
+        EfaturaFiles::store($db, ['direction' => 'recebido', 'kind' => 'recebido', 'purchase_doc_id' => $purchaseId, 'iud' => $iud !== '' ? $iud : null,
+            'file_name' => basename($file), 'xml' => $xml, 'source' => 'recebidos']);
     }
 
     private static function analyse(Db $db, string $file, string $xml): array
