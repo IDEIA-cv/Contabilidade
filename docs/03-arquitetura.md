@@ -66,6 +66,7 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `Assets` | Imobilizado: fichas, plano de depreciações, lançamento por exercício, abate — ver [imobilizado](16-imobilizado.md) |
 | `Inventory` | Inventário periódico e apuramento do CMVMC |
 | `BusinessStats` | Estatísticas a partir dos documentos (vendas por artigo/família, compras, prazos reais) |
+| `PayrollStats` | Estatísticas do Pessoal (custo, efetivo, função, absentismo, horas extra, quadro de pessoal) a partir dos processamentos lançados |
 | `DocExport` | ZIP de documentos de venda ou de compra |
 | `Auth` | Utilizadores, perfis, sessão, bloqueio por tentativas — ver [utilizadores](17-utilizadores.md) |
 | `System` | Diagnóstico da instalação (extensões do PHP, permissões da pasta de dados…) |

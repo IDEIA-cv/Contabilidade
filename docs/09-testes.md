@@ -42,9 +42,30 @@ php tests/run.php
 
 | `ConcurrencyTest.php` | 4 processos PHP a emitir faturas ao mesmo tempo no mesmo ficheiro: nenhuma falha, numeração seguida e cadeia de integridade válida |
 
+| `QualidadeProjetoTest.php` | Revisão de qualidade v0.25: páginas para imprimir sem script inline (CSP), listas e anos inválidos recusados pela API, terceiro sem tipo, gatilhos da v24 (e recriados ao abrir), motivo de contingência 0, `Input::flag`, estatísticas do Pessoal |
+
+| `ApiPercursoTest.php` | Todas as ações da API (mais de 270) chamadas dentro do processo dos testes sobre uma empresa com dados: nenhuma responde com erro interno |
+
 | `ServerModeTest.php` | Modo servidor (v0.12): variáveis `IDEIA_*` acima do `config.php`, rede local exige utilizadores e não ativa acessos, HTTPS obrigatório, primeiro contabilista com código, acessos que não se desligam, erro interno só com referência, diagnóstico do servidor, proxy de confiança, conflito de edição em vendas e lançamentos |
 
-Estado atual: **137 testes, todos a passar** (v0.12.2).
+Estado atual: **302 testes, todos a passar** (v0.25.0), com 89,6% das linhas de `src/` executadas (`tests/quality/coverage.php`).
+
+Simular uma alteração feita fora do programa (cadeia de integridade, bloqueio do DL 79/2020): use `outsideEdit($db, $sql, $params)` de `tests/helpers.php`, que retira os gatilhos da v24 só durante essa escrita.
+
+## Revisão de qualidade (v0.25)
+
+Ferramentas em `tests/quality/` e na CI `.github/workflows/qualidade.yml` (corre em cada push):
+
+| Ferramenta | O que faz |
+|------------|-----------|
+| `phpstan.neon.dist` | PHPStan nível 6, sintaxe de PHP 8.0: 0 erros (`php phpstan.phar analyse`) |
+| `eslint.config.mjs` | ESLint 9 no JavaScript do browser e nos testes: 0 erros (`npx eslint assets/js tests/e2e tests/quality`) |
+| `coverage.php [mínimo]` | Testes unitários com cobertura por ficheiro (extensão pcov); a CI exige 88% |
+| `api-fuzz.php <base> <empresa> <registo>` | Cada ação da API × 6 tipos de dados maus (vazios, inexistentes, tipos errados, listas, enormes, caracteres de controlo) em GET e POST; falha com 5xx, resposta não JSON ou avisos do PHP |
+| `crawl.mjs` | Percorre todos os ecrãs (menu, formulários e fichas): axe-core (WCAG 2 A/AA e boas práticas, tema claro e escuro), transbordo a 390 px, erros na consola e 5xx, ecrãs sem ajuda "?"; com `XSS=1` usa uma empresa com nomes maliciosos (`xss-prepare.php`) e falha se algum for interpretado |
+| `edge-probe.php` | 81 casos-limite em 13 módulos (datas impossíveis, valores negativos, duplicados, exercício fechado…): cada um tem de ser recusado com uma mensagem clara |
+
+A CI corre os testes unitários em PHP 8.0 (versão mínima) e 8.4.
 
 ## Teste no browser (Playwright)
 

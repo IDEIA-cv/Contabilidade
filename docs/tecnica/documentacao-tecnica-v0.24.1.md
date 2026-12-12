@@ -7,7 +7,7 @@ Documentação para a Administração Fiscal prevista no regime jurídico da fat
 | Programa | IDEIA Contabilidade |
 | Produtor | IDEIA |
 | Versão | 0.24.1 |
-| Versão do esquema de dados | 24 |
+| Versão do esquema de dados | 23 |
 | Licença | Código aberto (ver LICENSE) |
 | Tecnologia | PHP 8 com SQLite (um ficheiro `.ideia` por empresa), interface no browser, sem nuvem |
 

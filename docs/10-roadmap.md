@@ -257,3 +257,12 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.24.1 (submenus do Pessoal)
 
 - O Pessoal deixa de ser uma entrada única no menu lateral: tem submenus (Trabalhadores e salários, Faltas e horas extra, Férias e 13.º mês, Mapa anual, Simulador de custo, Importar trabalhadores) e o menu de contexto no topo aparece em todos os seus ecrãs, incluindo o processamento de um mês. Os botões que levavam a esses ecrãs saíram da página do Pessoal.
+
+## Feito — versão 0.25.0 (avaliação de qualidade do projeto e dos módulos, estatísticas do Pessoal)
+
+- Avaliação em 12 categorias e por módulo, com correções até todas ficarem em 9,5 ou mais. Relatório em [Avaliação de qualidade](13-avaliacao-qualidade.md#projeto-e-módulos-até-95-v0250-12122026).
+- Esquema v24: a base de dados recusa alterar ou apagar lançamentos validados e documentos emitidos; índices nas chaves estrangeiras.
+- Estatísticas → Pessoal: custo com pessoal, efetivo, custo por função, absentismo, horas extra e quadro de pessoal.
+- Ajuda "?" em todos os ecrãs; páginas para imprimir sem script inline; dados de tipo errado recusados pela API; um ecrã que demora a carregar já não tapa o ecrã seguinte.
+- Corrigido: o motivo de contingência "Outro motivo" (0) ia para a e-Fatura como 4; terceiro criado sem tipo dava erro interno.
+- CI de qualidade (PHPStan, ESLint, PHP 8.0 e 8.4, cobertura, percurso de ecrãs com axe, XSS e fuzz da API).
