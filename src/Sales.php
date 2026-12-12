@@ -457,7 +457,7 @@ final class Sales
             if ($id && !array_key_exists('origin_id', $d)) {
                 $d['origin_id'] = $cur['origin_id'];
             }
-            if ($type === 'NC' && !$party && !empty($d['origin_id'])) {
+            if (in_array($type, ['NC', 'ND'], true) && !$party && !empty($d['origin_id'])) { // v0.23.1: a nota de débito também fica com o cliente da fatura
                 $party = ((int) $db->value('SELECT third_party FROM sales_docs WHERE id = ?', [(int) $d['origin_id']])) ?: null;
             }
             if ($party && !$db->value('SELECT 1 FROM third_parties WHERE id = ?', [$party])) {

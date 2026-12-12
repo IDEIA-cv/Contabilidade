@@ -202,10 +202,19 @@ final class Regime
     {
         $t = Sales::TYPES[$doc['type'] ?? ''] ?? null;
         // só faturas, faturas-recibo, talões e notas de débito; as notas de crédito seguem a fatura que corrigem
-        if (!$t || !$t['accounting'] || $t['sign'] !== 1 || !self::isRempe($db, (string) $doc['date'])) {
+        if (!$t || !$t['accounting'] || $t['sign'] !== 1) {
             return [];
         }
         $out = [];
+        if (!self::isRempe($db, (string) $doc['date'])) {
+            // v0.23.1: fora do REMPE (ex.: depois de sair do regime) o motivo 20 deixava faturar sem IVA
+            foreach ($doc['lines'] ?? [] as $i => $l) {
+                if (($l['line_type'] ?? 'N') !== 'D' && (Efatura::exemptionCode($l['exemption'] ?? null) ?? '') === '20') {
+                    $out[] = 'a linha ' . (int) ($l['line_no'] ?? $i + 1) . ' tem o motivo 20 (Tributo Especial Unificado), mas nesta data a empresa não está no REMPE';
+                }
+            }
+            return $out;
+        }
         foreach ($doc['lines'] ?? [] as $i => $l) {
             if (($l['line_type'] ?? 'N') === 'D') {
                 continue; // dedução de um adiantamento: segue o IVA do adiantamento
@@ -223,6 +232,10 @@ final class Regime
     public static function assertSale(Db $db, array $doc): void
     {
         $p = self::saleProblems($db, $doc);
+        if ($p && !self::isRempe($db, (string) $doc['date'])) {
+            throw new UserError('Nesta data a empresa já não está no REMPE: a fatura leva IVA (use a taxa normal ou o motivo de isenção certo). '
+                . 'Corrija: ' . implode('; ', $p) . '.');
+        }
         if ($p) {
             throw new UserError('Empresa no REMPE: as faturas não levam IVA e indicam "Tributo Especial Unificado" (art. 28.º da Lei n.º 70/VIII/2014). '
                 . 'Use a taxa "' . self::TEU_CODE . '" em todas as linhas (' . implode('; ', $p) . ').');
