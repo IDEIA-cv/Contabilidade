@@ -255,8 +255,9 @@ final class Companies
         }
         // a cadeia de integridade é sempre recalculada (não se confia na verificação guardada no próprio ficheiro)
         $db->setMeta('chain_check', '');
-        $chain = Ledger::verifyChain($db);
-        $db->audit('empresa.restaurada', ['from' => $originalName, 'cadeia_ok' => $chain['ok']]);
-        return ['id' => $id, 'name' => $name, 'chain_ok' => (bool) $chain['ok'], 'renamed' => (bool) $same];
+        $db->setMeta('integrity_check', '');
+        $check = Integrity::check($db); // v0.24: com falhas a cópia fica bloqueada até ao relato técnico (DL 79/2020, art. 9.º)
+        $db->audit('empresa.restaurada', ['from' => $originalName, 'cadeia_ok' => $check['ok']]);
+        return ['id' => $id, 'name' => $name, 'chain_ok' => (bool) $check['ok'], 'locked' => !$check['ok'], 'renamed' => (bool) $same];
     }
 }

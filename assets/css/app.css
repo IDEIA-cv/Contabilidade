@@ -268,6 +268,7 @@ body.locked .app { filter: blur(6px); pointer-events: none; }
 .dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .dl dt { color: var(--muted); }
 .dl dd { margin: 0; }
+@media (max-width: 560px) { .dl { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); } .dl dd { overflow-wrap: anywhere; } }
 .sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; z-index: 3; border-top: 1px solid var(--border); }
 details summary { cursor: pointer; color: var(--primary); }
 
@@ -315,6 +316,12 @@ body[data-role="leitura"] .content button.primary:not(.ro-ok),
 body[data-role="leitura"] .content button.danger,
 body[data-role="leitura"] .content :is(#new, #edit, #delete, #del, #cancel, #pay, #pay-all, #credit, #link, #copy, #issue, #register, #reverse, #validate, #dispose, #unpost, #post, #restore, #create, #backup, #logo-rm, #new-sup, #new-cust, #new-fam, #fams, #send-sel, #send-all, #ef-send, #match, #exclude, #add-line, #save),
 body[data-role="leitura"] .content :is([data-edit], [data-del], [data-pay], [data-new], [data-from], [data-convert], [data-unlink], [data-undo], [data-lock], [data-close], [data-sub]) { display: none !important; }
+/* Empresa bloqueada pela verificação de integridade (DL 79/2020, art. 9.º): só leitura até ao relato técnico do produtor */
+body[data-locked="1"] .content button.primary:not(.ro-ok),
+body[data-locked="1"] .content button.danger,
+body[data-locked="1"] .content :is(#new, #edit, #delete, #del, #cancel, #pay, #pay-all, #credit, #link, #copy, #issue, #register, #reverse, #validate, #dispose, #unpost, #post, #restore, #create, #backup, #logo-rm, #new-sup, #new-cust, #new-fam, #fams, #send-sel, #send-all, #ef-send, #match, #exclude, #add-line, #save),
+body[data-locked="1"] .content :is([data-edit], [data-del], [data-pay], [data-new], [data-from], [data-convert], [data-unlink], [data-undo], [data-lock], [data-close], [data-sub]) { display: none !important; }
+.lock-banner { margin-bottom: 14px; }
 /* Ações reservadas ao contabilista: escondidas para colaboradores e só leitura */
 body:is([data-role="colaborador"], [data-role="leitura"]) .content [data-admin] { display: none !important; }
 

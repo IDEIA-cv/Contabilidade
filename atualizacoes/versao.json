@@ -1,13 +1,15 @@
 {
-  "versao": "0.23.1",
+  "versao": "0.24.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Correções encontradas ao testar a plataforma como contabilista de uma empresa no REMPE e outra em contabilidade organizada.",
+  "resumo": "Regime jurídico da fatura eletrónica (Decreto-Lei n.º 79/2020): XML guardados sem alterações, bloqueio quando os dados são alterados fora do programa, envio à e-Fatura logo ao emitir, manifestação das notas de crédito, documentação técnica e comunicação à DNRE.",
   "novidades": [
-    "Depois de sair do REMPE, uma fatura com o motivo 20 (Tributo Especial Unificado) é recusada: a partir dessa data as faturas levam IVA",
-    "A nota de débito fica com o cliente da fatura que corrige, como a nota de crédito (antes pedia para escolher o cliente)",
-    "Entre as 23h e a meia-noite, uma fatura nova já não vem com a data de amanhã (o browser usava a hora UTC em vez da de Cabo Verde)",
-    "Novos testes com duas empresas na mesma instalação (REMPE e contabilidade organizada): 56 cenários, com 55 testes no código e 64 verificações no browser"
+    "O XML enviado à e-Fatura e o XML assinado e autorizado ficam guardados sem alterações; o botão XML serve a cópia guardada. Os XML dos documentos recebidos também ficam guardados tal como vieram",
+    "Se os dados forem alterados fora do programa, a empresa fica só de leitura até o administrador registar o relato técnico da IDEIA (relatório técnico descarregado no programa)",
+    "Cada documento fiscal vai à e-Fatura logo ao ser emitido; sem ligação fica em contingência, como antes (pode desligar-se na Configuração)",
+    "Notas de crédito com IVA: estado da manifestação do cliente, aviso no apuramento do IVA; nas recebidas, registo da manifestação feita na Plataforma",
+    "Documentação técnica do programa para a DNRE, com o dicionário de dados, guardada para cada versão",
+    "Dados a comunicar à DNRE (estabelecimento e programa) e aviso quando mudam"
   ],
   "minima_correta": {},
   "etapas_dias": 0

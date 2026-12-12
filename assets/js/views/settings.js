@@ -104,12 +104,65 @@ function legalFields(info) {
     <div class="wide small muted">Nos documentos sai assim: <span id="identity-preview">${esc(info.identity || '')}</span></div>`;
 }
 
-async function company({ view }) {
+/**
+ * Integridade dos dados (DL 79/2020, art. 9.º, n.º 2, c)): estado das cadeias e dos XML guardados; com a empresa bloqueada,
+ * o relatório técnico para enviar ao produtor e o registo do relato técnico que desbloqueia.
+ */
+function integrityCard(el, integ, reload) {
+  const inc = integ.incident;
+  const parts = [
+    `${integ.ledger.count} lançamento(s) validado(s)`,
+    `${integ.sales.documents} documento(s) de venda emitido(s)`,
+    `${integ.files.count} ficheiro(s) XML da e-Fatura guardado(s)`,
+  ];
+  el.innerHTML = `<h2>Integridade dos dados</h2>
+    ${inc ? `<div class="alert bad"><b>Empresa bloqueada desde ${fmtDate(inc.detected_at.slice(0, 10))} ${esc(inc.detected_at.slice(11, 16))}: só leitura.</b>
+        A verificação encontrou dados alterados fora do programa. A lei (DL 79/2020, art. 9.º, n.º 2, c)) obriga a parar de usar o programa até haver um relato técnico do produtor.</div>
+      <h3>O que falhou</h3><ul>${inc.failures.map((f) => `<li>${esc(f.message)} <span class="small muted mono">${esc(f.record || '')}</span></li>`).join('')}</ul>
+      <h3>Como desbloquear</h3>
+      <ol class="small"><li>Descarregue o relatório técnico e envie-o à IDEIA (produtor do programa).</li><li>A IDEIA analisa e responde com o relato técnico.</li><li>Registe aqui a referência e as conclusões do relato (e o ficheiro, se o tiver).</li></ol>
+      <div class="toolbar"><button class="primary ro-ok" id="integ-report" data-admin>Descarregar relatório técnico</button>
+        ${inc.report_at ? `<span class="small muted">Último relatório: ${fmtDate(inc.report_at.slice(0, 10))} ${esc(inc.report_at.slice(11, 16))}</span>` : ''}</div>
+      <div class="form" id="integ-form" style="margin-top:12px" data-admin>
+        <label>Referência do relato técnico<input name="producer_ref" placeholder="Ex.: RT-2026-014"></label>
+        <label class="wide">Conclusões do relato<textarea name="producer_text" rows="3" placeholder="O que aconteceu e o que foi feito"></textarea></label>
+        <label class="wide">Ficheiro do relato (opcional)<input type="file" name="file" id="integ-file" accept=".pdf,.txt,.json,.zip,.png,.jpg"></label>
+      </div>
+      <div class="toolbar" data-admin><button class="primary ro-ok" id="integ-resolve" ${inc.report_at ? '' : 'disabled title="Descarregue primeiro o relatório técnico"'}>Desbloquear com o relato técnico</button></div>
+      <p class="small muted">Só o administrador pode desbloquear. Fica tudo registado no histórico abaixo e no registo de auditoria.</p>`
+    : `<div class="alert good">Os dados conferem: ${parts.join(', ')}.${integ.accepted ? ` ${integ.accepted} falha(s) antiga(s) já analisadas num relato técnico.` : ''}</div>
+      <p class="small muted">A verificação corre antes de gravar (no máximo de hora a hora), ao restaurar uma cópia e ao atualizar o programa. Se os dados forem alterados fora do programa, a empresa fica só de leitura até haver um relato técnico do produtor (DL 79/2020, art. 9.º).</p>
+      <div class="toolbar"><button class="ro-ok" id="integ-check">Verificar agora</button></div>`}
+    ${integ.history.length ? `<h3>Histórico</h3><div class="table-wrap"><table><thead><tr><th>Detetado</th><th>Relato</th><th>Conclusões</th><th>Desbloqueado</th></tr></thead><tbody>
+      ${integ.history.map((h) => `<tr><td>${fmtDate(h.detected_at.slice(0, 10))}</td><td>${esc(h.producer_ref || '')}${h.producer_file_name ? `<br><a class="small" href="${api.href('integrity.file', { id: h.id })}">${esc(h.producer_file_name)}</a>` : ''}</td>
+        <td class="small">${esc(h.producer_text || '')}</td><td>${fmtDate(h.resolved_at.slice(0, 10))} ${esc(h.resolved_by || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  el.querySelector('#integ-check')?.addEventListener('click', async () => {
+    try { const r = await api.post('integrity.check'); toast(r.ok ? 'Os dados conferem.' : 'A verificação encontrou falhas: a empresa ficou bloqueada.', r.ok ? 'good' : 'bad'); reload(); } catch (err) { toast(err, 'bad'); }
+  });
+  el.querySelector('#integ-report')?.addEventListener('click', async () => {
+    try { await api.downloadPost('integrity.report', {}, 'relatorio-integridade.json'); toast('Relatório descarregado. Envie-o à IDEIA.', 'good'); reload(); } catch (err) { toast(err, 'bad'); }
+  });
+  el.querySelector('#integ-resolve')?.addEventListener('click', async () => {
+    const f = formData(el.querySelector('#integ-form'));
+    const file = el.querySelector('#integ-file').files[0];
+    if (!await confirmDialog('Desbloquear a empresa?', 'As falhas descritas ficam aceites com base no relato técnico. Uma falha nova volta a bloquear.', 'Desbloquear')) return;
+    try {
+      const r = file ? await api.upload('integrity.resolve', file, f) : await api.post('integrity.resolve', f);
+      toast(r.locked ? 'Relato registado, mas há falhas novas: a empresa continua bloqueada.' : 'Empresa desbloqueada.', r.locked ? 'bad' : 'good');
+      await refreshInfo();
+      reload();
+    } catch (err) { toast(err, 'bad'); }
+  });
+}
+
+async function company({ view, query = {} }) {
   setCrumbs('Empresa e cópias');
   const info = await refreshInfo();
-  const [chain, series, salesChain, fp] = await Promise.all([api.get('chain.verify'), api.get('sales.series'), api.get('sales.verify'), api.get('fiscal.params')]);
+  const [integ, series, fp] = await Promise.all([api.get('integrity.status'), api.get('sales.series'), api.get('fiscal.params')]);
+  const salesChain = integ.sales;
   view.innerHTML = `
     <div class="page-head"><div><h1>Empresa e cópias</h1><p class="muted">Ficheiro: <span class="mono">${esc(info.path)}</span></p></div></div>
+    ${integ.incident ? '<div class="card" id="integrity"></div>' : ''}
     <div class="grid cols-2">
       <div class="card"><h2>Dados da empresa</h2><div class="form" id="f">
         <label class="wide">Nome<input name="name" value="${esc(info.name || '')}"></label>
@@ -151,10 +204,9 @@ async function company({ view }) {
         <div class="toolbar"><a class="btn primary" href="${api.href('backup.download')}">Descarregar cópia (.ideia)</a><button id="backup-enc">Descarregar cópia encriptada</button><button id="backup">Guardar cópia na pasta de cópias</button></div>
         <p class="small muted" style="margin-top:6px">Use a cópia encriptada quando a cópia sai do escritório (email, nuvem, disco externo): só abre com a palavra-passe que escolher.</p>
         <div class="alert info small" style="margin-top:12px">Não trabalhe com o ficheiro dentro de pastas sincronizadas (Google Drive, OneDrive, Dropbox): guarde lá apenas as cópias.</div>
-        <h3 style="margin-top:16px">Integridade</h3>
-        ${chain.ok ? `<div class="alert good">Cadeia de integridade válida: ${chain.count} lançamento(s) validados verificados.</div>` : `<div class="alert bad">A cadeia de integridade está quebrada no lançamento ${chain.broken_at}. O ficheiro pode ter sido alterado fora da aplicação.</div>`}
       </div>
     </div>
+    ${integ.incident ? '' : '<div class="card" id="integrity"></div>'}
     <div class="card" id="fiscal-rules"></div>
     <div class="card" id="external-backup"></div>
     <div class="card" id="access"></div>
@@ -167,6 +219,8 @@ async function company({ view }) {
     </div>
     <div class="card"><h2>Registo de auditoria <span class="muted small">quem fez o quê nesta empresa</span></h2><div id="audit"><div class="loading">A carregar…</div></div></div>`;
   activityPanel(view.querySelector('#audit'), { compact: true }).catch((err) => toast(err, 'bad'));
+  integrityCard(view.querySelector('#integrity'), integ, () => company({ view }));
+  if (query.integridade) view.querySelector('#integrity').scrollIntoView({ block: 'start' });
   view.querySelector('#save').onclick = async () => {
     try {
       const r = await api.post('company.update', formData(view.querySelector('#f')));
