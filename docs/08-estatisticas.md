@@ -95,6 +95,18 @@ Exemplos: `(C(72) - D(62)) / C(72) * 100` (margem de serviços, %), `D(63) / C(7
 
 O avaliador (`Stats::evaluate`) é um analisador descendente recursivo próprio: não usa `eval`, só aceita os elementos acima e recusa divisões por zero e parênteses por fechar.
 
+## Pessoal (`stats.payroll`, `Ideia\PayrollStats`, v0.25)
+
+Separador Estatísticas → Pessoal, calculado a partir dos **processamentos de salários lançados** (os rascunhos não contam), das fichas dos trabalhadores e das faltas e horas extra registadas:
+
+- Indicadores: custo com pessoal (ilíquido + INPS da entidade, com a variação face ao ano anterior), efetivo médio (pessoas por mês processado), custo médio mensal por pessoa, peso nas vendas (custo ÷ contas 71 e 72), absentismo e horas extra (com os dias de férias gozados).
+- Gráficos: custo mensal (ilíquido, INPS da entidade e líquido pago), pessoas processadas por mês, ausências e horas extra por mês, custo por função (campo "Função" da ficha).
+- Ausências por tipo (horas, sem férias) e quadro de pessoal: trabalhadores no fim do ano, contratos sem termo / a termo / outro, entradas, saídas e rotação (saídas ÷ trabalhadores no fim do ano).
+- Resumo mensal exportável para Excel: pessoas, ilíquido, INPS do trabalhador, IRPS retido, líquido, INPS da entidade, custo total, ausências e horas extra.
+- Conferência com a contabilidade: compara o custo dos processamentos com o saldo da conta 63; a diferença vem de gastos lançados à mão (seguros, formação, indemnizações) ou de processamentos por lançar.
+
+Absentismo = horas de ausência (todas as faltas e licenças exceto férias, pelo mês em que começam) ÷ horas previstas nos meses processados (horas semanais da ficha, ou 44 h, × 52 ÷ 12, na proporção dos dias de contrato). Sem processamentos lançados o separador explica onde se fazem e mostra o saldo da conta 63, se houver.
+
 ## Relatório de gestão
 
 Página imprimível que junta KPIs, gráfico mensal, DR resumida, rácios principais, principais gastos e clientes, artigos mais vendidos (com margem) e prazos de pagamento, e uma frase com a previsão do fecho. Pensada para o contabilista entregar mensalmente ao cliente.

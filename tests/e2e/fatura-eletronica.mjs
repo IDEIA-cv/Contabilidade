@@ -55,7 +55,7 @@ try {
   await api('company.update', { c: id }, { name: created.data.name, nif: '250000001', address: 'Avenida Cidade de Lisboa', city: 'Praia', email: 'geral@teste.cv', phone: '2600000' });
   const cfg = await api('efatura.save', { c: id }, { enabled: true, since: '2025-01-01', repo: '3', led: '7', software_code: 'IDEIA01', mw_url: `http://127.0.0.1:${MW_PORT}`, mw_key: 'k'.repeat(64), contingency_reason: '4' });
   if (!cfg.ok) fail('configuração: ' + cfg.error);
-  const cust = (await api('thirdparties.save', { c: id }, { name: 'Cliente Achada', nif: '123456789', kind: 'C', address: 'Achada Santo António', city: 'Praia', email: 'compras@cliente.cv' })).data;
+  await api('thirdparties.save', { c: id }, { name: 'Cliente Achada', nif: '123456789', kind: 'C', address: 'Achada Santo António', city: 'Praia', email: 'compras@cliente.cv' });
   await api('items.save', { c: id }, { name: 'Cimento 50 kg', kind: 'P', price: '1 000,00', vat_code: 'NOR' });
 
   // 1. Configuração: envio ao emitir ligado; comunicação à DNRE (art. 13.º)
@@ -136,7 +136,7 @@ try {
   // 6. Dados alterados fora do programa: a escrita seguinte bloqueia a empresa (art. 9.º, n.º 2, c))
   const info = (await api('company.info', { c: id })).data;
   const php = (process.env.PHP_AS || 'php').split(' ');
-  execFileSync(php[0], [...php.slice(1), '-r', `$p = new PDO('sqlite:' . $argv[1]); $p->exec("UPDATE entry_lines SET description = 'alterado fora do programa' WHERE entry_id = (SELECT MIN(id) FROM entries WHERE status = 'validado')"); $p->exec("UPDATE meta SET value = '' WHERE key = 'integrity_check'");`, info.path]);
+  execFileSync(php[0], [...php.slice(1), '-r', `$p = new PDO('sqlite:' . $argv[1]); $p->exec('DROP TRIGGER IF EXISTS entry_lines_validated_no_update'); $p->exec("UPDATE entry_lines SET description = 'alterado fora do programa' WHERE entry_id = (SELECT MIN(id) FROM entries WHERE status = 'validado')"); $p->exec("UPDATE meta SET value = '' WHERE key = 'integrity_check'");`, info.path]);
   await go(`${c}/vendas/novo?type=FT`, '#lines tr');
   await page.fill('#head [name=customer]', 'Cliente Achada — 123456789');
   await page.dispatchEvent('#head [name=customer]', 'change');

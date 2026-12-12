@@ -171,7 +171,8 @@ final class Reminders
         $title = $e(self::LEVELS[$p['level']]);
         $city = $e($db->meta('company_city') ?: '');
         $date = self::dmy($p['as_of']);
-        $auto = $autoprint ? '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),300))</script>' : '';
+        $auto = PrintPage::script($autoprint);
+        $bar = PrintPage::bar();
         return <<<HTML
 <!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><title>Lembrete de pagamento {$e($cu['name'])}</title>
@@ -195,7 +196,7 @@ final class Reminders
   .legal-id { margin-top: 32px; padding-top: 8px; border-top: 1px solid #e3e7ec; color: #3d4756; font-size: 10px; }
   @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .bar { display: none; } }
 </style></head><body>
-<div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>
+{$bar}
 <div class="page">
   <header><div>$logoHtml<b>$company</b></div><div style="text-align:right">{$city}{$e($city ? ', ' : '')}{$date}</div></header>
   <div class="to"><b>{$e($cu['name'])}</b><br>NIF {$e($cu['nif'] ?: '—')}<br>{$e(implode(', ', array_filter([$cu['address'] ?? '', $cu['city'] ?? ''])))}</div>

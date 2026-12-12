@@ -23,7 +23,7 @@ export async function render({ view, state }) {
   let latest;
   if (s.available) {
     latest = `<div class="card update-card ${lvlKind}">
-        <div class="toolbar"><h2 style="margin:0">Versão ${esc(m.versao)}</h2><span class="badge ${lvlKind}">${lvlLabel}</span>
+        <div class="toolbar"><h2 class="m-0">Versão ${esc(m.versao)}</h2><span class="badge ${lvlKind}">${lvlLabel}</span>
           ${m.publicada ? `<span class="small muted">publicada a ${dmy(m.publicada)}</span>` : ''}</div>
         ${m.resumo ? `<p>${esc(m.resumo)}</p>` : ''}
         ${s.level === 'fiscal' || s.level === 'fiscal-vencido' ? `<div class="alert ${s.expired ? 'bad' : 'warn'}">

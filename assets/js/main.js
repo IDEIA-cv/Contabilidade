@@ -52,7 +52,7 @@ const NAV = [
   { key: 'contabilidade', label: 'Contabilidade', items: [['lancamentos', 'Lançamentos'], ['contas', 'Plano de contas'], ['terceiros', 'Clientes e fornecedores'], ['reconciliacao', 'Reconciliação bancária'], ['imobilizado', 'Imobilizado'], ['socios', 'Sócios, capital e lucros']] },
   { key: 'pessoal', label: 'Pessoal', items: [['pessoal', 'Trabalhadores e salários'], ['pessoal/faltas', 'Faltas e horas extra'], ['pessoal/ferias', 'Férias e 13.º mês'], ['pessoal/mapa-anual', 'Mapa anual'], ['pessoal/simulador', 'Simulador de custo'], ['pessoal/importar', 'Importar trabalhadores']] },
   { key: 'relatorios', label: 'Relatórios', items: [['relatorios/balancete', 'Balancete'], ['relatorios/razao', 'Extrato de conta'], ['relatorios/diario', 'Diário'], ['relatorios/balanco', 'Balanço'], ['relatorios/dr', 'Demonstração dos resultados'], ['iva', 'Apuramento do IVA'], ['teu', 'Apuramento do TEU']] },
-  { key: 'estatisticas', label: 'Estatísticas', items: [['estatisticas/racios', 'Rácios financeiros'], ['estatisticas/vendas', 'Vendas e artigos'], ['estatisticas/compras', 'Compras'], ['estatisticas/prazos', 'Prazos de pagamento'], ['estatisticas/gastos', 'Estrutura de gastos'], ['estatisticas/terceiros', 'Clientes e fornecedores'], ['estatisticas/orcamento', 'Orçamento'], ['estatisticas/previsao', 'Previsão'], ['estatisticas/indicadores', 'Indicadores próprios'], ['estatisticas/relatorio', 'Relatório de atividade']] },
+  { key: 'estatisticas', label: 'Estatísticas', items: [['estatisticas/racios', 'Rácios financeiros'], ['estatisticas/vendas', 'Vendas e artigos'], ['estatisticas/compras', 'Compras'], ['estatisticas/prazos', 'Prazos de pagamento'], ['estatisticas/gastos', 'Estrutura de gastos'], ['estatisticas/terceiros', 'Clientes e fornecedores'], ['estatisticas/orcamento', 'Orçamento'], ['estatisticas/previsao', 'Previsão'], ['estatisticas/indicadores', 'Indicadores próprios'], ['estatisticas/pessoal', 'Pessoal'], ['estatisticas/relatorio', 'Relatório de atividade']] },
   { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['fecho-mes', 'Fecho do mês'], ['prestacao-contas', 'Prestação de contas'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias'], ['atividade', 'Histórico de atividade']] },
 ];
 /** Entradas de menu visíveis: o TEU só aparece a empresas que estão ou estiveram no REMPE. */
@@ -202,7 +202,14 @@ let routing = 0;
 async function route_() {
   const my = ++routing;
   const { parts, query } = parseHash();
-  const view = document.getElementById('view');
+  // cada encaminhamento desenha numa caixa própria dentro de #view: se o utilizador mudar de ecrã antes de este acabar de
+  // carregar, a caixa antiga sai da página e o que ainda chegar para ela já não tapa o ecrã novo
+  const root = document.getElementById('view');
+  const view = document.createElement('div');
+  view.className = 'view-box';
+  root.replaceChildren(view);
+  helpObserver.disconnect();
+  helpObserver.observe(view, { childList: true });
   document.getElementById('sidebar').classList.remove('open');
   try {
     if (parts[0] !== 'c' || !parts[1]) {
@@ -210,13 +217,14 @@ async function route_() {
       state.companies = await api.get('companies.list');
       renderChrome();
       const global = GLOBAL_ROUTES[parts[0]];
+      currentHelp = null;
       if (global) {
         await global.render({ view, section: parts[0], params: parts.slice(1), query, state });
       } else {
         setCrumbs('Empresas');
         await home.render({ view, query, state });
       }
-      if (my === routing) refreshBell();
+      if (my === routing) { currentHelp = global ? parts[0] : 'empresas'; attachHelp(view, currentHelp); refreshBell(); }
       return;
     }
     const id = parts[1];
@@ -243,7 +251,7 @@ async function route_() {
     await mod.render({ view, section, params: parts.slice(3), query, state });
     if (my === routing && state.info?.integrity_locked && !view.querySelector('#integrity')) view.insertAdjacentHTML('afterbegin', lockBanner());
     if (my === routing) { currentHelp = helpKey(section, parts.slice(3)); attachHelp(view, currentHelp); refreshBell(); }
-    view.focus({ preventScroll: true });
+    if (my === routing) root.focus({ preventScroll: true });
   } catch (err) {
     if (err.auth) { view.innerHTML = ''; return; }
     console.error(err);
@@ -254,8 +262,7 @@ async function route_() {
 let companyLoad = null;
 // ajuda contextual: os ecrãs que se redesenham sozinhos (ex.: depois de guardar) voltam a receber o botão "?"
 let currentHelp = null;
-new MutationObserver(() => { if (currentHelp) attachHelp(document.getElementById('view'), currentHelp); })
-  .observe(document.getElementById('view'), { childList: true });
+const helpObserver = new MutationObserver((records) => { if (currentHelp) attachHelp(records[0].target, currentHelp); });
 export const rerender = route_;
 
 // ---------------------------------------------------------------- palavra-passe de acesso (opcional)
@@ -363,6 +370,34 @@ export async function logout() { await api.post('auth.logout'); renderUserMenu(n
 
 // impressão sem atributos onclick (a política de segurança de conteúdos bloqueia scripts em linha)
 document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });
+
+/**
+ * Tabelas mais largas do que o ecrã (sobretudo no telemóvel) deslocam-se na horizontal: a zona tem de se alcançar pelo
+ * teclado e ter nome para os leitores de ecrã (WCAG 2.1.1). Só as que de facto deslocam ganham tabindex.
+ */
+let scrollMarkPending = false;
+function markScrollRegions() {
+  if (scrollMarkPending) return;
+  scrollMarkPending = true;
+  requestAnimationFrame(() => {
+    scrollMarkPending = false;
+    for (const w of document.querySelectorAll('.table-wrap')) {
+      if (w.scrollWidth > w.clientWidth + 1) {
+        if (!w.hasAttribute('tabindex')) {
+          w.tabIndex = 0;
+          w.setAttribute('role', 'region');
+          const caption = w.querySelector('caption')?.textContent || w.closest('.card, section')?.querySelector('h2, h3')?.textContent || 'Tabela';
+          w.setAttribute('aria-label', `${caption.trim()} (deslize para ver mais colunas)`);
+          w.dataset.scrollMarked = '1';
+        }
+      } else if (w.dataset.scrollMarked) {
+        w.removeAttribute('tabindex'); w.removeAttribute('role'); w.removeAttribute('aria-label'); delete w.dataset.scrollMarked;
+      }
+    }
+  });
+}
+new MutationObserver(markScrollRegions).observe(document.body, { childList: true, subtree: true });
+window.addEventListener('resize', markScrollRegions);
 
 window.addEventListener('hashchange', route_);
 document.getElementById('menu-btn').onclick = () => document.getElementById('sidebar').classList.toggle('open');

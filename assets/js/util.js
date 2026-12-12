@@ -29,7 +29,7 @@ export function compact(cents) {
 
 /** "1.234,56" / "1234.56" -> centavos (mesmas regras que Money::toCents no servidor) */
 export function toCents(text) {
-  let s = String(text ?? '').trim().replace(/[\s $]/g, '');
+  let s = String(text ?? '').trim().replace(/[\s\u00a0$]/g, '');
   if (!s) return 0;
   let neg = false;
   if (s.startsWith('-')) { neg = true; s = s.slice(1); }
@@ -50,6 +50,11 @@ export function toCents(text) {
 export function pct(v, digits = 1) {
   return v === null || v === undefined ? '—' : Number(v).toFixed(digits).replace('.', ',') + '%';
 }
+
+/** Taxa guardada em pontos base (1500 = 15%) como texto: "15%", "2,5%". */
+export function bpText(bp) { return (Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + '%'; }
+/** Código de IVA para listas: taxa (ou "Isento") e o código quando não é o normal (NOR) nem o isento (ISE). */
+export function vatLabel(v) { return (Number(v.rate_bp) ? bpText(v.rate_bp) : 'Isento') + (['NOR', 'ISE'].includes(v.code) ? '' : ` (${v.code})`); }
 
 export function signClass(v) { return Number(v) < 0 ? 'neg' : ''; }
 

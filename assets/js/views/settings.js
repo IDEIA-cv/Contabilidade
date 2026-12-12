@@ -98,7 +98,7 @@ function legalFields(info) {
     <label>Capital realizado (ECV)<input name="capital_paid" class="num" inputmode="decimal" value="${amount(l.capital_paid)}" placeholder="igual ao capital social"><span class="small muted">Só se ainda houver entradas por realizar.</span></label>
     <label class="wide">Nome do estabelecimento (empresário em nome individual)<input name="establishment" value="${esc(l.establishment || '')}" maxlength="120"></label>
     <label>Em liquidação desde<input name="liquidation" type="date" value="${esc(l.liquidation || '')}"><span class="small muted">Acrescenta "Em liquidação" à firma em todos os documentos.</span></label>
-    <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="supervision" value="1" ${l.supervision ? 'checked' : ''}> Tem conselho fiscal, fiscal único ou auditor certificado</label>
+    <label class="row-center"><input type="checkbox" name="supervision" value="1" ${l.supervision ? 'checked' : ''}> Tem conselho fiscal, fiscal único ou auditor certificado</label>
     ${(info.firma_warnings || []).map((w) => `<div class="alert warn small wide">${esc(w)}</div>`).join('')}
     ${info.legal_missing?.length ? `<div class="alert warn small wide">Faltam nos documentos: ${esc(info.legal_missing.join(', '))}.</div>` : ''}
     <div class="wide small muted">Nos documentos sai assim: <span id="identity-preview">${esc(info.identity || '')}</span></div>`;
@@ -161,7 +161,7 @@ async function company({ view, query = {} }) {
   const [integ, series, fp] = await Promise.all([api.get('integrity.status'), api.get('sales.series'), api.get('fiscal.params')]);
   const salesChain = integ.sales;
   view.innerHTML = `
-    <div class="page-head"><div><h1>Empresa e cópias</h1><p class="muted">Ficheiro: <span class="mono">${esc(info.path)}</span></p></div></div>
+    <div class="page-head"><div><h1>Empresa e cópias</h1>${info.path ? `<p class="muted">Ficheiro: <span class="mono">${esc(info.path)}</span></p>` : ''}</div></div>
     ${integ.incident ? '<div class="card" id="integrity"></div>' : ''}
     <div class="grid cols-2">
       <div class="card"><h2>Dados da empresa</h2><div class="form" id="f">
@@ -181,8 +181,8 @@ async function company({ view, query = {} }) {
           const ok = (info.cash_accounts || []).some((a) => a.code === v);
           return `<label>${l}<select name="${n}">${ok ? '' : `<option value="" selected>Escolha (${esc(v || '')} não é de movimento)</option>`}${(info.cash_accounts || []).map((a) => `<option value="${esc(a.code)}" ${a.code === v ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}</select><span class="small muted">Proposta nos recebimentos e pagamentos; pode escolher outra em cada documento.</span></label>`;
         }).join('')}</div>
-        <div class="toolbar" style="margin-top:12px"><button class="primary" id="save" data-admin>Guardar</button></div>
-        <h3 style="margin-top:16px">Logótipo nas faturas</h3>
+        <div class="toolbar mt-12"><button class="primary" id="save" data-admin>Guardar</button></div>
+        <h3 class="mt-16">Logótipo nas faturas</h3>
         <div class="toolbar">${info.logo ? `<img src="${esc(info.logo)}" alt="Logótipo atual" style="max-height:48px;max-width:160px;border:1px solid var(--border);border-radius:6px;padding:4px;background:#fff">` : '<span class="muted small">Sem logótipo.</span>'}
           <label class="btn">Escolher imagem<input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden></label>
           ${info.logo ? '<button id="logo-rm" data-admin>Retirar</button>' : ''}<span class="muted small">PNG ou JPG, até 300 KB</span></div></div>
@@ -198,12 +198,12 @@ async function company({ view, query = {} }) {
           return `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`;
         }).join('')}
           <label>Em vigor a partir de<input name="valid_from" type="date"><span class="small muted">Para uma mudança da lei (ex.: nova taxa a 1 de janeiro). Em branco: corrige os valores em vigor hoje. Os documentos e salários de cada período usam a taxa em vigor nessa data.</span></label></div>
-        <div class="toolbar" style="margin-top:12px"><button class="primary" id="fp-save" data-admin>Guardar parâmetros</button></div></div>
+        <div class="toolbar mt-12"><button class="primary" id="fp-save" data-admin>Guardar parâmetros</button></div></div>
       <div class="card"><h2>Cópias de segurança e mudança de computador</h2>
         <p class="muted">A cópia é um ficheiro <span class="mono">.ideia</span> completo e verificado. Para usar noutro computador (PC ou Mac), instale a aplicação, vá a Empresas → "Abrir cópia" e escolha o ficheiro.</p>
         <div class="toolbar"><a class="btn primary" href="${api.href('backup.download')}">Descarregar cópia (.ideia)</a><button id="backup-enc">Descarregar cópia encriptada</button><button id="backup">Guardar cópia na pasta de cópias</button></div>
-        <p class="small muted" style="margin-top:6px">Use a cópia encriptada quando a cópia sai do escritório (email, nuvem, disco externo): só abre com a palavra-passe que escolher.</p>
-        <div class="alert info small" style="margin-top:12px">Não trabalhe com o ficheiro dentro de pastas sincronizadas (Google Drive, OneDrive, Dropbox): guarde lá apenas as cópias.</div>
+        <p class="small muted mt-6">Use a cópia encriptada quando a cópia sai do escritório (email, nuvem, disco externo): só abre com a palavra-passe que escolher.</p>
+        <div class="alert info small mt-12">Não trabalhe com o ficheiro dentro de pastas sincronizadas (Google Drive, OneDrive, Dropbox): guarde lá apenas as cópias.</div>
       </div>
     </div>
     ${integ.incident ? '' : '<div class="card" id="integrity"></div>'}
@@ -278,7 +278,7 @@ export async function externalBackupCard(box) {
       ${st.configured ? '<button type="button" id="ext-remove" data-admin>Deixar de usar</button>' : ''}
     </form>
     ${st.configured && !st.reachable ? '<div class="alert warn small">A pasta não está disponível neste momento (a pen ou o disco estão desligados?). As cópias automáticas continuam na pasta de dados.</div>' : ''}
-    ${st.configured ? '<div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="ext-now">Copiar todas as empresas agora</button></div>' : ''}`;
+    ${st.configured ? '<div class="toolbar mt-8"><button type="button" class="primary" id="ext-now">Copiar todas as empresas agora</button></div>' : ''}`;
   const reload = () => externalBackupCard(box);
   box.querySelector('#ext-form').onsubmit = async (e) => {
     e.preventDefault();
@@ -311,7 +311,7 @@ async function inventoryCard(box, fy, date = '') {
         <td class="num">${money(k.stock)}</td><td class="num">${money(k.purchases)}</td>
         ${open ? `<td class="num"><input name="final_${k.key}" class="num" inputmode="decimal" aria-label="Inventário final de ${esc(k.label)}" placeholder="0,00" style="max-width:140px"></td><td class="num cost"><span class="muted">—</span></td>` : ''}
         <td class="num">${money(k.cost_ytd)}</td></tr>`).join('')}</tbody></table></div>
-      ${open ? `<div class="toolbar" style="margin-top:10px"><button class="primary" id="inv-post" data-admin>Lançar apuramento</button><span class="small muted">Indique o valor contado de cada natureza (vazio = nada em armazém). Lançamento validado no diário de operações diversas, com a data da contagem.</span></div>` : ''}`
+      ${open ? `<div class="toolbar mt-10"><button class="primary" id="inv-post" data-admin>Lançar apuramento</button><span class="small muted">Indique o valor contado de cada natureza (vazio = nada em armazém). Lançamento validado no diário de operações diversas, com a data da contagem.</span></div>` : ''}`
       : '<p class="empty">Sem compras de mercadorias ou matérias (contas 311 e 312) neste exercício. Se só presta serviços, não precisa de fazer nada aqui.</p>'}
     ${st.postings.length ? `<h3 style="margin-top:14px">Apuramentos de ${y}</h3><table><tbody>${st.postings.map((p) => `<tr><td>${fmtDate(p.date)}</td><td><a href="#/${cpath('lancamento/' + p.id)}">${esc(p.journal)} / ${p.number}</a></td><td class="num">custo ${money(p.cost_cents)}</td>
       <td class="num">${open && p === last ? `<button data-admin data-inv-undo="${p.id}">Anular</button>` : ''}</td></tr>`).join('')}</tbody></table>` : ''}`;
@@ -382,14 +382,14 @@ async function irpcCard(box, fy, q = {}) {
     <div class="form" id="irpc-f">
       <label>Acréscimos (gastos não aceites)<input name="additions" class="num" inputmode="decimal" value="${p.additions ? money(p.additions) : ''}"></label>
       <label>Deduções<input name="deductions" class="num" inputmode="decimal" value="${p.deductions ? money(p.deductions) : ''}"></label></div>
-    <table class="sales-totals" style="margin-top:8px"><tbody>
+    <table class="sales-totals mt-8"><tbody>
       <tr><td>Resultado antes de impostos</td><td class="num">${money(p.rai)}</td></tr>
       <tr><td>Matéria coletável estimada</td><td class="num">${money(p.base)}</td></tr>
       <tr><td>Taxa</td><td class="num">${p.rate_bp === null ? '—' : (p.rate_bp / 100).toLocaleString('pt-PT') + '%'}</td></tr>
       <tr class="grand"><td>IRPC estimado</td><td class="num">${p.tax === null ? '—' : money(p.tax)}</td></tr>
       <tr><td>Retenções e pagamentos por conta (conta ${esc(p.account)})</td><td class="num">${money(p.prepaid)}</td></tr>
       ${p.to_pay === null ? '' : `<tr><td>${p.to_pay >= 0 ? 'A pagar (estimativa)' : 'A recuperar (estimativa)'}</td><td class="num">${money(Math.abs(p.to_pay))}</td></tr>`}</tbody></table>
-    <div class="toolbar" style="margin-top:8px"><button id="irpc-calc">Recalcular</button>${open && !p.posted && p.rate_bp !== null ? '<button class="primary" id="irpc-post" data-admin>Lançar estimativa a 31/12</button>' : ''}</div>`;
+    <div class="toolbar mt-8"><button id="irpc-calc">Recalcular</button>${open && !p.posted && p.rate_bp !== null ? '<button class="primary" id="irpc-post" data-admin>Lançar estimativa a 31/12</button>' : ''}</div>`;
   const vals = () => formData(box.querySelector('#irpc-f'));
   box.querySelector('#irpc-calc').onclick = () => irpcCard(box, fy, vals());
   box.querySelector('#irpc-post')?.addEventListener('click', async () => {
@@ -413,7 +413,7 @@ async function bugsCard(box) {
     <p class="small">${st.pending ? `<b>${st.pending}</b> erro(s) por enviar.` : 'Nenhum erro por enviar.'}${st.last_sent ? ` Último envio: ${esc(st.last_sent)}.` : ''}${st.last_error ? ` <span class="muted">${esc(st.last_error)}</span>` : ''}</p>
     ${st.recent.length ? `<details><summary class="small">Ver o que vai ser enviado</summary><div class="table-wrap"><table><thead><tr><th>Quando</th><th>Origem</th><th>Erro</th><th>Onde</th></tr></thead><tbody>
       ${st.recent.map((e) => `<tr><td class="small">${esc(fmtDate((e.occurred_at || '').slice(0, 10)))}</td><td class="small">${esc(BUG_ORIGIN[e.origin] || e.origin)}</td><td class="small"><b>${esc(e.class)}</b> ${esc(e.message)}</td><td class="small mono">${esc(e.context || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
-    ${admin && !st.forced_off ? `<div class="toolbar" style="margin-top:10px">
+    ${admin && !st.forced_off ? `<div class="toolbar mt-10">
       <button id="bugs-toggle" class="${st.enabled ? '' : 'primary'}">${st.enabled ? 'Desligar o envio de erros' : 'Ligar o envio de erros'}</button>
       ${st.enabled && st.configured ? `<button id="bugs-send">Enviar agora</button><button id="bugs-test">Enviar um erro de teste</button>` : ''}</div>` : ''}`;
   const t = box.querySelector('#bugs-toggle');
@@ -449,10 +449,10 @@ async function fiscalRulesCard(box, reload) {
   const origin = (o) => (o || '').startsWith('pacote:') ? 'publicada pela IDEIA, confirmada' : 'introduzida na empresa';
   box.innerHTML = `<h2>Regras fiscais por data <span class="muted small">histórico das taxas legais</span></h2>
     ${data.pending.length ? `<div class="alert warn"><b>${data.pending.length} regra(s) nova(s) publicada(s) por confirmar.</b> Confirme depois de verificar a fonte; ignore se não se aplicar a esta empresa.</div>
-      <div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>A partir de</th><th>Valor atual nessa data</th><th>Novo valor</th><th>Fonte</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>A partir de</th><th>Valor atual nessa data</th><th>Novo valor</th><th>Fonte</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${data.pending.map((r) => `<tr><td>${esc(r.label)}</td><td>${fmtDate(r.valid_from)}</td><td>${esc(ruleValue({ ...r, value: r.current }))}</td><td><b>${esc(ruleValue(r))}</b></td><td class="small">${esc(r.source || r.pack_title)}</td>
         <td class="nowrap"><button class="primary" data-admin data-accept="${esc(r.id)}">Confirmar</button> <button data-admin data-ignore="${esc(r.id)}">Ignorar</button></td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${data.rules.length ? `<div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>De</th><th>Até</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>
+    ${data.rules.length ? `<div class="table-wrap"><table><thead><tr><th>Parâmetro</th><th>De</th><th>Até</th><th>Valor</th><th>Origem</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${data.rules.map((r) => `<tr><td>${esc(r.label)}</td><td>${r.valid_from ? fmtDate(r.valid_from) : 'sempre'}</td><td>${r.valid_to ? fmtDate(r.valid_to) : '—'}</td><td>${esc(ruleValue(r))}</td>
         <td class="small muted" title="${esc(r.source || '')}">${esc(origin(r.origin))}${r.created_by ? ' · ' + esc(r.created_by) : ''}</td>
         <td><button data-admin data-del="${r.id}" title="Apagar: a regra anterior passa a valer também neste período">Apagar</button></td></tr>`).join('')}</tbody></table></div>`
@@ -487,13 +487,13 @@ function regimeDialog(ri, done) {
     title: 'Regime fiscal',
     body: `<p class="small muted">Os documentos, salários e apuramentos de cada data usam o regime em vigor nessa data. Mudar de regime não altera nada do que já foi feito.</p>
       ${hist.length ? `<table class="small"><thead><tr><th>Desde</th><th>Regime</th></tr></thead><tbody>${hist.map((h) => `<tr><td>${h.since ? fmtDate(h.since) : 'o início'}</td><td>${esc(h.name)}${h.category ? ' · ' + esc(ri.categories[h.category]) : ''}</td></tr>`).join('')}</tbody></table>` : ''}
-      <div class="form" style="margin-top:10px">
+      <div class="form mt-10">
         <label>Novo regime<select name="regime">${Object.entries(ri.names).map(([k, v]) => `<option value="${k}" ${k !== ri.regime ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
         <label>A partir de<input type="date" name="from" value="${new Date().getFullYear()}-01-01"></label>
         <label class="rempe-only">Categoria<select name="category">${Object.entries(ri.categories).map(([k, v]) => `<option value="${k}" ${k === ri.category ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
         <div class="wide rempe-only small"><p>No REMPE (Lei n.º 70/VIII/2014) as faturas não levam IVA e indicam "Tributo Especial Unificado", o IVA das compras não é dedutível e os salários não calculam o INPS da entidade. A empresa tem de estar certificada pela Pró-Empresa.</p>
           <p class="muted">Ficam de fora do REMPE (art. 2.º, n.º 2) as empresas com:</p><ul>${exclusions.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-          <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="confirm" value="1"> Confirmo que nenhuma destas situações se aplica à empresa</label></div>
+          <label class="row-center"><input type="checkbox" name="confirm" value="1"> Confirmo que nenhuma destas situações se aplica à empresa</label></div>
         <p class="wide small muted organizada-only">Ao sair do REMPE a empresa fica pelo menos 5 anos em contabilidade organizada (art. 34.º). Reveja os códigos de IVA dos artigos e as taxas de INPS da entidade em Parâmetros fiscais.</p>
       </div>`,
     actions: [

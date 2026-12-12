@@ -81,7 +81,7 @@ final class PayrollImport
             throw new UserError('O ficheiro está vazio.');
         }
         $headers = array_map(static fn($c) => trim((string) $c), $rows[$headerAt][1]);
-        $data = array_values(array_filter(array_slice($rows, $headerAt + 1), static fn($r) => array_filter($r[1], static fn($c) => trim((string) $c) !== '')));
+        $data = array_values(array_filter(array_slice($rows, $headerAt + 1), static fn($r) => array_filter($r[1], static fn($c) => trim((string) $c) !== '') !== []));
         if (count($data) > self::MAX_ROWS) {
             throw new UserError('O ficheiro tem mais de ' . self::MAX_ROWS . ' linhas: divida-o.');
         }

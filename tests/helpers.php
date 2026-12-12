@@ -134,3 +134,24 @@ function closedLda(bool $reserveFull = false): Db
     Closing::openNextYear($db, 2025);
     return $db;
 }
+
+/**
+ * Alteração feita fora do programa (ex.: um editor de SQLite): tira as proteções da base de dados (v24), altera e volta a
+ * pô-las. Usado nos testes que confirmam que a cadeia de integridade apanha dados mexidos à mão.
+ */
+function outsideEdit(\Ideia\Db|\PDO $db, string $sql, array $params = []): void
+{
+    $pdo = $db instanceof \PDO ? $db : $db->pdo;
+    $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+    $guards = $pdo->query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE 'efatura_files_%'")->fetchAll(\PDO::FETCH_KEY_PAIR);
+    foreach (array_keys($guards) as $name) {
+        $pdo->exec("DROP TRIGGER \"$name\"");
+    }
+    try {
+        $pdo->prepare($sql)->execute($params);
+    } finally {
+        foreach ($guards as $create) {
+            $pdo->exec($create);
+        }
+    }
+}

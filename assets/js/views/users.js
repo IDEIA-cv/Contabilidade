@@ -21,7 +21,7 @@ export async function accessCard(box, onChange) {
         <label>Nome completo<input name="name" autocomplete="name"></label>
         <label>Palavra-passe<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label>
         <label>Repetir<input type="password" name="password2" autocomplete="new-password"></label></div>
-      <div class="toolbar" style="margin-top:10px"><button class="primary" id="setup-go">Ativar acessos</button></div>`;
+      <div class="toolbar mt-10"><button class="primary" id="setup-go">Ativar acessos</button></div>`;
     box.querySelector('#setup-go').onclick = async () => {
       const f = formData(box.querySelector('#setup'));
       if (f.password !== f.password2) return toast('As duas palavras-passe não são iguais.', 'bad');
@@ -42,8 +42,8 @@ export async function accessCard(box, onChange) {
     ${isAdmin ? `<div class="table-wrap"><table id="users"><caption class="sr-only">Utilizadores</caption><thead><tr><th>Utilizador</th><th>Nome</th><th>Perfil</th><th>Pessoal</th><th>Última entrada</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${data.users.map((u) => `<tr><td class="mono">${esc(u.username)}${u.active ? '' : ' <span class="badge">Desativado</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.role_name)}</td><td>${u.payroll ? 'Sim' : 'Não'}</td><td class="small">${esc(u.last_login || '—')}</td>
         <td><button data-edit="${esc(u.username)}">Alterar</button>${u.username !== me.username ? ` <button class="danger" data-del="${esc(u.username)}">Apagar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
-      <div class="toolbar" style="margin-top:10px"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button id="acc-log">Registo de acessos</button>${auth.mode === 'servidor' ? '' : '<button class="danger" id="acc-off">Desligar acessos</button>'}</div>
-      <ul class="small muted" style="margin-top:10px">${Object.entries(data.roles).map(([k, r]) => `<li><b>${esc(r.name)}</b>: ${esc(r.help || ROLE_HELP[k])}</li>`).join('')}</ul>`
+      <div class="toolbar mt-10"><button class="primary" id="u-new">Novo utilizador</button><button id="pw-mine">Mudar a minha palavra-passe</button><button id="acc-log">Registo de acessos</button>${auth.mode === 'servidor' ? '' : '<button class="danger" id="acc-off">Desligar acessos</button>'}</div>
+      <ul class="small muted mt-10">${Object.entries(data.roles).map(([k, r]) => `<li><b>${esc(r.name)}</b>: ${esc(r.help || ROLE_HELP[k])}</li>`).join('')}</ul>`
       : `<p class="muted small">${esc(ROLE_HELP[auth.role] || '')} Os utilizadores são geridos pelo administrador.</p><div class="toolbar"><button id="pw-mine">Mudar a minha palavra-passe</button></div>`}`;
 
   box.querySelector('#pw-mine').onclick = () => modal({

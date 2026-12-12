@@ -42,9 +42,9 @@ export async function render({ view }, year = Number(state.year) || new Date().g
       <div class="table-wrap"><table id="hol"><thead><tr><th>Data</th><th>Dia</th><th>Feriado</th><th>Âmbito</th><th>A empresa trabalha</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${o.holidays.map((h) => `<tr><td>${fmtDate(h.date)}</td><td>${esc(h.weekday)}</td><td>${esc(h.name)}${h.origin === 'sugerido' ? ' <span class="small muted">(lista sugerida)</span>' : ''}</td><td>${h.scope === 'municipal' ? 'Municipal' : 'Nacional'}</td>
         <td><label class="check"><input type="checkbox" data-work="${esc(h.date)}" data-admin ${h.company_works ? 'checked' : ''} aria-label="A empresa trabalha a ${fmtDate(h.date)}"> ${h.company_works ? 'Sim' : 'Não'}</label></td>
-        <td style="white-space:nowrap"><button class="link-btn" data-admin data-edit-h="${h.id}">Alterar</button> · <button class="link-btn" data-admin data-rm="${h.id}">Retirar</button></td></tr>`).join('')
+        <td class="nowrap"><button class="link-btn" data-admin data-edit-h="${h.id}">Alterar</button> · <button class="link-btn" data-admin data-rm="${h.id}">Retirar</button></td></tr>`).join('')
         || '<tr><td colspan="6" class="empty">Sem feriados gravados neste ano.</td></tr>'}</tbody></table></div>
-      <div class="toolbar" style="margin-top:8px"><button id="new-h" data-admin>Novo feriado</button>${o.missing.length && o.holidays.length ? `<button data-fill data-admin>Acrescentar os sugeridos em falta (${o.missing.length})</button>` : ''}</div>
+      <div class="toolbar mt-8"><button id="new-h" data-admin>Novo feriado</button>${o.missing.length && o.holidays.length ? `<button data-fill data-admin>Acrescentar os sugeridos em falta (${o.missing.length})</button>` : ''}</div>
       <p class="small muted">Fonte da lista sugerida: ${esc(o.source)} "A empresa trabalha" muda só os dias de trabalho da empresa: as horas feitas nesse dia continuam a ter o acréscimo de feriado.</p></div>
     <div class="card"><h2>Dias de trabalho da empresa</h2>
       <div class="form" id="ww"><fieldset class="wide"><legend>A empresa trabalha à</legend><div style="display:flex;flex-wrap:wrap;gap:4px 18px">${DAYS.map(([d, n]) => `<label class="check"><input type="checkbox" name="d${d}" ${o.weekdays.includes(d) ? 'checked' : ''}> ${n}</label>`).join('')}</div></fieldset>

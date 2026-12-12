@@ -33,6 +33,7 @@ final class BugCatcher
     /** @var array<string,bool> impressões digitais já guardadas neste pedido */
     private static array $seen = [];
     private static ?string $context = null;
+    private static ?string $reserve = null;
     /** @var callable|null transporte HTTP (substituído nos testes): fn(string $url, string $json, array $headers): array{int,string} */
     private static $transport = null;
 
@@ -210,9 +211,18 @@ final class BugCatcher
                 fwrite(STDERR, (string) $e . PHP_EOL);
             }
         });
+        // memória guardada para o registo de um erro fatal por falta de memória (libertada no fim do processo)
+        self::$reserve = str_repeat(' ', 65536);
         register_shutdown_function(static function (): void {
+            if (self::$reserve !== null) {
+                self::$reserve = null;
+            }
             $err = error_get_last();
             if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+                if (str_starts_with((string) $err['message'], 'Allowed memory size')) {
+                    // sem folga o próprio registo falharia (sobretudo no PHP 8.0): dá-lhe uns MB acima do que já está usado
+                    @ini_set('memory_limit', (string) (memory_get_usage() + 16 * 1024 * 1024));
+                }
                 self::record('PHP Fatal error', (string) $err['message'], (string) $err['file'], (int) $err['line'], [], 'error', false, 'unhandledError');
             }
         });

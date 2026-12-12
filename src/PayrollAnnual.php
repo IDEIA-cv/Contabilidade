@@ -61,7 +61,7 @@ final class PayrollAnnual
         }
         usort($emps, static fn($a, $b) => strcoll((string) $a['name'], (string) $b['name']));
         $posted = array_map('intval', array_column($db->all("SELECT month FROM payroll_runs WHERE year = ? AND status = 'lancado' ORDER BY month", [$year]), 'month'));
-        return ['year' => $year, 'columns' => array_map(static fn($c) => $c[0], self::COLUMNS), 'employees' => array_values($emps), 'months' => $months, 'total' => $total,
+        return ['year' => $year, 'columns' => array_map(static fn($c) => $c[0], self::COLUMNS), 'employees' => $emps, 'months' => $months, 'total' => $total,
             'posted_months' => $posted, 'drafts' => array_map('intval', array_column($db->all("SELECT month FROM payroll_runs WHERE year = ? AND status = 'rascunho' ORDER BY month", [$year]), 'month')),
             'check' => self::check($db, $year, $total)];
     }
@@ -125,7 +125,7 @@ final class PayrollAnnual
 ' . Company::identityHtml($db);
         return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Declaração de rendimentos ' . $year . ' · ' . $h($e['name']) . '</title>
 <style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:760px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}.legal-id{margin-top:24px;padding-top:6px;border-top:1px solid #e3e7ec;color:#5f6b7a;font-size:11px}@media print{.np{display:none}}</style></head><body>
-<p class="np"><button onclick="print()">Imprimir / guardar PDF</button></p>
-' . $body . ($autoprint ? "\n<script>addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" : '') . '</body></html>';
+' . PrintPage::button() . '
+' . $body . PrintPage::script($autoprint) . '</body></html>';
     }
 }

@@ -134,18 +134,6 @@ final class Notifications
         $pdo->prepare('UPDATE notifications SET resolved_at = ? WHERE key = ? AND resolved_at IS NULL')->execute([self::now(), $key]);
     }
 
-    /** Fecha todos os avisos ativos cuja chave começa por $prefix, exceto os indicados. */
-    public static function resolvePrefix(PDO $pdo, string $prefix, array $keep = []): void
-    {
-        $st = $pdo->prepare('SELECT key FROM notifications WHERE key LIKE ? AND resolved_at IS NULL');
-        $st->execute([str_replace(['%', '_'], ['\%', '\_'], $prefix) . '%']);
-        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $k) {
-            if (!in_array($k, $keep, true) && str_starts_with((string) $k, $prefix)) {
-                self::resolve($pdo, (string) $k);
-            }
-        }
-    }
-
     private static function insert(PDO $pdo, array $row): int
     {
         $row = array_filter($row, static fn($v) => $v !== null);

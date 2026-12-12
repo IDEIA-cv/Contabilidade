@@ -13,8 +13,8 @@ export async function render({ view }) {
       <div class="card"><h2>1. SAF-T de contabilidade</h2>
         <p class="muted">Ficheiro XML exportado do Primavera, PHC, Sage, Vendus ou outro programa (SAF-T CV ou PT). Importa contas, clientes, fornecedores e todos os lançamentos de um exercício.</p>
         <label class="sr-only" for="saft-file">Ficheiro SAF-T</label><input type="file" id="saft-file" accept=".xml,.gz">
-        <div class="toolbar" style="margin-top:10px"><button class="primary" id="saft-preview">Analisar ficheiro</button></div>
-        <div id="saft-out" style="margin-top:12px"></div></div>
+        <div class="toolbar mt-10"><button class="primary" id="saft-preview">Analisar ficheiro</button></div>
+        <div id="saft-out" class="mt-12"></div></div>
       <div class="card"><h2>2. Folhas Excel (CSV)</h2>
         <p class="muted">Guarde a folha como CSV (separador ponto e vírgula) a partir dos modelos. Importe por esta ordem: contas, terceiros, saldos de abertura, lançamentos.</p>
         <div class="form">
@@ -24,8 +24,8 @@ export async function render({ view }) {
           <label>Modelo<a class="btn" id="csv-template" href="#">Descarregar modelo</a></label>
           <label class="wide">Ficheiro<input type="file" id="csv-file" accept=".csv,.txt"></label>
         </div>
-        <div class="toolbar" style="margin-top:10px"><button id="csv-preview">Pré-visualizar</button><button class="primary" id="csv-import" data-admin>Importar</button></div>
-        <div id="csv-out" style="margin-top:12px"></div></div>
+        <div class="toolbar mt-10"><button id="csv-preview">Pré-visualizar</button><button class="primary" id="csv-import" data-admin>Importar</button></div>
+        <div id="csv-out" class="mt-12"></div></div>
     </div>
     <div class="grid cols-2">
       <div class="card"><h2>Exportar SAF-T (CV)</h2>
@@ -33,8 +33,8 @@ export async function render({ view }) {
         <div class="toolbar"><label>Exercício<select id="saft-year">${state.info.years.map((y) => `<option ${Number(y.year) === state.year ? 'selected' : ''}>${y.year}</option>`).join('')}</select></label>
           <label>Tipo<select id="saft-type"><option value="C">Contabilidade (C)</option><option value="F">Completo (F)</option></select></label></div>
         <p class="small muted">O ficheiro completo (F) junta à contabilidade os artigos, orçamentos, pró-formas e pagamentos.</p>
-        <div class="toolbar" style="margin-top:8px"><button id="saft-validate">Verificar com o XSD oficial</button><a class="btn primary" id="saft-export" href="#">Descarregar SAF-T</a></div>
-        <div id="saft-check" style="margin-top:8px"></div>
+        <div class="toolbar mt-8"><button id="saft-validate">Verificar com o XSD oficial</button><a class="btn primary" id="saft-export" href="#">Descarregar SAF-T</a></div>
+        <div id="saft-check" class="mt-8"></div>
         <p class="small muted">As faturas, faturas-recibo, talões, notas e guias são comunicadas à e-Fatura e não entram no SAF-T. Sem código postal em Cabo Verde, o campo obrigatório do XSD leva 0000-000.</p></div>
       <div class="card"><h2>Histórico de importações</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Histórico de importações"><table><thead><tr><th>Data</th><th>Origem</th><th>Ficheiro</th><th>Resumo</th></tr></thead><tbody>
         ${logs.map((l) => `<tr><td>${esc(l.ts)}</td><td>${esc(l.source)}</td><td style="overflow-wrap:anywhere">${esc(l.filename || '')}</td><td class="small">${esc(l.summary || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sem importações.</td></tr>'}</tbody></table></div></div>
@@ -57,10 +57,10 @@ export async function render({ view }) {
         <tr><td>Contas novas</td><td>${p.new_accounts.length} ${p.new_accounts.length ? `<details><summary class="small">ver</summary><div class="small mono">${p.new_accounts.map((a) => esc(a.code + ' ' + a.name)).join('<br>')}</div></details>` : ''}</td></tr>
         <tr><td>Terceiros</td><td>${p.customers} clientes, ${p.suppliers} fornecedores</td></tr></tbody></table>
         ${p.warnings.map((w) => `<div class="alert warn small">${esc(w)}</div>`).join('')}
-        ${p.conflicts.length ? `<h3 style="margin-top:12px">Contas a mapear</h3><p class="muted small">Estas contas têm subcontas no plano atual. Indique a conta de movimento de destino.</p>
+        ${p.conflicts.length ? `<h3 class="mt-12">Contas a mapear</h3><p class="muted small">Estas contas têm subcontas no plano atual. Indique a conta de movimento de destino.</p>
           ${p.conflicts.map((c) => `<div class="form"><label>${esc(c.code)} ${esc(c.name)}<input class="mono" data-map="${esc(c.code)}" placeholder="ex.: ${esc(c.code)}8"></label></div>`).join('')}` : ''}
         ${p.opening_total ? `<label style="display:flex;gap:8px;margin-top:12px"><input type="checkbox" id="saft-opening" ${p.suggest_opening ? 'checked' : ''}> Criar lançamento de abertura a partir dos saldos iniciais das contas</label>` : ''}
-        <div class="toolbar" style="margin-top:12px"><button class="primary" id="saft-commit" data-admin ${p.can_import ? '' : 'disabled'}>Importar ${p.transactions} lançamentos</button></div>`;
+        <div class="toolbar mt-12"><button class="primary" id="saft-commit" data-admin ${p.can_import ? '' : 'disabled'}>Importar ${p.transactions} lançamentos</button></div>`;
       const btn = saftOut.querySelector('#saft-commit');
       btn.onclick = async () => {
         btn.disabled = true;
@@ -98,7 +98,7 @@ export async function render({ view }) {
         ${commit ? (r.committed ? `<div class="alert good">Importação concluída: ${r.imported} registo(s).</div>` : '<div class="alert bad">Há erros: nada foi gravado. Corrija o ficheiro e repita.</div>')
           : `<div class="alert ${r.errors.length ? 'warn' : 'good'}">${r.rows} linha(s) lidas${r.entries !== undefined ? `, ${r.entries} lançamento(s)` : ''}. ${r.errors.length ? r.errors.length + ' erro(s).' : 'Sem erros: pode importar.'}</div>`}
         ${r.errors.length ? `<div class="table-wrap"><table><thead><tr><th>Linha</th><th>Erro</th></tr></thead><tbody>${r.errors.slice(0, 100).map((e) => `<tr><td>${e.line || '—'}</td><td>${esc(e.message)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-        <h3 style="margin-top:12px">Primeiras linhas</h3><div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+        <h3 class="mt-12">Primeiras linhas</h3><div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
         <tbody>${r.sample.map((s) => `<tr>${cols.map((c) => `<td>${esc(s[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
       if (commit && r.committed) { invalidateRefs(); await refreshInfo(); }
     } catch (err) { window.IdeiaBug?.notify(err); csvOut.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }

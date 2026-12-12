@@ -159,6 +159,7 @@ exit((int) $code);
 // ---------------------------------------------------------------------------------------------
 
 /** Arranca o servidor embutido e espera que responda (devolve null se não arrancou). */
+/** @return resource|null processo do servidor embutido, ou null se não arrancou */
 function startServer(array $cmd, array $env, string $app, string $log, int $port, ?string $data)
 {
     for ($attempt = 0; $attempt < 3; $attempt++) {
@@ -184,6 +185,7 @@ function startServer(array $cmd, array $env, string $app, string $log, int $port
 }
 
 /** Para o servidor e espera que a porta fique livre. */
+/** @param resource $proc */
 function stopServer($proc, int $port): void
 {
     proc_terminate($proc);
@@ -234,7 +236,8 @@ function say(string $s): void
     fwrite(STDOUT, $s . PHP_EOL);
 }
 
-function fail(string $s): never
+/** @return never */
+function fail(string $s)
 {
     fwrite(STDERR, PHP_EOL . '  ERRO: ' . $s . PHP_EOL . PHP_EOL);
     exit(1);

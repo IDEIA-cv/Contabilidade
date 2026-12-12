@@ -10,7 +10,63 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 23;
+    public const SCHEMA_VERSION = 24;
+
+    /**
+     * v24: proteções na própria base de dados (revisão de qualidade v0.25). Lançamentos validados e documentos de venda
+     * emitidos ou anulados não mudam nem se apagam: um erro do programa que o tentasse falha logo, em vez de só ser
+     * apanhado mais tarde pela cadeia de integridade. Só ficam livres as ligações e estados que mudam depois
+     * (estorno, pagamento, e-Fatura, anulação). Índices nas chaves estrangeiras usadas em listas e ao apagar.
+     */
+    private const GUARDS_V24 = <<<'SQL'
+CREATE TRIGGER IF NOT EXISTS entries_validated_no_update BEFORE UPDATE ON entries
+WHEN OLD.status = 'validado' AND (NEW.status IS NOT OLD.status OR NEW.fiscal_year IS NOT OLD.fiscal_year OR NEW.journal IS NOT OLD.journal
+    OR NEW.number IS NOT OLD.number OR NEW.date IS NOT OLD.date OR NEW.description IS NOT OLD.description OR NEW.document IS NOT OLD.document
+    OR NEW.total_cents IS NOT OLD.total_cents OR NEW.validated_at IS NOT OLD.validated_at OR NEW.validated_seq IS NOT OLD.validated_seq
+    OR NEW.hash IS NOT OLD.hash OR NEW.prev_hash IS NOT OLD.prev_hash OR NEW.hash_v IS NOT OLD.hash_v)
+BEGIN SELECT RAISE(ABORT, 'Lançamento validado: não pode ser alterado (use o estorno).'); END;
+CREATE TRIGGER IF NOT EXISTS entries_validated_no_delete BEFORE DELETE ON entries WHEN OLD.status = 'validado'
+BEGIN SELECT RAISE(ABORT, 'Lançamento validado: não pode ser apagado (use o estorno).'); END;
+CREATE TRIGGER IF NOT EXISTS entry_lines_validated_no_insert BEFORE INSERT ON entry_lines
+WHEN (SELECT status FROM entries WHERE id = NEW.entry_id) = 'validado'
+BEGIN SELECT RAISE(ABORT, 'Lançamento validado: não pode ser alterado (use o estorno).'); END;
+CREATE TRIGGER IF NOT EXISTS entry_lines_validated_no_update BEFORE UPDATE ON entry_lines
+WHEN (SELECT status FROM entries WHERE id = OLD.entry_id) = 'validado'
+BEGIN SELECT RAISE(ABORT, 'Lançamento validado: não pode ser alterado (use o estorno).'); END;
+CREATE TRIGGER IF NOT EXISTS entry_lines_validated_no_delete BEFORE DELETE ON entry_lines
+WHEN (SELECT status FROM entries WHERE id = OLD.entry_id) = 'validado'
+BEGIN SELECT RAISE(ABORT, 'Lançamento validado: não pode ser alterado (use o estorno).'); END;
+CREATE TRIGGER IF NOT EXISTS sales_issued_no_update BEFORE UPDATE ON sales_docs
+WHEN OLD.status <> 'rascunho' AND (NEW.status = 'rascunho' OR NEW.type IS NOT OLD.type OR NEW.series IS NOT OLD.series OR NEW.number IS NOT OLD.number
+    OR NEW.doc_no IS NOT OLD.doc_no OR NEW.date IS NOT OLD.date OR NEW.third_party IS NOT OLD.third_party OR NEW.customer_name IS NOT OLD.customer_name
+    OR NEW.customer_nif IS NOT OLD.customer_nif OR NEW.net_cents IS NOT OLD.net_cents OR NEW.discount_cents IS NOT OLD.discount_cents
+    OR NEW.vat_cents IS NOT OLD.vat_cents OR NEW.total_cents IS NOT OLD.total_cents OR NEW.withholding_cents IS NOT OLD.withholding_cents
+    OR NEW.hash IS NOT OLD.hash OR NEW.prev_hash IS NOT OLD.prev_hash)
+BEGIN SELECT RAISE(ABORT, 'Documento emitido: não pode ser alterado (emita uma nota de crédito ou anule).'); END;
+CREATE TRIGGER IF NOT EXISTS sales_issued_no_delete BEFORE DELETE ON sales_docs WHEN OLD.status <> 'rascunho'
+BEGIN SELECT RAISE(ABORT, 'Documento emitido: não pode ser apagado.'); END;
+CREATE TRIGGER IF NOT EXISTS sales_lines_issued_no_insert BEFORE INSERT ON sales_doc_lines
+WHEN (SELECT status FROM sales_docs WHERE id = NEW.doc_id) <> 'rascunho'
+BEGIN SELECT RAISE(ABORT, 'Documento emitido: não pode ser alterado (emita uma nota de crédito ou anule).'); END;
+CREATE TRIGGER IF NOT EXISTS sales_lines_issued_no_update BEFORE UPDATE ON sales_doc_lines
+WHEN (SELECT status FROM sales_docs WHERE id = OLD.doc_id) <> 'rascunho'
+BEGIN SELECT RAISE(ABORT, 'Documento emitido: não pode ser alterado (emita uma nota de crédito ou anule).'); END;
+CREATE TRIGGER IF NOT EXISTS sales_lines_issued_no_delete BEFORE DELETE ON sales_doc_lines
+WHEN (SELECT status FROM sales_docs WHERE id = OLD.doc_id) <> 'rascunho'
+BEGIN SELECT RAISE(ABORT, 'Documento emitido: não pode ser alterado (emita uma nota de crédito ou anule).'); END;
+CREATE INDEX IF NOT EXISTS ix_lines_party ON entry_lines(third_party) WHERE third_party IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_entries_reverses ON entries(reverses) WHERE reverses IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_bank_lines_statement ON bank_lines(statement_id);
+CREATE INDEX IF NOT EXISTS ix_bank_lines_match ON bank_lines(match_id) WHERE match_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_bank_match_ledger_match ON bank_match_ledger(match_id);
+CREATE INDEX IF NOT EXISTS ix_sales_entry ON sales_docs(entry_id) WHERE entry_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_sales_lines_item ON sales_doc_lines(item_id) WHERE item_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_purchases_entry ON purchase_docs(entry_id) WHERE entry_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_purchase_lines_item ON purchase_doc_lines(item_id) WHERE item_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_items_family ON items(family_id) WHERE family_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_depreciations_entry ON fixed_asset_depreciations(entry_id) WHERE entry_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_payroll_runs_entry ON payroll_runs(entry_id) WHERE entry_id IS NOT NULL;
+SQL;
 
     public PDO $pdo;
     public string $path;
@@ -300,6 +356,11 @@ final class Db
                 AND COALESCE(customer_nif, '') <> '' AND credit_manifest IS NULL");
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
+        if ($v < 24) {
+            // v24: lançamentos validados e documentos emitidos protegidos na base de dados; índices das chaves estrangeiras
+            // (criados em ensureIndexes(), que corre sempre: uma proteção tirada fora do programa volta ao abrir)
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
     }
 
     private function ensureIndexes(): void
@@ -309,6 +370,7 @@ final class Db
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchase_iud ON purchase_docs(iud) WHERE iud IS NOT NULL');
         // índice criado aqui (e não no schema.sql) porque a coluna iud só existe depois da migração v8
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_sales_iud ON sales_docs(iud) WHERE iud IS NOT NULL');
+        $this->pdo->exec(self::GUARDS_V24);
         // Próximas migrações (que alterem tabelas existentes): if ($v < 4) { ...; $this->setMeta('schema_version', '4'); }
     }
 
@@ -371,7 +433,9 @@ final class Db
      * Transação com reserva de escrita logo no início (BEGIN IMMEDIATE): com vários utilizadores a gravar ao mesmo tempo,
      * quem chega depois espera pela vez (busy_timeout) em vez de falhar com "database is locked", o que acontecia
      * com BEGIN normal quando duas transações que já tinham lido tentavam escrever.
-     * @template T @param callable():T $fn @return T
+     * @template T
+     * @param callable():T $fn
+     * @return T
      */
     public function transaction(callable $fn): mixed
     {

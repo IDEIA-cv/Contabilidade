@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { sendByEmail } from '../email.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
 import { invalidateRefs } from './entries.js';
-import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize, cashSelect, bindCashSelect } from '../util.js';
+import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize, cashSelect, bindCashSelect, vatLabel, bpText } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 import { selHead, selCell, selBox, bindSelection } from '../selection.js';
 import { payDialog as payPurchase, meta as purchasesMeta } from './purchases.js';
@@ -36,8 +36,8 @@ const STATUS = { rascunho: ['Rascunho', 'warn'], emitido: ['Emitido', 'good'], a
 
 const saleVats = () => state.info.vat_codes.filter((v) => v.kind !== 'dedutivel' && Number(v.active ?? 1));
 /** Rótulo de um código de IVA de vendas: taxa (e o código quando não é o normal). */
-const vatText = (v) => (Number(v.rate_bp) ? pctText(v.rate_bp) : 'Isento') + (['NOR', 'ISE'].includes(v.code) ? '' : ` (${v.code})`);
-const pctText = (bp) => (Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + '%';
+const vatText = vatLabel;
+const pctText = bpText;
 const qtyText = (milli) => (Number(milli) / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 3 });
 const toMilli = (t) => { const n = Number(String(t ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 1000) : NaN; };
 const toBp = (t) => { const n = Number(String(t ?? '').replace(/[\s%]/g, '').replace(',', '.') || 0); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
@@ -136,7 +136,7 @@ async function renderList({ view, query }) {
         <label>De<input type="date" name="from" value="${esc(f.from)}"></label>
         <label>Até<input type="date" name="to" value="${esc(f.to)}"></label>
       </form>
-      <div class="toolbar" style="margin-top:10px;justify-content:space-between">
+      <div class="toolbar mt-10 justify-between">
         <span class="muted small">${res.total} documento(s)${f.type === 'faturas' || f.pay ? ` · faturado ${money(res.invoiced)} · por receber ${money(res.open)}` : ''}</span>
         <span class="toolbar">${filtered ? '<button id="clear">Limpar filtros</button>' : ''}<button id="xlsx">Excel</button>${selBox}</span>
       </div>
@@ -235,7 +235,7 @@ async function renderEditor({ view, query }, doc) {
     <div class="card"><div class="form" id="head">
       <label>Tipo de documento<select name="type" ${doc ? 'disabled' : ''}>${[...new Set([...CREATABLE, type])].map((t) => `<option value="${t}" ${t === type ? 'selected' : ''}>${T[t].name}</option>`).join('')}</select></label>
       <label class="cust-field">Cliente${paidNow ? ' (opcional)' : ''}
-        <span style="display:flex;gap:6px"><input name="customer" list="dl-custs" value="${esc(custLabel(curCust))}" placeholder="Escreva o nome ou NIF" autocomplete="off" style="flex:1">
+        <span style="display:flex;gap:6px"><input name="customer" list="dl-custs" value="${esc(custLabel(curCust))}" placeholder="Escreva o nome ou NIF" autocomplete="off" class="grow">
         <button type="button" id="new-cust" title="Criar um cliente novo">+ Novo</button></span>
         <span class="small" id="cust-hint"></span></label>
       ${paidNow ? `<label>Nome do cliente (sem ficha)<input name="customer_name" value="${esc(d.customer_name || '')}" placeholder="${type === 'TV' ? 'Consumidor final' : ''}"></label>
@@ -264,7 +264,7 @@ async function renderEditor({ view, query }, doc) {
       </div>
     </div>
     <div class="card"><label class="form" style="display:block">Observações (aparecem no documento)<textarea name="notes" id="notes" rows="3" style="width:100%">${esc(d.notes || '')}</textarea></label></div>
-    <div class="toolbar no-print sticky-actions" style="justify-content:flex-end">
+    <div class="toolbar no-print sticky-actions justify-end">
       ${doc ? '<button id="delete" class="danger">Apagar rascunho</button><button id="preview">Pré-visualizar</button>' : ''}
       <button id="save">Guardar rascunho</button><button class="primary" id="issue">Emitir ${esc(info.name.toLowerCase())}</button>
     </div>`;
@@ -585,15 +585,15 @@ async function renderDoc(ctx, id) {
         : `<h2>Artigos</h2><div class="table-wrap"><table><thead><tr><th>Código</th><th>Descrição</th><th class="num">Qtd.</th>${isGuide ? '<th>Un.</th>' : '<th class="num">Preço</th><th class="num">Desc.</th><th>IVA</th><th class="num">Total</th>'}</tr></thead>
         <tbody>${d.lines.map((l) => `<tr${l.line_type === 'D' ? ' class="deduction"' : ''}><td class="mono">${l.line_type === 'D' ? 'Dedução' : esc(l.code || '')}</td><td>${esc(l.description)}${l.exemption ? `<div class="small muted">${esc(exemptText(l.exemption))}</div>` : ''}</td><td class="num">${qtyText(l.qty_milli)}</td>
           ${isGuide ? `<td>${esc(l.unit || '')}</td>` : `<td class="num">${money(l.price_cents)}</td><td class="num">${Number(l.discount_bp) ? pctText(l.discount_bp) : ''}</td><td>${Number(l.vat_rate_bp) ? pctText(l.vat_rate_bp) : 'Isento'}</td><td class="num">${money(l.net_cents)}</td>`}</tr>`).join('')}</tbody></table></div>`}
-      ${isGuide ? '' : `<div class="toolbar" style="justify-content:flex-end"><table class="sales-totals"><tbody>
+      ${isGuide ? '' : `<div class="toolbar justify-end"><table class="sales-totals"><tbody>
         ${Number(d.discount_cents) ? `<tr><td>Descontos</td><td class="num">${money(d.discount_cents)}</td></tr>` : ''}
         ${d.type === 'RC' ? '' : `<tr><td>Total sem IVA</td><td class="num">${money(d.net_cents)}</td></tr><tr><td>IVA</td><td class="num">${money(d.vat_cents)}</td></tr>`}
         <tr class="grand"><td>Total</td><td class="num">${money(d.total_cents)} ECV</td></tr></tbody></table></div>`}
-      ${d.notes ? `<p class="small" style="white-space:pre-wrap"><b>Observações:</b> ${esc(d.notes)}</p>` : ''}
+      ${d.notes ? `<p class="small pre-wrap"><b>Observações:</b> ${esc(d.notes)}</p>` : ''}
     </div>
     ${d.efatura_status && d.status === 'emitido' ? `<div class="card no-print" id="ef-card"><h2>e-Fatura</h2>
       <dl class="dl"><dt>Estado</dt><dd>${esc((EF_STATUS[d.efatura_status] || [d.efatura_status])[0])}${d.efatura_at ? ` · ${fmtDate(d.efatura_at.slice(0, 10))} ${esc(d.efatura_at.slice(11, 16))}` : ''}</dd>
-        ${d.iud ? `<dt>IUD</dt><dd class="mono" style="word-break:break-all">${esc(d.iud)}</dd>` : ''}
+        ${d.iud ? `<dt>IUD</dt><dd class="mono break-all">${esc(d.iud)}</dd>` : ''}
         ${d.efatura_message ? `<dt>Resposta</dt><dd class="small">${esc(d.efatura_message)}</dd>` : ''}</dl>
       ${d.iud ? `<div class="toolbar"><button id="ef-check">Verificar com o XSD oficial</button><a class="btn" href="${api.href('efatura.xml', { id: d.id })}">${d.efatura_status === 'autorizado' ? 'Descarregar XML guardado' : 'Descarregar XML'}</a>
         ${META.efatura && !['autorizado', 'excluido'].includes(d.efatura_status) ? '<button class="primary" id="ef-send">Enviar à e-Fatura</button>' : ''}<a href="#/${cpath('efatura')}" class="small">Página e-Fatura</a></div>
@@ -631,7 +631,7 @@ async function renderDoc(ctx, id) {
   if (files) {
     api.get('efatura.files', { sale: d.id }).then(({ files: list, kinds }) => {
       const signed = list.some((f) => f.kind === 'assinado');
-      files.innerHTML = list.length ? `<h3 style="margin-top:12px">XML guardados <span class="small muted">sem alterações (DL 79/2020, art. 10.º)</span></h3><ul class="small">
+      files.innerHTML = list.length ? `<h3 class="mt-12">XML guardados <span class="small muted">sem alterações (DL 79/2020, art. 10.º)</span></h3><ul class="small">
         ${list.map((f) => `<li><a href="${api.href('efatura.file', { id: f.id })}">${esc(kinds[f.kind] || f.kind)}</a> · ${fmtDate(f.created_at.slice(0, 10))} ${esc(f.created_at.slice(11, 16))}
           · <span class="mono" title="SHA-256">${esc(f.sha256.slice(0, 12))}…</span></li>`).join('')}</ul>
         ${d.efatura_status === 'autorizado' && !signed ? `<p class="small muted">Falta o XML assinado e autorizado: obtenha-o do Middleware ou carregue o ficheiro descarregado da Plataforma Eletrónica.</p>
@@ -759,7 +759,7 @@ async function renderItems({ view, query }) {
     <div class="card"><div class="table-wrap"><table id="items"><caption class="sr-only">Artigos</caption>
       <thead><tr><th>Código</th><th>Descrição</th><th>Tipo de artigo</th><th>Produto/serviço</th><th>Unidade</th><th class="num">Preço s/ IVA</th><th>IVA</th><th class="num">Preço c/ IVA</th></tr></thead>
       <tbody id="rows"></tbody></table></div><div id="pages"></div>
-      <div class="toolbar" style="justify-content:flex-end;margin-top:8px"><button id="xlsx">Excel</button></div></div>`;
+      <div class="toolbar justify-end mt-8"><button id="xlsx">Excel</button></div></div>`;
   let offset = 0;
   const draw = (all = false) => {
     const q = view.querySelector('#q').value.trim().toLowerCase();
@@ -791,7 +791,7 @@ async function renderItems({ view, query }) {
     const m = modal({
       title: isNew ? 'Novo artigo' : `Editar ${r.code}`,
       body: `<div class="form">
-        <label>Tipo de artigo<span style="display:flex;gap:6px"><select name="family_id" style="flex:1">${famOpts(r.family_id)}</select><button type="button" id="new-fam" title="Criar um tipo de artigo novo">+ Novo</button></span></label>
+        <label>Tipo de artigo<span style="display:flex;gap:6px"><select name="family_id" class="grow">${famOpts(r.family_id)}</select><button type="button" id="new-fam" title="Criar um tipo de artigo novo">+ Novo</button></span></label>
         <label>Produto ou serviço<select name="kind"><option value="P" ${r.kind !== 'S' ? 'selected' : ''}>Produto</option><option value="S" ${r.kind === 'S' ? 'selected' : ''}>Serviço</option></select></label>
         <label>Código<input name="code" class="mono" value="${esc(r.code || '')}" placeholder="automático"></label>
         <label class="wide">Descrição<input name="name" value="${esc(r.name || '')}"></label>
@@ -801,10 +801,10 @@ async function renderItems({ view, query }) {
         <label>Preço sem IVA<input name="price" class="num" inputmode="decimal" value="${r.price_cents !== undefined ? money(r.price_cents) : ''}"></label>
         <label>Preço com IVA<input name="price_vat" class="num" inputmode="decimal"><span class="small muted">pode preencher qualquer um dos dois</span></label>
         <label class="wide exempt-row">Motivo de isenção<select name="exemption">${exemptOpts(r.exemption)}</select></label>
-        <details class="wide"><summary>Opções avançadas</summary><div class="form" style="margin-top:8px">
+        <details class="wide"><summary>Opções avançadas</summary><div class="form mt-8">
           <label>Conta de rendimentos<input name="account" class="mono" value="${esc(r.account || '')}" placeholder="711 produtos · 721 serviços"></label>
           <label>Código de barras<input name="barcode" value="${esc(r.barcode || '')}"></label>
-          <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="active" ${r.active === undefined || Number(r.active) ? 'checked' : ''}> Ativo</label>
+          <label class="row-center"><input type="checkbox" name="active" ${r.active === undefined || Number(r.active) ? 'checked' : ''}> Ativo</label>
         </div></details></div>`,
       actions: [
         ...(isNew ? [] : [{ label: Number(r.uses) ? 'Desativar' : 'Apagar', danger: true, onClick: async () => {
@@ -897,7 +897,7 @@ async function renderDebtors({ view, query }) {
         ${BUCKETS.map(([k]) => `<td class="num ${k !== 'a_vencer' && x[k] ? 'neg' : ''}">${x[k] ? money(x[k]) : ''}</td>`).join('')}
         <td class="num"><b>${money(x.open)}</b></td>
         <td>${x.reminder ? `<span class="badge ${x.reminder.level >= 3 ? 'bad' : x.reminder.level === 2 ? 'warn' : ''}" title="${x.reminder.count} lembrete(s) enviado(s)">${fmtDate(x.reminder.date)}</span>` : (x.overdue && x.third_party ? '<span class="muted small">nunca</span>' : '')}</td>
-        <td class="no-print" style="white-space:nowrap">${x.third_party && x.overdue ? `<button data-pay data-remind="${x.third_party}">Lembrete</button> ` : ''}${x.third_party ? `<a class="btn" href="#/${cpath('cliente/' + x.third_party)}">Ver faturas</a>` : ''}</td></tr>`).join('')
+        <td class="no-print nowrap">${x.third_party && x.overdue ? `<button data-pay data-remind="${x.third_party}">Lembrete</button> ` : ''}${x.third_party ? `<a class="btn" href="#/${cpath('cliente/' + x.third_party)}">Ver faturas</a>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="10" class="empty">Não há dívidas de clientes. 👍</td></tr>'}</tbody>
       ${r.rows.length ? `<tfoot><tr class="total"><td>Total</td><td></td>${BUCKETS.map(([k]) => `<td class="num">${money(t[k])}</td>`).join('')}<td class="num">${money(t.open)}</td><td></td><td class="no-print"></td></tr></tfoot>` : ''}
     </table></div></div>`;
@@ -932,9 +932,9 @@ export async function reminderDialog(party, level, done) {
       <div class="toolbar" style="justify-content:space-between;align-items:center">
         <div><b>${esc(p.party.name)}</b> · ${p.docs.length} fatura(s) vencida(s) · <b class="neg">${money(p.total_cents)}</b></div>
         <label class="small">Tom <select id="rm-level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${Number(k) === p.level ? 'selected' : ''}>${k}. ${v}</option>`).join('')}</select></label></div>
-      <div class="small muted" style="margin-top:4px">${p.docs.map((d) => `${esc(d.doc_no)} (${d.days_overdue} dias, ${money(d.open_cents)})`).join(' · ')}</div>
-      <div class="small muted" style="margin-top:4px">${p.history.length ? `Lembretes anteriores: ${p.history.slice(0, 5).map((h) => `${fmtDate(h.date)} (${h.level}, ${h.channel})`).join(', ')}` : 'Ainda não foi enviado nenhum lembrete a este cliente.'}</div>
-      <div class="toolbar" style="margin-top:6px"><button type="button" id="rm-letter">Imprimir carta</button><button type="button" id="rm-letter-sent">Registar carta entregue</button></div></div>`;
+      <div class="small muted mt-4">${p.docs.map((d) => `${esc(d.doc_no)} (${d.days_overdue} dias, ${money(d.open_cents)})`).join(' · ')}</div>
+      <div class="small muted mt-4">${p.history.length ? `Lembretes anteriores: ${p.history.slice(0, 5).map((h) => `${fmtDate(h.date)} (${h.level}, ${h.channel})`).join(', ')}` : 'Ainda não foi enviado nenhum lembrete a este cliente.'}</div>
+      <div class="toolbar mt-6"><button type="button" id="rm-letter">Imprimir carta</button><button type="button" id="rm-letter-sent">Registar carta entregue</button></div></div>`;
   const m = sendByEmail({
     title: `Lembrete de pagamento: ${LEVELS[p.level].toLowerCase()}`,
     wide: true,
@@ -997,7 +997,7 @@ async function renderCustomer(ctx, id) {
         <td>${d.days_overdue > 0 ? `<span class="badge ${d.days_overdue > 90 ? 'bad' : 'warn'}">${d.days_overdue} dias</span>` : '<span class="badge">A vencer</span>'}</td>
         <td class="no-print"><button data-pay="${d.id}">${supplier ? 'Registar pagamento' : 'Emitir recibo'}</button></td></tr>`).join('') || `<tr><td colspan="7" class="empty">${supplier ? 'Não há faturas deste fornecedor por pagar.' : 'Este cliente não tem faturas por pagar.'}</td></tr>`}</tbody>
       ${c.open_docs.length ? `<tfoot><tr class="total"><td colspan="4">Total em dívida</td><td class="num">${money(c.open)}</td><td colspan="2"></td></tr></tfoot>` : ''}</table></div>
-      ${c.open_docs.length ? '<div class="toolbar" style="justify-content:flex-end;margin-top:8px"><button id="x-open">Excel</button></div>' : ''}
+      ${c.open_docs.length ? '<div class="toolbar justify-end mt-8"><button id="x-open">Excel</button></div>' : ''}
       <p class="small muted">${supplier ? 'Faturas registadas em Compras' : 'Faturas emitidas neste programa'}. Dívidas de anos anteriores ou importadas aparecem em <a href="${link({ tab: 'extrato' })}">Movimentos e extrato</a>.</p></div>`;
     box.querySelectorAll('[data-pay]').forEach((b) => {
       b.onclick = async () => (supplier
@@ -1020,7 +1020,7 @@ async function renderCustomer(ctx, id) {
         <td class="num">${Number(r.debit_cents) ? money(r.debit_cents) : ''}</td><td class="num">${Number(r.credit_cents) ? money(r.credit_cents) : ''}</td><td class="num">${money(r.balance)}</td></tr>`).join('')
         || '<tr><td colspan="8" class="empty">Sem movimentos neste período.</td></tr>'}</tbody>
       <tfoot><tr class="total"><td colspan="5">Totais do período</td><td class="num">${money(st.debit)}</td><td class="num">${money(st.credit)}</td><td class="num">${money(st.closing)}</td></tr></tfoot></table></div>
-      <div class="toolbar no-print" style="justify-content:flex-end;margin-top:8px"><button id="x-st">Excel</button><button data-print>Imprimir esta tabela</button></div></div>`;
+      <div class="toolbar no-print justify-end mt-8"><button id="x-st">Excel</button><button data-print>Imprimir esta tabela</button></div></div>`;
     const per = box.querySelector('#per');
     per.querySelectorAll('input, select').forEach((i) => { i.onchange = () => { location.hash = link(formData(per)); }; });
     box.querySelector('#x-st').onclick = () => tableToXlsx(box.querySelector('#t-st'), `extrato_${cu.name}_${from}_${to}.xlsx`, { sheet: 'Extrato', title: `Extrato de conta corrente — ${cu.name} — ${fmtDate(from)} a ${fmtDate(to)}` });
@@ -1060,7 +1060,7 @@ async function familiesDialog(vats, onChange) {
     title: 'Tipos de artigo', wide: true,
     body: `<p class="muted small">Crie os seus próprios tipos de artigo (por exemplo Bebidas, Materiais de construção, Formação, Manutenção). Ao escolher o tipo num artigo novo, o IVA e a conta são preenchidos.</p>
       <div class="table-wrap"><table><thead><tr><th>Tipo de artigo</th><th>Produtos ou serviços</th><th>IVA</th><th>Conta</th><th class="num">Artigos</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="fam-rows"></tbody></table></div>
-      <h3 style="margin-top:16px" id="fam-title">Novo tipo de artigo</h3>
+      <h3 class="mt-16" id="fam-title">Novo tipo de artigo</h3>
       <div class="form" id="fam-form">
         <input type="hidden" name="id">
         <label>Nome<input name="name" placeholder="Ex.: Bebidas"></label>
@@ -1069,7 +1069,7 @@ async function familiesDialog(vats, onChange) {
         <label class="fam-ex wide">Motivo de isenção<select name="exemption">${exemptOpts('')}</select></label>
         <label>Conta de rendimentos<input name="account" class="mono" placeholder="711 / 721 (opcional)"></label>
       </div>
-      <div class="toolbar" style="margin-top:10px"><button class="primary" id="fam-save">Guardar tipo de artigo</button><button id="fam-clear">Limpar</button></div>`,
+      <div class="toolbar mt-10"><button class="primary" id="fam-save">Guardar tipo de artigo</button><button id="fam-clear">Limpar</button></div>`,
     actions: [{ label: 'Fechar', onClick: () => { onChange(); } }],
   });
   const el = m.el;

@@ -135,14 +135,14 @@ export async function activityPanel(el, opts = {}) {
     const areas = [...new Set([...res.areas, 'acessos'])];
     el.innerHTML = `
       <form class="form" id="${uid}-f" role="search" aria-label="Filtros do histórico">
-        ${res.admin && !opts.mine ? `<label>Utilizador<select name="user"><option value="">Todos</option>${res.users.map((u) => `<option ${u === f.user ? 'selected' : ''}>${esc(u)}</option>`).join('')}<option value="-" ${f.user === '-' ? 'selected' : ''}>Sem utilizador (antes dos acessos)</option></select></label>` : `<p class="muted small wide" style="margin:0">Mostra só a atividade de <b>${esc(res.me || 'quem usa este computador')}</b>.</p>`}
+        ${res.admin && !opts.mine ? `<label>Utilizador<select name="user"><option value="">Todos</option>${res.users.map((u) => `<option ${u === f.user ? 'selected' : ''}>${esc(u)}</option>`).join('')}<option value="-" ${f.user === '-' ? 'selected' : ''}>Sem utilizador (antes dos acessos)</option></select></label>` : `<p class="muted small wide m-0">Mostra só a atividade de <b>${esc(res.me || 'quem usa este computador')}</b>.</p>`}
         <label>Área<select name="area"><option value="">Todas</option>${areas.map((a) => `<option value="${esc(a)}" ${a === f.area ? 'selected' : ''}>${esc(AREAS[a] || a)}</option>`).join('')}</select></label>
         <label>De<input type="date" name="from" value="${esc(f.from)}"></label>
         <label>Até<input type="date" name="to" value="${esc(f.to)}"></label>
         <label>Pesquisar<input type="search" name="q" value="${esc(f.q)}" placeholder="N.º de documento, conta, nome…"></label>
         <label class="check"><input type="checkbox" name="access" ${f.access ? 'checked' : ''}> Incluir entradas e saídas</label>
       </form>
-      <div class="toolbar" style="margin-top:10px;justify-content:space-between"><span class="muted small" id="${uid}-count" aria-live="polite"></span>
+      <div class="toolbar mt-10 justify-between"><span class="muted small" id="${uid}-count" aria-live="polite"></span>
         <span class="toolbar"><button type="button" id="${uid}-clear" hidden>Limpar filtros</button>${opts.compact ? `<a class="btn" href="#/${cpath('atividade')}">Abrir o histórico completo</a>` : `<button type="button" id="${uid}-xlsx">Excel</button>`}</span></div>
       <div id="${uid}-list"></div>`;
     const form = el.querySelector(`#${uid}-f`);
@@ -176,7 +176,7 @@ export async function activityPanel(el, opts = {}) {
     list.innerHTML = `${pager(res.total, f.offset, f.limit, 'registos')}
       <div class="table-wrap"${opts.compact ? ' style="max-height:420px;overflow:auto"' : ''} tabindex="0" role="region" aria-label="Histórico de atividade"><table class="activity">
         <thead><tr><th>Data e hora</th><th>Utilizador</th><th>Área</th><th>O que foi feito</th></tr></thead><tbody>
-        ${res.rows.map((r) => { const [area, text, link] = describe(r); return `<tr><td class="small" style="white-space:nowrap">${esc(fmtTs(r.ts))}</td><td>${userLabel(r.user)}</td><td class="small">${esc(area)}</td>
+        ${res.rows.map((r) => { const [area, text, link] = describe(r); return `<tr><td class="small nowrap">${esc(fmtTs(r.ts))}</td><td>${userLabel(r.user)}</td><td class="small">${esc(area)}</td>
           <td>${link ? `<a href="#/${cpath(link)}">${esc(text)}</a>` : esc(text)}</td></tr>`; }).join('')
           || `<tr><td colspan="4" class="empty">${filtered ? 'Nenhum registo com estes filtros.' : 'Ainda não há atividade registada.'}</td></tr>`}
         </tbody></table></div>${pager(res.total, f.offset, f.limit, 'registos', { sizes: !opts.compact, bottom: true })}`;

@@ -323,7 +323,7 @@ final class Purchases
             foreach ($settlements as $s) {
                 $db->insert('purchase_settlements', ['payment_id' => $id] + $s);
             }
-            if (!empty($d['register']) && $d['register'] !== 'false') {
+            if (Input::flag($d['register'] ?? null)) {
                 return self::register($db, $id);
             }
             return self::get($db, $id);

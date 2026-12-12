@@ -94,7 +94,7 @@ return [
         check(str_contains($r['name'], '(cópia de '));
         // adulteração: altera um valor de um lançamento validado diretamente no ficheiro
         $t = new \PDO('sqlite:' . $tmp);
-        $t->exec('UPDATE entry_lines SET debit_cents = 100 WHERE id = (SELECT MIN(id) FROM entry_lines WHERE debit_cents > 0)');
+        outsideEdit($t, 'UPDATE entry_lines SET debit_cents = 100 WHERE id = (SELECT MIN(id) FROM entry_lines WHERE debit_cents > 0)');
         $t = null;
         $r2 = \Ideia\Companies::restore($tmp, 'adulterada.ideia');
         same(false, $r2['chain_ok']);

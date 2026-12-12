@@ -164,7 +164,7 @@ final class Leave
             // na saída: as vencidas por gozar e as proporcionais ao tempo de serviço do ano (a confirmar com o contabilista)
             $months = (int) substr((string) $e['end_date'], 5, 2);
             $prop = (int) round($p['days'] * $months / 12);
-            $exit = ['available' => max(0, $plus + ($ent['vests'] !== null && $ent['vests'] <= $e['end_date'] ? $ent['days'] : 0) - $minus), 'proportional' => $prop];
+            $exit = ['available' => max(0, $plus + ((string) $ent['vests'] !== '' && $ent['vests'] <= $e['end_date'] ? $ent['days'] : 0) - $minus), 'proportional' => $prop];
         }
         return ['year' => $year, 'entitled' => $ent['days'], 'vests' => $ent['vests'], 'vested' => $vested, 'rule' => $ent['rule'], 'carried' => $carried,
             'initial' => $adj['inicial'], 'adjust' => $adj['ajuste'], 'taken' => $taken, 'scheduled' => $scheduled, 'returned' => $returned,

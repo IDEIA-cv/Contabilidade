@@ -2,7 +2,7 @@
 /data/*
 !/data/.htaccess
 !/data/index.html
-/node_modules/
+/node_modules
 /tests/e2e/output/
 .DS_Store
 /bugcatcher.json
