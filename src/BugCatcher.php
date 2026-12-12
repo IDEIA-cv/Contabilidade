@@ -212,7 +212,7 @@ final class BugCatcher
             }
         });
         // memória guardada para o registo de um erro fatal por falta de memória (libertada no fim do processo)
-        self::$reserve = str_repeat(' ', 65536);
+        self::$reserve = str_repeat(' ', 512 * 1024);
         register_shutdown_function(static function (): void {
             if (self::$reserve !== null) {
                 self::$reserve = null;
