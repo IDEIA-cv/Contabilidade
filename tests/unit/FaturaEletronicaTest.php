@@ -305,7 +305,7 @@ return [
     'art. 9.º, n.os 3 e 5: documentação técnica da versão atual arquivada e com o dicionário de dados completo' => function () {
         $file = TechDoc::archivePath();
         check(is_file($file), 'falta docs/tecnica/documentacao-tecnica-v' . IDEIA_VERSION . '.md: corra php tools/doc-tecnica.php');
-        same(TechDoc::markdown(), (string) file_get_contents($file), 'a cópia arquivada não corresponde ao código: corra php tools/doc-tecnica.php');
+        same(TechDoc::markdown(), str_replace("\r\n", "\n", (string) file_get_contents($file)), 'a cópia arquivada não corresponde ao código: corra php tools/doc-tecnica.php');
         $db = demoCompany();
         $tables = array_column($db->all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"), 'name');
         $doc = array_column(TechDoc::dictionary(), 'name');
