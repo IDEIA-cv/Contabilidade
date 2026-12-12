@@ -219,7 +219,10 @@ return [
         $lines = is_file("$dir/erros/fila.jsonl") ? (file("$dir/erros/fila.jsonl", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
         check($lines !== [], 'nenhum erro na fila; saída do PHP: ' . implode(' | ', array_slice($out, 0, 5)));
         $classes = array_map(static fn($l) => json_decode($l, true)['exception']['class'], $lines);
-        same(['PHP Warning', 'RuntimeException', 'Error', 'PHP Fatal error'], $classes, 'saída do PHP: ' . implode(' | ', $out) . ' · memory_limit ' . ini_get('memory_limit'));
+        // PHP 8.0: depois de esgotar a memória o PHP já não deixa o registo correr (fica só no registo de erros do PHP);
+        // o pacote portátil e os servidores usam versões mais recentes
+        $expected = PHP_VERSION_ID >= 80100 ? ['PHP Warning', 'RuntimeException', 'Error', 'PHP Fatal error'] : ['PHP Warning', 'RuntimeException', 'Error'];
+        same($expected, $classes, 'saída do PHP: ' . implode(' | ', $out) . ' · memory_limit ' . ini_get('memory_limit'));
         same('cli', json_decode($lines[1], true)['context']);
         array_map('unlink', glob("$dir/erros/{,.}[!.]*", GLOB_BRACE) ?: []);
         @rmdir("$dir/erros");
