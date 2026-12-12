@@ -51,7 +51,7 @@ final class Efatura
     public const SETTINGS = [
         'efatura_enabled' => '0', 'efatura_since' => '', 'efatura_repo' => '3', 'efatura_led' => '', 'efatura_software_code' => '',
         'efatura_transmitter_nif' => '', 'efatura_mw_url' => 'https://localhost:3443', 'efatura_mw_key' => '', 'efatura_mw_verify' => '0',
-        'efatura_contingency_reason' => '4',
+        'efatura_contingency_reason' => '4', 'efatura_auto_send' => '1',
     ];
     public const DOCS = [
         'manual' => ['manual-tecnico-fatura-eletronica-v11.0.pdf', 'Manual técnico da fatura eletrónica (v11.0, 14/03/2025)', 'application/pdf'],
@@ -199,6 +199,9 @@ final class Efatura
         $db->setMeta('efatura_mw_url', $url);
         $db->setMeta('efatura_mw_verify', !empty($in['mw_verify']) && $in['mw_verify'] !== 'false' ? '1' : '0');
         $db->setMeta('efatura_contingency_reason', $reason);
+        if (array_key_exists('auto_send', $in)) {
+            $db->setMeta('efatura_auto_send', in_array($in['auto_send'], [false, 0, '0', 'false', ''], true) ? '0' : '1');
+        }
         if (array_key_exists('mw_key', $in) && trim((string) $in['mw_key']) !== '') {
             $db->setMeta('efatura_mw_key', trim((string) $in['mw_key']));
         }
@@ -240,6 +243,67 @@ final class Efatura
             $p[] = 'Código do software registado na Plataforma Eletrónica.';
         }
         return $p;
+    }
+
+    // ================================================================== comunicação à AT (DL 79/2020, art. 13.º)
+
+    /** Dados a comunicar na Plataforma Eletrónica: estabelecimento onde se emite e programa usado. */
+    public static function communicationData(Db $db): array
+    {
+        return [
+            'nif' => (string) $db->meta('company_nif'),
+            'establishment' => trim(implode(', ', array_filter([trim((string) $db->meta('company_address')), trim((string) $db->meta('company_city'))]))),
+            'led' => (string) $db->meta('efatura_led'),
+            'software' => 'IDEIA Contabilidade',
+            'producer' => 'IDEIA',
+            'software_code' => (string) $db->meta('efatura_software_code'),
+            'version' => IDEIA_VERSION,
+        ];
+    }
+
+    public const COMMUNICATION_LABELS = [
+        'nif' => ['NIF do emitente', true], 'establishment' => ['Estabelecimento (morada onde emite)', true], 'led' => ['LED (lógica de emissão)', true],
+        'software' => ['Programa de faturação', true], 'producer' => ['Produtor do programa', true], 'software_code' => ['Código do software', true],
+        'version' => ['Versão do programa', false],
+    ];
+
+    /**
+     * O que mudou desde a última comunicação confirmada. Mudanças obrigatórias (estabelecimento, LED, programa) têm de ser
+     * comunicadas antes de emitir; a versão é informativa (confirme se a Plataforma a pedir).
+     */
+    public static function communication(Db $db): array
+    {
+        $cur = self::communicationData($db);
+        $saved = json_decode((string) $db->meta('efatura_communicated'), true);
+        $changes = [];
+        if (is_array($saved)) {
+            foreach (self::COMMUNICATION_LABELS as $k => [$label, $required]) {
+                if ((string) ($saved['data'][$k] ?? '') !== $cur[$k]) {
+                    $changes[] = ['field' => $k, 'label' => $label, 'before' => (string) ($saved['data'][$k] ?? ''), 'now' => $cur[$k], 'required' => $required];
+                }
+            }
+        }
+        $required = !is_array($saved) || (bool) array_filter($changes, static fn($c) => $c['required']);
+        return ['current' => $cur, 'labels' => array_map(static fn($l) => $l[0], self::COMMUNICATION_LABELS), 'communicated' => is_array($saved) ? $saved : null,
+            'changes' => $changes, 'needed' => self::enabled($db) && $required];
+    }
+
+    /** Confirma que os dados atuais foram comunicados (ou atualizados) na Plataforma Eletrónica. */
+    public static function markCommunicated(Db $db): array
+    {
+        $data = self::communicationData($db);
+        if ($data['establishment'] === '' || $data['led'] === '') {
+            throw new UserError('Preencha a morada da empresa e o LED antes de confirmar a comunicação.');
+        }
+        $db->setMeta('efatura_communicated', json_encode(['data' => $data, 'at' => date('Y-m-d H:i:s'), 'by' => Auth::author()], JSON_UNESCAPED_UNICODE));
+        $db->audit('efatura.comunicacao', $data);
+        return self::communication($db);
+    }
+
+    /** Notas de crédito à espera de manifestação (emitidas e recebidas), de todos os períodos. */
+    public static function manifests(Db $db): array
+    {
+        return Vat::pendingManifests($db, '0000-01-01', '9999-12-31');
     }
 
     // ================================================================== IUD
@@ -854,8 +918,12 @@ final class Efatura
         return $data;
     }
 
-    /** Envia documentos através do Middleware. Devolve o resultado por documento. */
-    public static function send(Db $db, array $ids, ?callable $transport = null): array
+    /**
+     * Envia documentos através do Middleware. Devolve o resultado por documento.
+     * Na autorização guarda o XML enviado e a resposta (DL 79/2020, art. 10.º) e pede o XML assinado ao Middleware
+     * ($fetch; nos testes só quando é passado). $quick: ligação com tempo de espera curto (envio automático ao emitir).
+     */
+    public static function send(Db $db, array $ids, ?callable $transport = null, ?callable $fetch = null, bool $quick = false): array
     {
         if (!self::enabled($db)) {
             throw new UserError('Ative e configure a e-Fatura antes de enviar documentos.');
@@ -865,7 +933,8 @@ final class Efatura
         if ($url === '' || $key === '') {
             throw new UserError('Indique o endereço e a chave de transmissor (transmitter-key) do Middleware.');
         }
-        $transport ??= [self::class, 'httpPost'];
+        $real = $transport === null;
+        $transport ??= $quick ? static fn(string $u, string $z, array $h, bool $v) => self::httpPost($u, $z, $h, $v, 3) : [self::class, 'httpPost'];
         $results = [];
         foreach ($ids as $id) {
             $id = (int) $id;
@@ -888,7 +957,19 @@ final class Efatura
                     'cv-ef-repository-code: ' . substr($iud, 2, 1),
                 ], $db->meta('efatura_mw_verify') === '1');
                 [$ok, $msg] = self::parseResponse($code, $body);
+                if ($ok) {
+                    // art. 10.º: o XML enviado e a resposta ficam guardados sem alterações
+                    EfaturaFiles::store($db, ['direction' => 'emitido', 'kind' => 'enviado', 'sales_doc_id' => $id, 'iud' => $iud, 'file_name' => $iud . '.xml',
+                        'xml' => $xml, 'response' => "HTTP {$code}\n" . $body, 'source' => 'envio']);
+                }
                 self::setStatus($db, $id, $ok ? 'autorizado' : 'rejeitado', $msg, $mode);
+                if ($ok && ($real || $fetch !== null)) {
+                    try {
+                        EfaturaFiles::fetchSigned($db, $id, $fetch);
+                    } catch (\Throwable $e) {
+                        BugCatcher::notify($e, 'warning', false); // o documento está autorizado; o XML assinado obtém-se depois
+                    }
+                }
                 $results[] = ['id' => $id, 'doc_no' => $d['doc_no'], 'ok' => $ok, 'status' => $ok ? 'autorizado' : 'rejeitado', 'message' => $msg];
             } catch (\Throwable $e) {
                 $offline = $e instanceof \RuntimeException && $e->getCode() === self::OFFLINE;
@@ -902,6 +983,29 @@ final class Efatura
         }
         $db->audit('efatura.envio', ['documentos' => count($ids), 'autorizados' => count(array_filter($results, static fn($r) => $r['ok']))]);
         return $results;
+    }
+
+    /**
+     * DL 79/2020, art. 7.º, n.º 1: o documento é autorizado antes de ser usado. Com a e-Fatura ativa (e o envio automático
+     * ligado), cada documento fiscal é enviado logo ao ser emitido; sem ligação fica pendente, em contingência, como antes.
+     */
+    public static function autoSend(Db $db, array $ids, ?callable $transport = null, ?callable $fetch = null): array
+    {
+        if (!$ids || !self::enabled($db) || $db->meta('efatura_auto_send') === '0') {
+            return [];
+        }
+        $types = "'" . implode("','", array_keys(self::DOC_TYPES)) . "'";
+        $in = implode(',', array_map('intval', $ids));
+        $todo = array_map('intval', array_column($db->all("SELECT id FROM sales_docs WHERE id IN ($in) AND status = 'emitido' AND type IN ($types)
+            AND COALESCE(efatura_status, 'pendente') = 'pendente' ORDER BY id"), 'id'));
+        if (!$todo) {
+            return [];
+        }
+        if ((string) $db->meta('efatura_mw_url') === '' || (string) $db->meta('efatura_mw_key') === '') {
+            return array_map(static fn($id) => ['id' => $id, 'doc_no' => $db->value('SELECT doc_no FROM sales_docs WHERE id = ?', [$id]), 'ok' => false, 'status' => 'pendente',
+                'message' => 'Não foi enviado à e-Fatura: falta a chave de transmissor do Middleware (Fatura eletrónica → Configuração).'], $todo);
+        }
+        return self::send($db, $todo, $transport, $fetch, true);
     }
 
     /** Interpreta a resposta do serviço de emissão (JSON com "succeeded" e "messages", ou outro conteúdo). */
@@ -925,7 +1029,7 @@ final class Efatura
     }
 
     /** POST multipart/form-data com o ZIP no campo "file". Lança RuntimeException se não houver ligação. */
-    public static function httpPost(string $url, string $zip, array $headers, bool $verify): array
+    public static function httpPost(string $url, string $zip, array $headers, bool $verify, int $connectTimeout = 10): array
     {
         if (!function_exists('curl_init')) {
             throw new UserError('A extensão curl do PHP não está ativa (necessária para comunicar com o Middleware).');
@@ -938,7 +1042,7 @@ final class Efatura
             CURLOPT_POSTFIELDS => ['file' => new \CURLFile($tmp, 'application/octet-stream', 'dfe.zip')],
             CURLOPT_HTTPHEADER => array_merge($headers, ['Accept: application/json']),
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_CONNECTTIMEOUT => $connectTimeout,
             CURLOPT_TIMEOUT => 60,
             CURLOPT_SSL_VERIFYPEER => $verify,
             CURLOPT_SSL_VERIFYHOST => $verify ? 2 : 0,

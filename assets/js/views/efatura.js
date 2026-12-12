@@ -45,6 +45,14 @@ async function renderQueue(box, ov, ctx) {
     ${ov.enabled ? '' : `<div class="alert info">A e-Fatura ainda não está ativa nesta empresa. Os documentos fiscais ficam aqui marcados como <b>por comunicar</b>.
       Para ligar a aplicação à e-Fatura siga os passos em <a href="#/${cpath('efatura/documentacao')}">Documentação oficial</a> e preencha a <a href="#/${cpath('efatura/configurar')}">Configuração</a>.</div>`}
     ${readinessHtml(ov)}
+    ${ov.communication.needed ? `<div class="alert warn">${ov.communication.communicated ? '<b>Os dados de emissão mudaram desde a última comunicação à DNRE.</b>' : '<b>Confirme a comunicação à DNRE do estabelecimento e do programa.</b>'}
+      A lei pede que estejam atualizados na Plataforma Eletrónica antes de emitir (DL 79/2020, art. 13.º). <a href="#/${cpath('efatura/configurar')}">Ver o que comunicar</a></div>` : ''}
+    ${ov.files.authorized_without_signed ? `<div class="alert info"><b>${ov.files.authorized_without_signed} documento(s) autorizado(s) sem o XML assinado guardado.</b> O XML enviado já está guardado; o assinado obtém-se do Middleware.
+      <button id="fetch-signed" class="ro-ok">Obter os XML assinados</button></div>` : ''}
+    ${ov.manifests.sales.length || ov.manifests.purchases.length ? `<div class="card"><h2>Notas de crédito à espera de manifestação</h2>
+      <p class="small muted">DL 79/2020, art. 8.º, n.º 2: a nota de crédito que reduz o IVA precisa da manifestação do adquirente na Plataforma Eletrónica.</p><ul class="small">
+      ${ov.manifests.sales.map((m) => `<li><a href="#/${cpath('vendas/' + m.id)}">${esc(m.doc_no)}</a> · ${fmtDate(m.date)} · ${esc(m.customer_name || '')} · IVA ${money(m.vat_cents)} · aguarda o cliente</li>`).join('')}
+      ${ov.manifests.purchases.map((m) => `<li><a href="#/${cpath('compras/' + m.id)}">${esc(m.supplier_doc || m.doc_no)}</a> · ${fmtDate(m.date)} · ${esc(m.supplier || '')} · IVA ${money(m.vat_cents)} · a empresa tem de se manifestar</li>`).join('')}</ul></div>` : ''}
     <div class="kpis">${kpi('pendente', 'Por comunicar', 'warn')}${kpi('autorizado', 'Autorizados', 'good')}${kpi('rejeitado', 'Rejeitados', 'bad')}${kpi('erro', 'Com erros', 'bad')}${kpi('excluido', 'Não comunicar')}</div>
     <div class="card"><form class="form" id="flt">
       <label>Estado<select name="status"><option value="">Todos</option>${Object.entries(STATUS).map(([k, [l]]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -71,6 +79,10 @@ async function renderQueue(box, ov, ctx) {
         }).join('') || '<tr><td colspan="8" class="empty">Não há documentos com este filtro.</td></tr>'}</tbody></table></div>
       <div id="out"></div>
     </div>`;
+  box.querySelector('#fetch-signed')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { const r = await api.post('efatura.fetch_signed', { all: 1 }); toast(r.message, r.ok ? 'good' : ''); render(ctx); } catch (err) { toast(err, 'bad'); e.target.disabled = false; }
+  });
   const flt = box.querySelector('#flt');
   flt.querySelectorAll('select, input').forEach((i) => { i.onchange = () => go(cpath('efatura?' + new URLSearchParams(formData(flt)))); });
   const selected = () => [...box.querySelectorAll('.sel:checked')].map((i) => Number(i.closest('tr').dataset.id));
@@ -129,6 +141,7 @@ function renderSettings(box, ov, ctx) {
         <label>Código do software<input name="software_code" class="mono" maxlength="10" value="${esc(s.software_code)}" placeholder="atribuído pela DNRE"><span class="small muted">até 10 letras ou algarismos</span></label>
         <label>NIF do transmissor<input name="transmitter_nif" class="mono" inputmode="numeric" maxlength="9" value="${esc(s.transmitter_nif)}" placeholder="vazio = NIF da empresa"><span class="small muted">só se outra entidade transmite por si (ex.: contabilista)</span></label>
         <label>Motivo de contingência por omissão<select name="contingency_reason">${opt(ov.contingency_reasons, s.contingency_reason)}</select><span class="small muted">usado quando um documento é enviado mais de 24 h depois de emitido</span></label>
+        <label style="flex-direction:row;align-items:center;gap:8px" class="wide"><input type="checkbox" name="auto_send" ${s.auto_send !== '0' ? 'checked' : ''}> Enviar cada documento à e-Fatura logo ao emitir (recomendado: a lei pede a autorização antes de entregar o documento ao cliente; sem ligação fica em contingência)</label>
       </div>
       <h2 style="margin-top:20px">Ligação ao Middleware da e-Fatura</h2>
       <p class="small muted">O Middleware é a aplicação da DNRE instalada no seu computador. Assina os documentos com os certificados da Plataforma Eletrónica e envia-os à e-Fatura. Esta aplicação gera o XML, valida-o com o XSD oficial e entrega-o ao Middleware.</p>
@@ -140,7 +153,16 @@ function renderSettings(box, ov, ctx) {
       </div>
       <div class="toolbar" style="margin-top:12px"><button class="primary" type="submit" data-admin>Guardar configuração</button><button type="button" id="test">Testar ligação ao Middleware</button></div>
       <div id="test-out"></div>
-    </form>`;
+    </form>
+    <div class="card" id="comm"><h2>Comunicação à DNRE: estabelecimento e programa</h2>
+      <p class="small muted">A empresa comunica na Plataforma Eletrónica onde emite e que programa usa, e atualiza esses dados antes de emitir quando mudam (DL 79/2020, art. 13.º). Use estes dados:</p>
+      <dl class="dl">${Object.entries(ov.communication.labels).map(([k, l]) => `<dt>${esc(l)}</dt><dd>${esc(ov.communication.current[k] || '—')}</dd>`).join('')}</dl>
+      ${ov.communication.changes.length ? `<div class="alert ${ov.communication.needed ? 'warn' : 'info'} small"><b>Mudou desde a última comunicação:</b><ul>${ov.communication.changes.map((c) => `<li>${esc(c.label)}: ${esc(c.before || '—')} → ${esc(c.now || '—')}${c.required ? '' : ' (informativo: atualize se a Plataforma o pedir)'}</li>`).join('')}</ul></div>` : ''}
+      <p class="small">${ov.communication.communicated ? `Última comunicação confirmada em ${fmtDate(ov.communication.communicated.at.slice(0, 10))}${ov.communication.communicated.by ? ` por ${esc(ov.communication.communicated.by)}` : ''}.` : 'Ainda não confirmou a comunicação.'}</p>
+      <div class="toolbar"><button class="primary ro-ok" id="comm-ok" data-admin>Já comuniquei estes dados na Plataforma</button><a href="https://pe.efatura.cv" target="_blank" rel="noopener" class="small">Abrir a Plataforma Eletrónica</a></div></div>`;
+  box.querySelector('#comm-ok').onclick = async () => {
+    try { await api.post('efatura.communicated', {}); toast('Comunicação registada.', 'good'); render(ctx); } catch (err) { toast(err, 'bad'); }
+  };
   const form = box.querySelector('#cfg');
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -169,6 +191,9 @@ function renderDocs(box, ov) {
       <div class="card"><h2>Documentos oficiais (cópia local)</h2>
         <ul class="doc-list">${Object.entries(ov.docs).map(([k, d]) => `<li><a href="${api.href('efatura.doc', { id: k })}" target="_blank" rel="noopener">${esc(d.title)}</a> <span class="small muted">${esc(d.file.split('.').pop().toUpperCase())} · ${kb(d.size)}</span></li>`).join('')}</ul>
         <p class="small muted">Esquemas XSD oficiais (versão de 27/05/2024) e SAF-T CV incluídos na aplicação, em <span class="mono">resources/efatura/xsd</span>. Cada documento é validado com estes esquemas antes do envio.</p></div>
+      <div class="card"><h2>Documentação técnica do programa</h2>
+        <p class="small">Funcionalidades, ciclos de operação, controlos, auditoria, mecanismos de integridade e dicionário de dados desta versão, para apresentar à Administração Fiscal (DL 79/2020, art. 9.º, n.os 3 e 5). Cada versão publicada tem a sua cópia.</p>
+        <div class="toolbar"><a class="btn ro-ok" id="techdoc" href="${api.href('system.techdoc')}" target="_blank" rel="noopener">Abrir a documentação técnica</a></div></div>
       <div class="card"><h2>Páginas oficiais</h2>
         <ul class="doc-list">${ov.links.map(([u, t]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul>
         <h3>Middleware da e-Fatura</h3>

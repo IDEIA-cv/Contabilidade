@@ -416,6 +416,24 @@ final class Purchases
     }
 
     /** Regista: número interno da série (tipo/ano) e lançamento contabilístico. */
+    /**
+     * Nota de crédito recebida pela e-Fatura: a empresa manifesta-se na Plataforma Eletrónica (DL 79/2020, art. 8.º, n.º 2).
+     * Regista a data em que o fez (vazio = desfaz).
+     */
+    public static function recordManifest(Db $db, int $id, string $date): array
+    {
+        $d = $db->one('SELECT id, type, status, date, doc_no, iud FROM purchase_docs WHERE id = ?', [$id]);
+        if (!$d || $d['type'] !== 'NF' || $d['status'] !== 'registado') {
+            throw new UserError('Só as notas de crédito de fornecedores registadas pedem a manifestação na Plataforma Eletrónica.');
+        }
+        if ($date !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $d['date'] || $date > date('Y-m-d'))) {
+            throw new UserError('Indique a data em que se manifestou na Plataforma Eletrónica (entre a data da nota e hoje).');
+        }
+        $db->run('UPDATE purchase_docs SET manifest_at = ? WHERE id = ?', [$date !== '' ? $date : null, $id]);
+        $db->audit('compra.manifestacao', ['id' => $id, 'doc' => $d['doc_no'], 'data' => $date !== '' ? $date : null]);
+        return self::get($db, $id);
+    }
+
     public static function register(Db $db, int $id): array
     {
         return $db->transaction(static function () use ($db, $id) {

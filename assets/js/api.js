@@ -13,6 +13,8 @@ async function parse(res) {
     if (body.updating) { err.updating = true; window.dispatchEvent(new CustomEvent('ideia:updating')); }
     // versão sem as regras fiscais em vigor: a operação só continua se o utilizador confirmar
     if (body.outdated) err.outdated = true;
+    // empresa bloqueada pela verificação de integridade (DL 79/2020, art. 9.º): só leitura
+    if (body.locked) { err.locked = true; window.dispatchEvent(new CustomEvent('ideia:locked')); }
     throw err;
   }
   return body.data;

@@ -804,6 +804,9 @@ final class Sales
         return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int) substr($d, 5, 2), (int) substr($d, 8, 2), (int) substr($d, 0, 4));
     }
 
+    /** Documentos emitidos neste pedido (para o envio automático à e-Fatura depois de gravados, Api::handle). */
+    public static array $issued = [];
+
     /** Emite um rascunho: número seguinte da série, cadeia de hash e lançamento contabilístico. */
     public static function issue(Db $db, int $id): array
     {
@@ -862,9 +865,39 @@ final class Sales
             if ($info['efatura'] && Efatura::enabled($db)) {
                 Efatura::assignIud($db, $id);
             }
+            if ($d['type'] === 'NC' && (int) $d['vat_cents'] > 0 && trim((string) ($d['party_nif'] ?? $d['customer_nif'] ?? '')) !== '') {
+                // DL 79/2020, art. 8.º, n.º 2 (CIVA, art. 65.º, n.º 5): a regularização do IVA a favor da empresa depende da manifestação do cliente
+                $db->run("UPDATE sales_docs SET credit_manifest = 'pendente' WHERE id = ?", [$id]);
+            }
             $db->audit('venda.emitida', ['id' => $id, 'doc' => $docNo, 'total' => $d['total_cents']]);
+            self::$issued[] = $id;
             return self::get($db, $id);
         });
+    }
+
+    public const MANIFEST = ['pendente' => 'Aguarda a manifestação do cliente', 'aceite' => 'Aceite pelo cliente', 'recusada' => 'Recusada pelo cliente'];
+
+    /**
+     * Regista a manifestação do cliente sobre uma nota de crédito com IVA (DL 79/2020, art. 8.º, n.º 2; CIVA, art. 65.º, n.º 5).
+     * Recusada: o IVA regularizado na nota não pode ser deduzido; o programa avisa no apuramento (o acerto é do contabilista).
+     */
+    public static function recordManifest(Db $db, int $id, string $status, string $date): array
+    {
+        $d = $db->one('SELECT id, type, status, date, doc_no, credit_manifest FROM sales_docs WHERE id = ?', [$id]);
+        if (!$d || $d['type'] !== 'NC' || $d['status'] !== 'emitido' || $d['credit_manifest'] === null) {
+            throw new UserError('Só as notas de crédito emitidas com IVA a clientes com NIF aguardam a manifestação do cliente.');
+        }
+        if (!isset(self::MANIFEST[$status])) {
+            throw new UserError('Estado da manifestação inválido.');
+        }
+        if ($status !== 'pendente') {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $d['date'] || $date > date('Y-m-d')) {
+                throw new UserError('Indique a data da manifestação do cliente (entre a data da nota e hoje).');
+            }
+        }
+        $db->run('UPDATE sales_docs SET credit_manifest = ?, credit_manifest_at = ? WHERE id = ?', [$status, $status === 'pendente' ? null : $date, $id]);
+        $db->audit('venda.manifestacao', ['id' => $id, 'doc' => $d['doc_no'], 'estado' => $status, 'data' => $status === 'pendente' ? null : $date]);
+        return self::get($db, $id);
     }
 
     /** Regras da e-Fatura verificadas antes de emitir (identificação do adquirente, motivo e origem das notas). */
@@ -1363,7 +1396,18 @@ final class Sales
     public static function verifyChain(Db $db): array
     {
         $errors = [];
+        $failures = [];
         $count = 0;
+        $accepted = array_flip(Integrity::accepted($db));
+        $acceptedCount = 0;
+        $add = static function (string $key, string $record, string $message, array $extra = []) use (&$errors, &$failures, &$acceptedCount, $accepted): void {
+            if (isset($accepted[$key])) {
+                $acceptedCount++;
+                return;
+            }
+            $errors[] = $message;
+            $failures[] = ['key' => $key, 'record' => $record, 'message' => $message] + $extra;
+        };
         foreach ($db->all('SELECT type, series FROM doc_series') as $s) {
             $prev = '';
             $expected = 1;
@@ -1377,19 +1421,21 @@ final class Sales
             foreach ($db->all("SELECT * FROM sales_docs WHERE type IN ($in) AND series = ? AND number IS NOT NULL ORDER BY number", [...$types, $s['series']]) as $d) {
                 $count++;
                 if ((int) $d['number'] !== $expected++) {
-                    $errors[] = "Falta o número " . ($expected - 1) . " na série {$s['type']} {$s['series']}.";
+                    $add("S:N:{$s['type']}:{$s['series']}:" . ($expected - 1) . ':' . $d['number'], 'doc_series#' . $s['type'] . '/' . $s['series'],
+                        "Falta o número " . ($expected - 1) . " na série {$s['type']} {$s['series']}.");
                     $expected = (int) $d['number'] + 1;
                 }
                 $v = (int) ($d['hash_v'] ?? 1);
                 $digest = $v >= 2 ? self::linesDigest($db->all('SELECT * FROM sales_doc_lines WHERE doc_id = ? ORDER BY line_no', [(int) $d['id']]), $db->all('SELECT invoice_id, amount_cents FROM sales_settlements WHERE receipt_id = ? ORDER BY invoice_id', [(int) $d['id']])) : '';
                 $h = self::docHash($d['date'], $d['issued_at'], $d['doc_no'], (int) $d['total_cents'], (string) ($d['customer_nif'] ?? ''), $prev, $v, $digest);
                 if ($h !== $d['hash']) {
-                    $errors[] = "O documento {$d['doc_no']} foi alterado depois de emitido.";
+                    $add('S:H:' . $d['id'] . ':' . substr(hash('sha256', $d['hash'] . '|' . $h), 0, 16), 'sales_docs#' . $d['id'],
+                        "O documento {$d['doc_no']} foi alterado depois de emitido.", ['stored' => $d['hash'], 'computed' => $h]);
                 }
                 $prev = (string) $d['hash'];
             }
         }
-        return ['ok' => !$errors, 'documents' => $count, 'errors' => $errors];
+        return ['ok' => !$errors, 'documents' => $count, 'errors' => $errors, 'failures' => $failures, 'accepted' => $acceptedCount];
     }
 
     /** Versão do hash dos documentos emitidos a partir de agora (2 = inclui as linhas e as liquidações). */

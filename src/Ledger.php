@@ -531,9 +531,18 @@ final class Ledger
         $count = 0;
         $cur = null;
         $result = null;
-        $check = static function (array $e) use (&$prev, &$count): bool {
-            if ((string) $e['prev_hash'] !== $prev || self::hashEntry($e, $prev, (int) ($e['hash_v'] ?? 1)) !== $e['hash']) {
-                return false;
+        // falhas já analisadas num relato técnico do produtor (Integrity::resolve): a cadeia continua a partir do registo
+        $accepted = array_flip(Integrity::accepted($db));
+        $fail = null;
+        $check = static function (array $e) use (&$prev, &$count, &$fail, $accepted): bool {
+            $computed = self::hashEntry($e, $prev, (int) ($e['hash_v'] ?? 1));
+            if ((string) $e['prev_hash'] !== $prev || $computed !== $e['hash']) {
+                $key = 'L:' . $e['id'] . ':' . substr(hash('sha256', $e['hash'] . '|' . $computed . '|' . $e['prev_hash'] . '|' . $prev), 0, 16);
+                if (!isset($accepted[$key])) {
+                    $fail = ['key' => $key, 'record' => 'entries#' . $e['id'], 'message' => "O lançamento {$e['journal']} {$e['number']} de " . $e['date'] . ' não confere com a cadeia de integridade.',
+                        'stored' => $e['hash'], 'computed' => $computed, 'prev_stored' => $e['prev_hash'], 'prev_expected' => $prev];
+                    return false;
+                }
             }
             $prev = (string) $e['hash'];
             $count++;
@@ -542,7 +551,7 @@ final class Ledger
         while (($r = $st->fetch(\PDO::FETCH_ASSOC)) !== false) {
             if ($cur === null || $cur['id'] !== $r['id']) {
                 if ($cur !== null && !$check($cur)) {
-                    $result = ['ok' => false, 'count' => $count, 'broken_at' => (int) $cur['id']];
+                    $result = ['ok' => false, 'count' => $count, 'broken_at' => (int) $cur['id'], 'failure' => $fail];
                     break;
                 }
                 $cur = $r + ['lines' => []];
@@ -552,11 +561,18 @@ final class Ledger
         }
         $st->closeCursor();
         if ($result === null && $cur !== null && !$check($cur)) {
-            $result = ['ok' => false, 'count' => $count, 'broken_at' => (int) $cur['id']];
+            $result = ['ok' => false, 'count' => $count, 'broken_at' => (int) $cur['id'], 'failure' => $fail];
         }
         // lançamentos validados sem linhas também quebram a cadeia
-        if ($result === null && $count !== (int) $db->value("SELECT COUNT(*) FROM entries WHERE status = 'validado'")) {
-            $result = ['ok' => false, 'count' => $count, 'broken_at' => (int) $db->value("SELECT id FROM entries e WHERE status = 'validado' AND NOT EXISTS (SELECT 1 FROM entry_lines l WHERE l.entry_id = e.id) LIMIT 1")];
+        if ($result === null) {
+            foreach ($db->all("SELECT id, journal, number, date FROM entries e WHERE status = 'validado' AND NOT EXISTS (SELECT 1 FROM entry_lines l WHERE l.entry_id = e.id) ORDER BY id") as $e) {
+                $key = 'L0:' . $e['id'];
+                if (!isset($accepted[$key])) {
+                    $result = ['ok' => false, 'count' => $count, 'broken_at' => (int) $e['id'],
+                        'failure' => ['key' => $key, 'record' => 'entries#' . $e['id'], 'message' => "O lançamento {$e['journal']} {$e['number']} de {$e['date']} está validado mas não tem linhas."]];
+                    break;
+                }
+            }
         }
         $result ??= ['ok' => true, 'count' => $count];
         $db->setMeta('chain_check', json_encode(['seq' => (int) $db->value('SELECT MAX(validated_seq) FROM entries'), 'ok' => $result['ok'], 'at' => date('Y-m-d H:i:s')]));

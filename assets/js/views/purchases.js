@@ -385,12 +385,24 @@ async function renderDoc(ctx, id) {
       ${d.payments.map((r) => `<li><a href="#/${cpath('compras/' + r.id)}">${esc(r.doc_no)}</a> · pagamento de ${fmtDate(r.date)} · ${money(r.amount_cents)} ${r.status === 'anulado' ? '<span class="badge bad">Anulado</span>' : ''}</li>`).join('')}
       ${d.credits.map((x) => `<li><a href="#/${cpath('compras/' + x.id)}">${esc(x.supplier_doc || docLabel(x))}</a> · nota de crédito · ${money(x.total_cents)} ${x.status !== 'registado' ? `<span class="badge ${STATUS[x.status][1]}">${STATUS[x.status][0]}</span>` : ''}</li>`).join('')}
     </ul></div>` : ''}
+    ${d.iud ? `<div class="card no-print" id="ef-card"><h2>e-Fatura</h2>
+      <dl class="dl"><dt>IUD</dt><dd class="mono" style="word-break:break-all">${esc(d.iud)}</dd></dl>
+      <div class="toolbar"><a class="btn" href="${api.href('efatura.received_xml', { id: d.id })}">Descarregar o XML recebido</a><span class="small muted">guardado tal como veio da e-Fatura (DL 79/2020, art. 10.º)</span></div>
+      ${d.type === 'NF' && d.status === 'registado' && Number(d.vat_cents) > 0 ? `<h3 style="margin-top:12px">Manifestação na Plataforma Eletrónica</h3>
+        <p class="small">A empresa tem de se manifestar sobre esta nota de crédito na Plataforma Eletrónica (DL 79/2020, art. 8.º, n.º 2). Depois registe aqui a data.</p>
+        ${d.manifest_at ? `<p><span class="badge good">Manifestada em ${fmtDate(d.manifest_at)}</span> <button class="link-btn" id="mf-undo">desfazer</button></p>`
+          : `<div class="form" id="mf-form"><label>Data em que se manifestou<input type="date" name="date" value="${today()}"></label></div><div class="toolbar"><button class="primary" id="mf-ok">Registar manifestação</button></div>`}` : ''}</div>` : ''}
     ${d.status === 'registado' ? `<div class="card no-print"><h2>Outras ações</h2><div class="toolbar">
       ${canCredit ? '<button id="credit">Registar nota de crédito do fornecedor</button>' : ''}
       ${d.cancel_block ? '' : '<button id="cancel" class="danger">Anular registo</button>'}</div>
       <p class="small muted">${d.cancel_block ? esc(d.cancel_block) : (canCredit ? 'Se o fornecedor lhe enviou uma nota de crédito (devolução, desconto), registe-a aqui. Anule apenas se a fatura foi registada por engano.' : 'Anule apenas se o documento foi registado por engano.')}</p></div>` : ''}`;
 
   view.querySelector('#pay')?.addEventListener('click', () => payDialog(d.third_party, [d], () => renderDoc(ctx, id)));
+  const manifest = async (date) => {
+    try { await api.post('purchases.manifest', { id: d.id, date }); toast(date ? 'Manifestação registada.' : 'Manifestação desfeita.', 'good'); renderDoc(ctx, id); } catch (e) { toast(e, 'bad'); }
+  };
+  view.querySelector('#mf-ok')?.addEventListener('click', () => manifest(view.querySelector('#mf-form [name=date]').value));
+  view.querySelector('#mf-undo')?.addEventListener('click', () => manifest(''));
   view.querySelector('#credit')?.addEventListener('click', async () => {
     const r = await api.post('purchases.credit', { id: d.id });
     toast('Rascunho da nota de crédito criado. Indique o número e os valores que constam da nota do fornecedor.', 'good');

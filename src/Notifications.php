@@ -432,8 +432,25 @@ final class Notifications
                     'socios', $o['status'] === 'atraso' ? 'urgente' : 'atencao', ['admin']];
             },
             'estado:cadeia' => static function () use ($db) {
+                // v0.24: com a integridade quebrada a empresa fica bloqueada até ao relato técnico do produtor (DL 79/2020, art. 9.º)
                 $c = Ledger::chainStatus($db);
-                return $c['ok'] ? null : ['contabilidade.cadeia', 'Cadeia de integridade dos lançamentos quebrada', 'O ficheiro pode ter sido alterado fora do programa. Verifique em Dados e configuração.', 'empresa', 'urgente', ['admin']];
+                if (!$c['ok'] && !Integrity::locked($db)) {
+                    Integrity::check($db);
+                }
+                return !Integrity::locked($db) ? null : ['contabilidade.cadeia', 'Empresa bloqueada: integridade dos dados quebrada', 'Os dados foram alterados fora do programa. A empresa fica só de leitura até ao relato técnico do produtor. Veja em Empresa e cópias → Integridade.', 'empresa', 'urgente', ['admin']];
+            },
+            'estado:manifestacoes' => static function () use ($db) {
+                // v0.24: notas de crédito à espera de manifestação (DL 79/2020, art. 8.º, n.º 2), com mais de 15 dias
+                $m = Vat::pendingManifests($db, '0000-01-01', date('Y-m-d', strtotime('-15 days')));
+                $n = count($m['sales']) + count($m['purchases']);
+                return $n ? ['efatura.manifestacao', "{$n} nota(s) de crédito à espera de manifestação", (count($m['sales']) ? count($m['sales']) . ' emitida(s): o IVA só se regulariza com a manifestação do cliente. ' : '')
+                    . (count($m['purchases']) ? count($m['purchases']) . ' recebida(s): manifeste-se na Plataforma Eletrónica e registe a data na compra.' : ''), 'efatura', 'atencao'] : null;
+            },
+            'estado:comunicacao-at' => static function () use ($db) {
+                // v0.24: estabelecimento e programa comunicados à AT antes de emitir (DL 79/2020, art. 13.º)
+                $c = Efatura::communication($db);
+                return $c['needed'] ? ['efatura.comunicacao', $c['communicated'] ? 'Dados de emissão mudaram: atualize-os na Plataforma Eletrónica' : 'Confirme a comunicação do estabelecimento e do programa à DNRE',
+                    'Comunique na Plataforma Eletrónica onde emite e que programa usa, antes de emitir (DL 79/2020, art. 13.º). Depois confirme na página Fatura eletrónica → Configuração.', 'efatura/configurar', 'atencao', ['admin']] : null;
             },
             'estado:regras-novas' => static function () use ($db) {
                 $p = FiscalParams::pendingRules($db);
