@@ -161,7 +161,7 @@ async function company({ view, query = {} }) {
   const [integ, series, fp] = await Promise.all([api.get('integrity.status'), api.get('sales.series'), api.get('fiscal.params')]);
   const salesChain = integ.sales;
   view.innerHTML = `
-    <div class="page-head"><div><h1>Empresa e cópias</h1><p class="muted">Ficheiro: <span class="mono">${esc(info.path)}</span></p></div></div>
+    <div class="page-head"><div><h1>Empresa e cópias</h1>${info.path ? `<p class="muted">Ficheiro: <span class="mono">${esc(info.path)}</span></p>` : ''}</div></div>
     ${integ.incident ? '<div class="card" id="integrity"></div>' : ''}
     <div class="grid cols-2">
       <div class="card"><h2>Dados da empresa</h2><div class="form" id="f">

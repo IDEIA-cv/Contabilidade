@@ -1227,8 +1227,8 @@ final class Payroll
     {
         return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>' . $title . '</title>
 <style>body{font:13px system-ui,sans-serif;color:#1c2430;max-width:720px;margin:24px auto}h1{font-size:18px}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e7ec}.num{text-align:right}.tot td{font-weight:700;border-top:2px solid #1c2430}.muted{color:#5f6b7a;font-size:12px}.slip+.slip{break-before:page;margin-top:48px}.legal-id{margin-top:24px;padding-top:6px;border-top:1px solid #e3e7ec;color:#5f6b7a;font-size:11px}@media print{.np{display:none}}</style></head><body>
-<p class="np"><button onclick="print()">Imprimir / guardar PDF</button></p>
-' . $body . ($autoprint ? "\n<script>addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" : '') . '</body></html>';
+' . PrintPage::button() . '
+' . $body . PrintPage::script($autoprint) . '</body></html>';
     }
 
     /** Conteúdo de um recibo de vencimento. */

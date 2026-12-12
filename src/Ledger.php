@@ -210,7 +210,8 @@ final class Ledger
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new UserError("O email \"{$email}\" não parece válido (ex.: nome@empresa.cv).");
         }
-        $kind = in_array($d['kind'] ?? 'C', ['C', 'F', 'A', 'O'], true) ? $d['kind'] : 'C';
+        $kind = $d['kind'] ?? 'C';
+        $kind = in_array($kind, ['C', 'F', 'A', 'O'], true) ? $kind : 'C';
         $row = [
             'nif' => $nif ?: null,
             'name' => $name,

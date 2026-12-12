@@ -64,6 +64,23 @@ final class Api
 
     public static function handle(): void
     {
+        // uma lista onde se espera texto (pedido feito à mão) dá só um aviso do PHP e o valor "Array": passa a ser recusada
+        // como os outros dados de tipo errado (\TypeError, mais abaixo), em vez de seguir com um valor inventado
+        set_error_handler(static function (int $no, string $msg): bool {
+            if ($msg === 'Array to string conversion') {
+                throw new \TypeError($msg);
+            }
+            return false;
+        }, E_WARNING);
+        try {
+            self::handleRequest();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    private static function handleRequest(): void
+    {
         try {
             self::guard();
             // primeiro pedido depois de trocar a versão: migra as empresas, faz o autoteste e liberta o bloqueio
@@ -293,7 +310,13 @@ final class Api
 
     private static function dispatch(string $action, ?Db $db, array $in): mixed
     {
-        $year = fn() => self::int($in, 'year', (int) ($db?->value('SELECT MAX(year) FROM fiscal_years') ?? date('Y')));
+        $year = static function () use ($in, $db): int {
+            $y = self::int($in, 'year', (int) ($db?->value('SELECT MAX(year) FROM fiscal_years') ?? date('Y')));
+            if ($y < 1900 || $y > 2999) {
+                throw new UserError('Ano inválido.');
+            }
+            return $y;
+        };
         $from = self::month($in, 'from', 1);
         $to = self::month($in, 'to', 12);
         if ($from > $to) {
@@ -363,72 +386,9 @@ final class Api
             case 'portfolio':
                 return Stats::portfolio();
             case 'company.info':
-                Companies::autoBackup(basename($db->path, '.ideia'));
-                if (Regime::isRempe($db) && !Updates::locked()) {
-                    Regime::ensureCodes($db); // empresas REMPE criadas antes da v0.17 ganham o código TEU
-                }
-                return [
-                    'id' => basename($db->path, '.ideia'),
-                    'name' => $db->meta('company_name'),
-                    'nif' => $db->meta('company_nif'),
-                    'address' => $db->meta('company_address'),
-                    'city' => $db->meta('company_city'),
-                    'regime' => Regime::at($db),
-                    'regime_info' => Regime::info($db),
-                    'integrity_locked' => Integrity::locked($db),
-                    'path' => $db->path,
-                    'allow_remote' => (bool) Config::get('allow_remote', false),
-                    'years' => Ledger::fiscalYears($db),
-                    'journals' => Ledger::journals($db),
-                    'vat_codes' => Ledger::vatCodes($db),
-                    'drafts' => (int) $db->value("SELECT COUNT(*) FROM entries WHERE status = 'rascunho'"),
-                    'phone' => $db->meta('company_phone'),
-                    'email' => $db->meta('company_email'),
-                    'bank' => $db->meta('company_bank'),
-                    'sales_footer' => $db->meta('sales_footer'),
-                    'cash_defaults' => Sales::cashDefaults($db),
-                    'cash_accounts' => Sales::treasuryAccounts($db),
-                    'logo' => $db->meta('company_logo'),
-                    'sales_drafts' => (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'rascunho'"),
-                    // v0.16: dados legais e menções obrigatórias (art. 169.º do CSC, art. 15.º do Código Comercial)
-                    'legal' => Company::legal($db),
-                    'legal_forms' => Company::LEGAL_FORMS,
-                    'identity' => Company::identityText($db),
-                    'legal_missing' => Company::missing($db),
-                    'firma_warnings' => Company::firmaWarnings((string) $db->meta('company_name'), (string) ($db->meta('company_legal_form') ?? '')),
-                    'annual_accounts' => Company::annualAccounts($db),
-                ];
+                return Company::info($db);
             case 'company.update':
-                $nif = preg_replace('/\D/', '', (string) ($in['nif'] ?? '')) ?? '';
-                if ($nif !== '' && strlen($nif) !== 9) {
-                    throw new UserError('O NIF deve ter 9 dígitos.');
-                }
-                if (trim((string) ($in['name'] ?? '')) === '') {
-                    throw new UserError('Indique o nome da empresa.');
-                }
-                $warnings = $db->transaction(static function () use ($db, $in, $nif): array {
-                    foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city',
-                        'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
-                        if (isset($in[$k])) {
-                            $db->setMeta($meta, trim((string) $in[$k]));
-                        }
-                    }
-                    foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
-                        if (!isset($in[$k])) {
-                            continue;
-                        }
-                        $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
-                        if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
-                            throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
-                        }
-                        $db->setMeta($meta, $acc !== '' ? $acc : null);
-                    }
-                    $db->setMeta('company_nif', $nif);
-                    $warnings = Company::saveLegal($db, $in);
-                    $db->audit('empresa.alterada', []);
-                    return $warnings;
-                });
-                return ['ok' => true, 'warnings' => $warnings, 'missing' => Company::missing($db)];
+                return Company::update($db, $in);
 
             case 'regime.change':
                 return Regime::change($db, $in);
@@ -448,20 +408,10 @@ final class Api
 
             case 'company.logo':
                 if (!empty($in['remove']) && $in['remove'] !== 'false') {
-                    $db->setMeta('company_logo', null);
-                    return true;
+                    return Company::setLogo($db, null, '');
                 }
                 [, $name, $content] = self::upload();
-                $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($content) ?: '';
-                if (!in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
-                    throw new UserError('O logótipo tem de ser uma imagem PNG, JPG ou WEBP.');
-                }
-                if (strlen($content) > 300 * 1024) {
-                    throw new UserError('O logótipo tem de ter menos de 300 KB.');
-                }
-                $db->setMeta('company_logo', 'data:' . $mime . ';base64,' . base64_encode($content));
-                $db->audit('empresa.logotipo', ['file' => $name]);
-                return true;
+                return Company::setLogo($db, $content, $name);
 
             // ---------------------------------------------------------------- vendas
             case 'sales.meta':
