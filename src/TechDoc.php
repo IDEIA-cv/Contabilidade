@@ -125,7 +125,7 @@ MD;
                 $md .= '| ' . $c['name'] . ' | ' . $c['type'] . ' | ' . str_replace('|', '/', $c['notes']) . " |\n";
             }
         }
-        return $md;
+        return str_replace("\r\n", "\n", $md); // o heredoc traz CRLF quando o código foi obtido no Windows
     }
 
     /** Markdown simples → HTML (títulos, listas, tabelas, negrito e código), para ver no browser. */
