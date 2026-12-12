@@ -109,7 +109,7 @@ function cenCopy(string $k): Db
 }
 
 /** ZIP de documentos recebidos (fixture do e2e) dirigido a esta empresa e com datas de 2026. */
-function cenDfeZip(string $nif): string
+function cenDfeZip(string $nif, string $date = '2026-01-28', string $due = '2026-02-27'): string
 {
     $src = new ZipArchive();
     $src->open(__DIR__ . '/../e2e/fixtures/efatura-recebidos.zip');
@@ -117,7 +117,7 @@ function cenDfeZip(string $nif): string
     $out = new ZipArchive();
     $out->open($tmp, ZipArchive::OVERWRITE);
     for ($i = 0; $i < $src->numFiles; $i++) {
-        $xml = str_replace(['250000001', '2025-12-10', '2026-01-10'], [$nif, '2026-01-28', '2026-02-27'], (string) $src->getFromIndex($i));
+        $xml = str_replace(['250000001', '2025-12-10', '2026-01-10'], [$nif, $date, $due], (string) $src->getFromIndex($i));
         $out->addFromString($src->getNameIndex($i), $xml);
     }
     $out->close();
@@ -465,6 +465,11 @@ return [
         Ledger::lockPeriod($db, 2026, '2026-10-31');
         throws(fn() => Purchases::save($db, ['type' => 'FC', 'date' => '2026-10-15', 'third_party' => cenParty($db, 'Distribuidora Ilhas'), 'supplier_doc' => 'FD-2026-200', 'register' => true,
             'lines' => [['description' => 'Mercadorias', 'price' => '1 000', 'vat_code' => 'DED', 'account' => '311']]]), 'bloque');
+        // v0.23: lista do fecho do mês: no REMPE o IVA não se aplica; salários de outubro lançados e pagos (A-10)
+        $mc = \Ideia\MonthClose::get($db, 2026, 10, true);
+        $st = array_column($mc['items'], 'status', 'key');
+        same('na', $st['iva'], 'REMPE: o IVA não se aplica no fecho do mês');
+        same('feito', $st['salarios'], 'salários de outubro feitos');
     },
 
     'A-17 (cópia) fecho do ano no REMPE: sem estimativa de IRPC; 681 nos gastos' => function () {
@@ -689,6 +694,25 @@ return [
         same([], array_values(array_filter($items, static fn($i) => $i['group'] === 'teu')), 'sem TEU');
         check((bool) array_filter($items, static fn($i) => str_contains(strtolower($i['group']), 'iva') || str_contains(strtolower((string) ($i['title'] ?? $i['label'] ?? '')), 'iva')), 'meses com IVA por apurar: ' . json_encode(array_column($items, 'group')));
     },
+    'B-17 SAF-T de 2026 (C e F) válidos pelo XSD; recebidos da e-Fatura com IVA dedutível (ao contrário de A-06)' => function () {
+        $db = cenDb('B');
+        foreach (['C', 'F'] as $t) {
+            same([], \Ideia\Saft\Exporter::validate(\Ideia\Saft\Exporter::export($db, 2026, $t)), "SAF-T ({$t}) de 2026 válido");
+        }
+        $r = \Ideia\EfaturaReceived::import($db, 'recebidos.zip', cenDfeZip('200000022', '2026-11-20', '2026-12-20'), ['register' => '1']);
+        same(2, $r['created'], 'duas faturas importadas: ' . json_encode(array_column($r['rows'], 'message')));
+        $ded = 0;
+        foreach ($r['rows'] as $row) {
+            $doc = Purchases::get($db, (int) $row['created_id']);
+            $lines = array_map(static fn($l) => ['description' => $l['description'], 'qty_milli' => $l['qty_milli'], 'price_cents' => $l['price_cents'],
+                'vat_code' => $l['vat_code'], 'account' => '6268'], $doc['lines']);
+            $reg = Purchases::save($db, ['id' => $doc['id'], 'date' => $doc['date'], 'due_date' => $doc['due_date'], 'supplier_doc' => $doc['supplier_doc'], 'lines' => $lines, 'register' => true]);
+            same((int) $reg['vat_cents'], cenNet(cenEntry($db, (int) $reg['entry_id']), '2432'), 'IVA dedutível na 2432');
+            $ded += (int) $reg['vat_cents'];
+        }
+        check($ded > 0, 'há IVA dedutível nas faturas recebidas');
+    },
+
     'B-18 feriados: lista sugerida gravada só a pedido; municipal a 15/12 muda o prazo para 16/12; retirar com histórico' => function () {
         $db = cenDb('B');
         $sug = array_column(Holidays::suggested(2026), 'name', 'date');
@@ -803,6 +827,28 @@ return [
         check(!str_contains($pack, 'Rascunho'), 'ano fechado: sem "Rascunho"');
         $ata = \Ideia\AccountsPack::minutesHtml($db, 2026);
         check(str_contains($ata, 'Atlântico'), 'ata com a firma');
+    },
+
+    'B-22 mapa anual do Pessoal de 2026 e declaração de rendimentos (v0.23): bate certo com a contabilidade' => function () {
+        $db = cenDb('B');
+        $a = \Ideia\PayrollAnnual::annual($db, 2026);
+        check(count($a['employees']) >= 3, 'os trabalhadores de B no mapa');
+        check(in_array(1, $a['posted_months'], true) && in_array(11, $a['posted_months'], true), 'janeiro a novembro lançados');
+        foreach ($a['check'] as $k => $c) {
+            same(0, (int) $c['diff'], "conferência {$k}: Pessoal = contabilidade");
+        }
+        same($a['total']['gross'] - $a['total']['inps_employee'] - $a['total']['irps'] - $a['total']['other_deductions'], $a['total']['net'], 'líquido = ilíquido − INPS − IRPS − outros');
+        $pedro = null;
+        foreach ($a['employees'] as $e) {
+            if ($e['name'] === 'Pedro Lima') {
+                $pedro = $e;
+            }
+        }
+        check($pedro !== null, 'Pedro no mapa');
+        $html = \Ideia\PayrollAnnual::declarationHtml($db, (int) $pedro['id'], 2026);
+        check(str_contains($html, 'Pedro Lima') && str_contains($html, '100000021'), 'declaração com nome e NIF');
+        $mc = \Ideia\MonthClose::get($db, 2026, 1, true);
+        same('feito', array_column($mc['items'], 'status', 'key')['iva'], 'B: IVA de janeiro apurado no fecho do mês');
     },
 
     'A-19 sócia única, férias e saída no REMPE' => function () {

@@ -30,6 +30,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 22 | [Atualizações e notificações](22-atualizacoes-e-notificacoes.md) | Sino de notificações, atualizações assinadas dentro da app (cópias, bloqueio, autoteste, voltar atrás), cópias fora do computador, termos e licença |
 | 25 | [Código Comercial e das Sociedades](25-codigo-comercial-sociedades.md) | Análise do DL 1/2019 e do DL 2/2019 face ao programa, por prioridade e artigo; fase 1 feita na v0.16, fase 2 (sócios, capital, aplicação de resultados) na v0.19, fase 3 (prestação de contas) na v0.21 |
 | 26 | [REMPE](26-rempe.md) | Micro e pequenas empresas (Lei 70/VIII/2014): regime com data, faturas sem IVA, compras sem dedução, INPS da entidade no TEU (v0.17) e o que falta |
+| 27 | [Cenários do contabilista](27-cenarios-contabilista.md) | Uma empresa no REMPE e outra em contabilidade organizada: 56 cenários com valores esperados, testados no código e no browser (v0.23.1) |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |
 

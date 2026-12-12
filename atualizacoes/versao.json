@@ -1,15 +1,12 @@
 {
-  "versao": "0.23.0",
+  "versao": "0.23.1",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Pessoal: mapa anual por trabalhador conferido com a contabilidade, declaração de rendimentos e fecho do mês.",
+  "resumo": "Correções encontradas ao testar a plataforma como contabilista de uma empresa no REMPE e outra em contabilidade organizada.",
   "novidades": [
-    "Novo \"Mapa anual\" no Pessoal: rendimentos, descontos e retenções de cada trabalhador por mês, só dos processamentos lançados",
-    "Conferência do mapa com as contas de INPS (245), IRPS retido (242) e remunerações a pagar (231) do diário SAL; os lançamentos feitos à mão aparecem à parte",
-    "Excel do mapa anual com um resumo, os totais por mês e uma folha por trabalhador",
-    "Declaração de rendimentos e retenções de cada trabalhador, para imprimir ou enviar por email",
-    "Novo \"Fecho do mês\" (Dados e configuração): lista do que tem de estar feito em cada mês, com marcação automática de vendas, avenças, bancos, salários, INPS e IRPS e IVA",
-    "Marcar à mão com nota (por exemplo, as compras do e-Fatura) e acrescentar tarefas próprias da empresa"
+    "Depois de sair do REMPE, uma fatura com o motivo 20 (Tributo Especial Unificado) é recusada: a partir dessa data as faturas levam IVA",
+    "A nota de débito fica com o cliente da fatura que corrige, como a nota de crédito (antes pedia para escolher o cliente)",
+    "Novos testes com duas empresas na mesma instalação (REMPE e contabilidade organizada): 56 cenários, com 55 testes no código e 64 verificações no browser"
   ],
   "minima_correta": {},
   "etapas_dias": 0

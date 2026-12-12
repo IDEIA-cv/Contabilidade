@@ -242,3 +242,9 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 - Fecho do mês com marcação automática (vendas, avenças, bancos, salários, INPS e IRPS, IVA), à mão com nota e itens da empresa.
 - Próximo no Pessoal: fase D (horário por trabalhador), quando for pedida; validação das regras com o contabilista.
 
+## Feito — versão 0.23.1 (testes do contabilista com duas empresas)
+
+- 56 cenários de um contabilista com uma empresa no REMPE e outra em contabilidade organizada, testados no código (`CenariosDoisRegimesTest`) e no browser (`cenarios-dois-regimes.mjs`). Ver [docs/09](09-testes.md).
+- Correções: fatura com o motivo 20 recusada depois de sair do REMPE; nota de débito com o cliente da fatura.
+- Por decidir: fechar o exercício antes de 31/12 (hoje é aceite); APIs de gravação que substituem todos os campos (ficha do TEU, compras).
+

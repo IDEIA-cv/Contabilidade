@@ -210,7 +210,7 @@ final class Regime
             // v0.23.1: fora do REMPE (ex.: depois de sair do regime) o motivo 20 deixava faturar sem IVA
             foreach ($doc['lines'] ?? [] as $i => $l) {
                 if (($l['line_type'] ?? 'N') !== 'D' && (Efatura::exemptionCode($l['exemption'] ?? null) ?? '') === '20') {
-                    $out[] = 'a linha ' . (int) ($l['line_no'] ?? $i + 1) . ' tem o motivo 20 (Tributo Especial Unificado), mas nesta data a empresa não está no REMPE';
+                    $out[] = 'a linha ' . (int) ($l['line_no'] ?? $i + 1) . ' tem o motivo 20 (Tributo Especial Unificado)';
                 }
             }
             return $out;

@@ -107,6 +107,7 @@ jobs:
           node tests/e2e/socios.mjs
           node tests/e2e/prestacao-contas.mjs
           node tests/e2e/rempe.mjs
+          node tests/e2e/cenarios-dois-regimes.mjs
 
       - name: Atualização dentro da aplicação (pacote portátil, lançador, cópias, bloqueio, voltar atrás)
         run: node tests/e2e/update.mjs
