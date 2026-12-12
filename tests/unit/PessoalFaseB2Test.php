@@ -222,7 +222,7 @@ return [
         same([22, 5, 17], [$o['employees'][0]['entitled'], $o['employees'][0]['scheduled'], $o['employees'][0]['available']]);
         same('Verão', $o['employees'][0]['periods'][0]['notes']);
         same(10000, $o['employees'][0]['christmas']['percent_bp']);
-        same(21, Db::SCHEMA_VERSION);
+        check(Db::SCHEMA_VERSION >= 21);
         same(Db::SCHEMA_VERSION, (int) $db->meta('schema_version'));
         check((bool) $db->value("SELECT 1 FROM pragma_table_info('employee_absences') WHERE name = 'leave_swap'"));
         check($db->value("SELECT name FROM sqlite_master WHERE name = 'leave_adjustments'") === 'leave_adjustments');

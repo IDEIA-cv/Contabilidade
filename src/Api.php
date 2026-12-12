@@ -54,7 +54,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
-        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'payroll.leave', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'payroll.leave', 'payroll.annual', 'payroll.declaration', 'month.close', 'month.close_year', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -868,6 +868,15 @@ final class Api
                 return self::calendarResult(Holidays::saveWorkweek($db, $in['weekdays'] ?? '', (string) ($in['valid_from'] ?? '')));
             case 'calendar.holiday_work':
                 return self::calendarResult(Holidays::setHolidayWork($db, (string) ($in['date'] ?? ''), !empty($in['works']) && !in_array($in['works'], ['0', 'false'], true)));
+            case 'month.close':
+                return MonthClose::get($db, self::int($in, 'year', (int) date('Y')), self::int($in, 'month', (int) date('n')));
+            case 'month.close_year':
+                return MonthClose::year($db, self::int($in, 'year', (int) date('Y')));
+            case 'month.close_mark':
+                return MonthClose::mark($db, self::int($in, 'year', 0), self::int($in, 'month', 0), (string) ($in['item'] ?? ''),
+                    !empty($in['done']) && !in_array($in['done'], ['0', 'false'], true), (string) ($in['note'] ?? ''));
+            case 'month.close_items':
+                return ['items' => MonthClose::saveCustomItems($db, $in['items'] ?? [])];
             case 'payroll.attendance':
                 return Attendance::list($db, self::int($in, 'year', (int) date('Y')), ($in['employee_id'] ?? '') !== '' ? self::int($in, 'employee_id', 0) : null);
             case 'payroll.absence_save':
@@ -895,6 +904,11 @@ final class Api
                 $map = $in['map'] ?? null;
                 $map = is_string($map) ? (json_decode($map, true) ?: null) : (is_array($map) ? $map : null);
                 return PayrollImport::run($db, $content, $name, $map, self::int($in, 'year', (int) date('Y')), $action === 'payroll.import');
+            case 'payroll.annual':
+                return PayrollAnnual::annual($db, self::int($in, 'year', (int) date('Y')));
+            case 'payroll.declaration':
+                return new Download(PayrollAnnual::declarationHtml($db, self::int($in, 'employee_id', 0), self::int($in, 'year', (int) date('Y')), !empty($in['autoprint'])),
+                    'declaracao-rendimentos.html', 'text/html; charset=utf-8', true);
             case 'payroll.exit_leave':
                 return Leave::proposeExit($db, self::int($in, 'id', 0));
             case 'payroll.sync':

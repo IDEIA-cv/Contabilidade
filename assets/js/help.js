@@ -188,6 +188,7 @@ const HELP = {
       'Registe o pagamento dos salários e, até ao dia 15 do mês seguinte, o pagamento do INPS e do IRPS no cartão "Obrigações do dia 15".',
       'Férias: em "Férias e 13.º mês" marque as férias de cada um e veja o saldo e o mapa do ano. Numa empresa que já existia, comece pelo "Saldo inicial" de cada trabalhador (ou importe-o com "Importar").',
       'Em dezembro (se a empresa paga o 13.º mês) e no mês em que alguém sai, use "Propor 13.º mês" e "Propor férias da saída" no processamento em rascunho.',
+      'No fim do ano: o "Mapa anual" junta os rendimentos e retenções de cada trabalhador, confere-os com a contabilidade e dá a declaração de cada um para imprimir ou enviar.',
     ],
     terms: [
       ['Tabela de retenção', 'Fórmula do IRPS para trabalho dependente: taxa × rendimento mensal − parcela a abater, por escalão.'],
@@ -200,6 +201,17 @@ const HELP = {
       ['Trocar por férias', 'A pedido do trabalhador, uma falta que desconta passa a dias de férias e deixa de descontar, até 1/3 das férias do ano (art. 191.º).'],
       ['13.º mês', 'Não é obrigatório. Se a empresa o paga, depende das faltas nos 12 meses: até 3 100%, 4 a 6 75%, 7 a 10 50%, mais de 10 nada; injustificadas contam a dobrar (art. 206.º).'],
     ],
+  },
+  'fecho-mes': {
+    title: 'Fecho do mês',
+    what: 'Lista do que tem de estar feito antes de dar um mês por fechado: vendas emitidas, avenças faturadas, compras do e-Fatura, bancos conciliados, salários pagos, INPS e IRPS entregues e IVA apurado.',
+    steps: [
+      'Escolha o mês na faixa do topo. Os meses fechados aparecem a verde; nos outros vê quantos itens estão feitos.',
+      'O que os dados mostram marca-se sozinho. Siga a ligação de cada item para resolver o que falta.',
+      'O que só se sabe fora do programa (por exemplo, as compras do e-Fatura) marca-se à mão, com uma nota. Fica no histórico de atividade.',
+      'Em "Itens da empresa" acrescente tarefas próprias que se repetem todos os meses.',
+    ],
+    terms: [['Mês fechado', 'Todos os itens que se aplicam estão feitos. Não impede lançamentos nesse mês: só o fecho do exercício bloqueia.']],
   },
   painel: {
     title: 'Painel',

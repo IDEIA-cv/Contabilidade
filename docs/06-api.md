@@ -209,6 +209,12 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `payroll.absence_swap` | POST | `id`, `swap` (1/0) — troca uma falta que desconta por férias (art. 191.º, até 1/3); devolve `runs` e `balance` |
 | `payroll.christmas` | POST | `id` (processamento em rascunho) — propõe o 13.º mês pela assiduidade (art. 206.º) |
 | `payroll.exit_leave` | POST | `id` (processamento em rascunho) — propõe as férias da saída de quem sai nesse mês (art. 62.º) |
+| `payroll.annual` | GET | `year` — mapa anual por trabalhador e mês (só lançados), totais e conferência com 245/242/231 do diário SAL (v0.23) |
+| `payroll.declaration` | GET | `employee_id`, `year`, `autoprint?` — declaração de rendimentos e retenções (HTML) |
+| `month.close` | GET | `year`, `month` — lista do fecho do mês com o estado de cada item (feito, manual, pendente, na) |
+| `month.close_year` | GET | `year` — resumo dos 12 meses |
+| `month.close_mark` | POST | `year`, `month`, `item`, `done` (1/0), `note?` — marca ou desmarca à mão |
+| `month.close_items` | POST | `items` (lista de textos) — itens da empresa, repetidos em todos os meses |
 | `payroll.import_preview` / `payroll.import` | POST (multipart, admin) | `file` (.xlsx ou .csv), `year` (saldos de férias), `map?` (JSON campo → coluna) — pré-visualiza ou grava tudo ou nada |
 | `payroll.absence_save` | POST | `id?`, `employee_id`, `kind`, `date_from`, `date_to?`, `hours?` (parte do dia), `certificate?`, `inps_subsidy?`, `notes?` — divide por mês; devolve os processamentos em rascunho atualizados |
 | `payroll.overtime_save` | POST | `id?`, `employee_id`, `date`, `hours`, `night?`, `notes?` |

@@ -85,6 +85,7 @@ Histórico de importações com o ficheiro original comprimido (gzip) em `conten
 - `work_calendar`: dias da semana em que a empresa trabalha, por versões (`valid_from`, `0000-01-01` = desde sempre); `holiday_work`: feriados em que a empresa trabalha.
 - `employee_absences` (tipo, datas, dias de trabalho contados, datas excluídas, minutos, atestado, subsídio do INPS) e `employee_overtime` (data, minutos, nocturno, tipo de dia guardado), ligados à linha do processamento onde entraram (`line_id`). v21: `leave_swap` = falta trocada por dias de férias (art. 191.º).
 - `leave_adjustments` (v21): acertos do saldo de férias por trabalhador e ano (`inicial`, `gozado`, `dinheiro`, `ajuste`), com nota e autor. O saldo calcula-se sempre; não se grava.
+- `month_close` (v22): marcações à mão do fecho do mês (ano, mês, item, quem, quando, nota; único por ano, mês e item). Os itens automáticos calculam-se; os itens da empresa estão em `meta month_close_custom`.
 - Colunas novas: `payroll_runs.labour` (horas e acréscimos copiados) e prazos guardados no lançamento; `payroll_lines.absence_manual_cents`, `hourly_cents`, `absence_detail`; `payroll_items.hourly`; `payroll_line_items.source`, `minutes`, `hourly_cents`, `uplift_bp`.
 
 ## Vista `v_movements`

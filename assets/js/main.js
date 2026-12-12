@@ -26,6 +26,7 @@ import * as calendario from './views/calendar.js';
 import * as teu from './views/teu.js';
 import * as socios from './views/socios.js';
 import * as contas from './views/contas.js';
+import * as fechoMes from './views/month-close.js';
 import { attachHelp, helpKey } from './help.js';
 import { initNotifications, hideBell, refreshBell, ensureTerms } from './notifications.js';
 
@@ -52,7 +53,7 @@ const NAV = [
   { key: 'pessoal', label: 'Pessoal', href: 'pessoal' },
   { key: 'relatorios', label: 'Relatórios', items: [['relatorios/balancete', 'Balancete'], ['relatorios/razao', 'Extrato de conta'], ['relatorios/diario', 'Diário'], ['relatorios/balanco', 'Balanço'], ['relatorios/dr', 'Demonstração dos resultados'], ['iva', 'Apuramento do IVA'], ['teu', 'Apuramento do TEU']] },
   { key: 'estatisticas', label: 'Estatísticas', items: [['estatisticas/racios', 'Rácios financeiros'], ['estatisticas/vendas', 'Vendas e artigos'], ['estatisticas/compras', 'Compras'], ['estatisticas/prazos', 'Prazos de pagamento'], ['estatisticas/gastos', 'Estrutura de gastos'], ['estatisticas/terceiros', 'Clientes e fornecedores'], ['estatisticas/orcamento', 'Orçamento'], ['estatisticas/previsao', 'Previsão'], ['estatisticas/indicadores', 'Indicadores próprios'], ['estatisticas/relatorio', 'Relatório de atividade']] },
-  { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['prestacao-contas', 'Prestação de contas'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias'], ['atividade', 'Histórico de atividade']] },
+  { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['fecho-mes', 'Fecho do mês'], ['prestacao-contas', 'Prestação de contas'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias'], ['atividade', 'Histórico de atividade']] },
 ];
 /** Entradas de menu visíveis: o TEU só aparece a empresas que estão ou estiveram no REMPE. */
 const everRempe = () => (state.info?.regime_info?.history || []).some((h) => h.regime === 'rempe');
@@ -72,7 +73,7 @@ function navActive(p, cur, full) {
 
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
-  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario, teu, socios, 'prestacao-contas': contas,
+  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario, teu, socios, 'prestacao-contas': contas, 'fecho-mes': fechoMes,
   notificacoes, atualizacoes,
 };
 /** Ecrãs que também abrem sem empresa (a partir do sino ou da faixa de atualização). */
