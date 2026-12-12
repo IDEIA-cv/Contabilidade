@@ -150,3 +150,17 @@ BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-inst
 1. `php -l` nos ficheiros alterados (ou `find src -name '*.php' -exec php -l {} \;`).
 2. `php tests/run.php`.
 3. `node tests/e2e/smoke.mjs` se mexeu na interface ou na API.
+
+## Guias em PDF
+
+O guia do utilizador (com uma captura de cada ecrã) e o guia técnico (a partir desta pasta `docs/`) geram-se em cada versão:
+
+```bash
+php tools/seed-demo.php /tmp/guia --aceitar-termos --pessoal
+IDEIA_DATA_DIR=/tmp/guia php -S 127.0.0.1:8766 &
+BASE=http://127.0.0.1:8766 OUT=/tmp/guia-capturas node tools/guias/capturas.mjs
+CAPTURAS=/tmp/guia-capturas OUT=/tmp/guias node tools/guias/gerar.mjs
+```
+
+Precisa do Playwright e do pacote `marked` (só para gerar os guias). Os textos do guia do utilizador vêm da ajuda "?" de cada ecrã (`assets/js/help.js`), por isso mudar a ajuda atualiza também o guia. `LOGO=/caminho/logotipo.svg` troca o logotipo da IDEIA, Lda (por omissão `tools/guias/logo-ideia.svg`).
+

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" role="img" aria-label="IDEIA, Lda">
+  <rect x="0" y="6" width="52" height="52" rx="12" fill="#0b5cab"/>
+  <circle cx="26" cy="20" r="4.5" fill="#fff"/>
+  <path d="M26 30v18" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+  <text x="66" y="40" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="2" fill="#13202e">IDEIA<tspan font-weight="400" fill="#5b6b7c" font-size="22" letter-spacing="0">, Lda</tspan></text>
+  <text x="67" y="57" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5b6b7c" letter-spacing="0.5">www.ideia.cv</text>
+</svg>

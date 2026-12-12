@@ -32,7 +32,7 @@ jobs:
         run: |
           npm init -y >/dev/null
           npm install --no-audit --no-fund eslint@9 @eslint/js@9 globals@16 >/dev/null
-          npx eslint assets/js tests/e2e tests/quality
+          npx eslint assets/js tests/e2e tests/quality tools/guias
 
   php-versoes:
     runs-on: ubuntu-24.04

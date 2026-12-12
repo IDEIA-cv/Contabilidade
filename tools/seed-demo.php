@@ -130,6 +130,7 @@ Closing::openNextYear($db, 2024);
 $run(2025, 1.12);
 if ($pessoal) {
     \Ideia\FiscalParams::save($db, ['inps_employee_bp' => '8,5', 'inps_employer_bp' => '16', 'irps_table' => json_encode(\Ideia\FiscalParams::published()['irps_table']), 'min_wage_cents' => '17 000']);
+    \Ideia\Holidays::fill($db, 2025); // feriados nacionais sugeridos (contam nas faltas)
     $staff = [];
     foreach ([
         ['Helena Fortes', '271000001', 'Diretora-geral', '150 000', 'sem_termo', '2019-03-01', null],

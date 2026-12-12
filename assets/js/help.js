@@ -2,7 +2,7 @@
 // para que serve o ecrã, os passos habituais e os termos técnicos explicados em linguagem corrente.
 // O texto é estático (sem dados do utilizador), por isso não precisa de escape.
 
-const HELP = {
+export const HELP = {
   lancamentos: {
     title: 'Lançamentos',
     what: 'Lista todos os registos contabilísticos do exercício. Cada lançamento tem pelo menos duas linhas: o total a débito tem de ser igual ao total a crédito (partidas dobradas).',
