@@ -55,7 +55,7 @@ try {
   await api('company.update', { c: id }, { name: created.data.name, nif: '250000001', address: 'Avenida Cidade de Lisboa', city: 'Praia', email: 'geral@teste.cv', phone: '2600000' });
   const cfg = await api('efatura.save', { c: id }, { enabled: true, since: '2025-01-01', repo: '3', led: '7', software_code: 'IDEIA01', mw_url: `http://127.0.0.1:${MW_PORT}`, mw_key: 'k'.repeat(64), contingency_reason: '4' });
   if (!cfg.ok) fail('configuração: ' + cfg.error);
-  const cust = (await api('thirdparties.save', { c: id }, { name: 'Cliente Achada', nif: '123456789', kind: 'C', address: 'Achada Santo António', city: 'Praia', email: 'compras@cliente.cv' })).data;
+  await api('thirdparties.save', { c: id }, { name: 'Cliente Achada', nif: '123456789', kind: 'C', address: 'Achada Santo António', city: 'Praia', email: 'compras@cliente.cv' });
   await api('items.save', { c: id }, { name: 'Cimento 50 kg', kind: 'P', price: '1 000,00', vat_code: 'NOR' });
 
   // 1. Configuração: envio ao emitir ligado; comunicação à DNRE (art. 13.º)

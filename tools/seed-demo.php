@@ -52,7 +52,7 @@ $entry = static function (string $date, string $journal, string $desc, array $li
     Ledger::saveEntry($db, ['date' => $date, 'journal' => $journal, 'description' => $desc, 'document' => $doc, 'lines' => $lines, 'validate' => true]);
 };
 
-$run = static function (int $year, float $growth) use ($entry, $clients, $suppliers, $db) {
+$run = static function (int $year, float $growth) use ($entry, $clients, $suppliers) {
     if ($year === 2024) {
         $entry("$year-01-02", 'BCO', 'Realização do capital social', [['account' => '121', 'debit_cents' => 300000000], ['account' => '51', 'credit_cents' => 300000000]]);
         $entry("$year-01-10", 'DIV', 'Aquisição de equipamento informático', [['account' => '435', 'debit_cents' => 45000000], ['account' => '2432', 'debit_cents' => 6750000, 'vat_code' => 'DED', 'vat_base_cents' => 45000000], ['account' => '121', 'credit_cents' => 51750000]]);

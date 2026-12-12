@@ -61,7 +61,7 @@ final class PayrollAnnual
         }
         usort($emps, static fn($a, $b) => strcoll((string) $a['name'], (string) $b['name']));
         $posted = array_map('intval', array_column($db->all("SELECT month FROM payroll_runs WHERE year = ? AND status = 'lancado' ORDER BY month", [$year]), 'month'));
-        return ['year' => $year, 'columns' => array_map(static fn($c) => $c[0], self::COLUMNS), 'employees' => array_values($emps), 'months' => $months, 'total' => $total,
+        return ['year' => $year, 'columns' => array_map(static fn($c) => $c[0], self::COLUMNS), 'employees' => $emps, 'months' => $months, 'total' => $total,
             'posted_months' => $posted, 'drafts' => array_map('intval', array_column($db->all("SELECT month FROM payroll_runs WHERE year = ? AND status = 'rascunho' ORDER BY month", [$year]), 'month')),
             'check' => self::check($db, $year, $total)];
     }

@@ -10,7 +10,7 @@ export default [
     rules: { "no-unused-vars": ["error", { args: "none", caughtErrors: "none" }] },
   },
   {
-    files: ["tests/e2e/**/*.mjs"],
+    files: ["tests/e2e/**/*.mjs", "tests/quality/**/*.mjs"],
     languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: { ...globals.node, ...globals.browser } },
     rules: { "no-unused-vars": ["error", { args: "none", caughtErrors: "none" }] },
   },

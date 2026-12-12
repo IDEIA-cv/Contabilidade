@@ -226,6 +226,7 @@ final class Reports
                         'net_credit' => -$bal,
                         'debit_bal' => max($bal, 0),
                         'credit_bal' => max(-$bal, 0),
+                        default => throw new \LogicException("Modo de soma desconhecido: {$mode}"),
                     };
                     break;
                 }

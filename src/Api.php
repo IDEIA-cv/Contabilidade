@@ -54,7 +54,7 @@ final class Api
         'purchases.meta', 'purchases.list', 'purchases.export_zip', 'purchases.get', 'purchases.creditors', 'purchases.schedule', 'purchases.supplier', 'purchases.summary', 'purchases.last_account',
         'assets.meta', 'assets.list', 'assets.get', 'assets.preview', 'inventory.status', 'inventory.preview',
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
-        'efatura.files', 'efatura.file', 'efatura.received_xml', 'efatura.communication', 'integrity.status', 'integrity.file', 'system.techdoc', 'efatura.manifests',
+        'efatura.files', 'efatura.file', 'efatura.received_xml', 'integrity.status', 'integrity.file', 'system.techdoc',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
         'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'payroll.leave', 'payroll.annual', 'payroll.declaration', 'month.close', 'month.close_year', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
@@ -136,11 +136,12 @@ final class Api
             Updates::requireFiscalConfirm($action, $db, $in);
             // DL 79/2020, art. 9.º: com a integridade quebrada a empresa fica só de leitura até ao relato técnico do produtor
             Integrity::guard($action, $db, $method);
-            Sales::$issued = [];
+            Sales::takeIssued();
             $result = self::dispatch($action, $db, $in);
-            if ($db && Sales::$issued) {
+            $issued = Sales::takeIssued();
+            if ($db && $issued) {
                 // art. 7.º, n.º 1: documento fiscal emitido vai logo à e-Fatura (sem ligação fica pendente, em contingência)
-                $auto = Efatura::autoSend($db, Sales::$issued);
+                $auto = Efatura::autoSend($db, $issued);
                 if ($auto && is_array($result)) {
                     $result['efatura_auto'] = $auto;
                 }
@@ -339,7 +340,7 @@ final class Api
             case 'bugs.status':
                 return BugCatcher::status();
             case 'bugs.save':
-                return BugCatcher::setEnabled(filter_var($in['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN));
+                return BugCatcher::setEnabled(Input::flag($in['enabled'] ?? null));
             case 'bugs.test':
                 return BugCatcher::test();
 
@@ -407,7 +408,7 @@ final class Api
                 return Teu::declare($db, (int) ($in['year'] ?? 0), isset($in['date']) ? (string) $in['date'] : null);
 
             case 'company.logo':
-                if (!empty($in['remove']) && $in['remove'] !== 'false') {
+                if (Input::flag($in['remove'] ?? null)) {
                     return Company::setLogo($db, null, '');
                 }
                 [, $name, $content] = self::upload();
@@ -615,12 +616,8 @@ final class Api
             case 'efatura.attach_signed':
                 [, $name, $content] = self::upload();
                 return EfaturaFiles::attachSigned($db, self::int($in, 'id', 0), $name, $content);
-            case 'efatura.communication':
-                return Efatura::communication($db);
             case 'efatura.communicated':
                 return Efatura::markCommunicated($db);
-            case 'efatura.manifests':
-                return Efatura::manifests($db);
             case 'sales.manifest':
                 return Sales::recordManifest($db, self::int($in, 'id', 0), (string) ($in['status'] ?? ''), (string) ($in['date'] ?? ''));
             case 'purchases.manifest':
@@ -968,7 +965,7 @@ final class Api
             case 'fiscal.rules':
                 return ['rules' => FiscalParams::rules($db), 'pending' => FiscalParams::pendingRules($db)];
             case 'fiscal.rule_decide':
-                return FiscalParams::decideRule($db, (string) ($in['id'] ?? ''), !empty($in['accept']) && $in['accept'] !== '0' && $in['accept'] !== 'false');
+                return FiscalParams::decideRule($db, (string) ($in['id'] ?? ''), Input::flag($in['accept'] ?? null));
             case 'fiscal.rule_delete':
                 return FiscalParams::deleteRule($db, self::int($in, 'id', 0));
             case 'vat.change_rate':
@@ -1057,7 +1054,7 @@ final class Api
                 return Importer::preview($db, $content) + ['filename' => $name];
             case 'saft.import':
                 [, $name, $content] = self::upload();
-                return Importer::commit($db, $content, ['create_opening' => !empty($in['create_opening']) && $in['create_opening'] !== 'false', 'map' => (array) ($in['map'] ?? [])], $name);
+                return Importer::commit($db, $content, ['create_opening' => Input::flag($in['create_opening'] ?? null), 'map' => (array) ($in['map'] ?? [])], $name);
             case 'import.template':
                 $type = (string) ($in['type'] ?? '');
                 return new Download(Csv::template($type), "modelo_{$type}.csv", 'text/csv; charset=utf-8');
@@ -1081,7 +1078,7 @@ final class Api
                     return ['rows' => [], 'total' => 0, 'limit' => 50, 'offset' => 0];
                 }
                 return Notifications::list($pdo, $scope, [
-                    'unread' => !empty($in['unread']) && $in['unread'] !== '0', 'history' => !empty($in['history']) && $in['history'] !== '0',
+                    'unread' => Input::flag($in['unread'] ?? null), 'history' => Input::flag($in['history'] ?? null),
                     'type' => $in['type'] ?? null, 'from' => $in['from'] ?? null, 'to' => $in['to'] ?? null,
                     'limit' => self::int($in, 'limit', 50), 'offset' => self::int($in, 'offset', 0),
                 ]);
@@ -1108,7 +1105,7 @@ final class Api
                 }
                 return $s;
             case 'updates.check':
-                return Updates::check(!empty($in['force']) && $in['force'] !== '0');
+                return Updates::check(Input::flag($in['force'] ?? null));
             case 'updates.start':
                 return Updates::start(($in['when'] ?? 'agora') === 'ao_fechar' ? 'ao_fechar' : 'agora');
             case 'updates.rollback':

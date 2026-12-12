@@ -430,7 +430,7 @@ final class Ledger
                 throw new UserError("A linha da conta {$account} tem débito e crédito ao mesmo tempo.");
             }
             $vatBase = null;
-            if (isset($l['vat_base_cents']) && $l['vat_base_cents'] !== null && $l['vat_base_cents'] !== '') {
+            if (isset($l['vat_base_cents']) && $l['vat_base_cents'] !== '') {
                 $vatBase = (int) $l['vat_base_cents'];
             } elseif (($l['vat_base'] ?? '') !== '') {
                 $vatBase = Money::toCents($l['vat_base']);

@@ -81,4 +81,15 @@ return [
         throws(fn() => $again->run('DELETE FROM entries WHERE id = ?', [$e['id']]), 'não pode ser apagado');
         same(24, (int) $again->meta('schema_version'));
     },
+    'e-Fatura: o motivo de contingência "0" (outro motivo) vai no XML como 0, não como 4' => function () {
+        [$db, $cli, $prod] = efaturaSetup();
+        $db->setMeta('efatura_contingency_reason', '0');
+        $ft = Sales::save($db, ['type' => 'FT', 'date' => '2025-06-02', 'third_party' => $cli, 'lines' => [['item_id' => $prod['id'], 'qty' => '1']], 'issue' => true]);
+        $xml = \Ideia\Efatura::buildXml($db, (int) $ft['id'], 2);
+        check(str_contains($xml, '<ReasonTypeCode>0</ReasonTypeCode>') && str_contains($xml, '<ReasonDescription>'), 'motivo 0 com a descrição');
+        same(true, \Ideia\Input::flag('true'));
+        same(false, \Ideia\Input::flag('false'));
+        same(false, \Ideia\Input::flag(['x']));
+        same(true, \Ideia\Input::flag(1));
+    },
 ];

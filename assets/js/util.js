@@ -29,7 +29,7 @@ export function compact(cents) {
 
 /** "1.234,56" / "1234.56" -> centavos (mesmas regras que Money::toCents no servidor) */
 export function toCents(text) {
-  let s = String(text ?? '').trim().replace(/[\s $]/g, '');
+  let s = String(text ?? '').trim().replace(/[\s\u00a0$]/g, '');
   if (!s) return 0;
   let neg = false;
   if (s.startsWith('-')) { neg = true; s = s.slice(1); }

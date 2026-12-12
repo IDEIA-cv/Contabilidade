@@ -1,0 +1,85 @@
+# Revisão de qualidade em cada pull request e push (docs/13-avaliacao-qualidade.md, docs/09-testes.md):
+# análise estática (PHPStan nível 6, ESLint), testes unitários nas versões extremas do PHP aceites (8.0 e 8.4),
+# cobertura mínima dos testes, fuzz da API e percurso de todos os ecrãs com axe (acessibilidade), 390 px e injeção de código.
+name: Qualidade
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qualidade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  estatica:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sintaxe do PHP (todos os ficheiros)
+        run: find . -name '*.php' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l >/dev/null
+      - name: PHPStan (nível 6, sintaxe do PHP 8.0)
+        run: |
+          curl -sSL -o /tmp/phpstan.phar https://github.com/phpstan/phpstan/releases/download/2.4.0/phpstan.phar
+          php -d memory_limit=2G /tmp/phpstan.phar analyse --no-progress
+      - name: ESLint (JavaScript do browser e testes e2e)
+        run: |
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund eslint@9 @eslint/js@9 globals@16 >/dev/null
+          npx eslint assets/js tests/e2e tests/quality
+
+  php-versoes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, sqlite3, mbstring, zip, openssl, curl, dom, xml, intl
+          coverage: ${{ matrix.php == '8.4' && 'pcov' || 'none' }}
+      - name: Testes unitários (PHP ${{ matrix.php }})
+        if: matrix.php != '8.4'
+        run: php tests/run.php
+      - name: Testes unitários com cobertura (mínimo 85% das linhas de src/)
+        if: matrix.php == '8.4'
+        run: php -d pcov.enabled=1 -d pcov.directory=$PWD/src tests/quality/coverage.php 85 | tail -n 70
+
+  percurso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Servidor embutido com uma pasta de dados descartável
+        run: |
+          set -e
+          mkdir -p /tmp/dados
+          php tools/seed-demo.php /tmp/dados --aceitar-termos
+          php tests/quality/xss-prepare.php /tmp/dados/empresa-demonstracao-lda.ideia /tmp/dados/injecao.ideia
+          IDEIA_DATA_DIR=/tmp/dados IDEIA_BUGCATCHER=0 nohup php -d log_errors=1 -d error_log=/tmp/php.log -d error_reporting=-1 \
+            -d display_errors=0 -S 127.0.0.1:8765 >/tmp/servidor.log 2>&1 &
+          sleep 1 && curl -sf 'http://127.0.0.1:8765/api.php?action=ping' >/dev/null
+      - name: Node + Playwright + axe
+        run: |
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1 axe-core@4 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Ecrãs (axe claro e escuro, 390 px, consola, 5xx)
+        run: COMPANY=empresa-demonstracao-lda node tests/quality/crawl.mjs
+      - name: Injeção de código (HTML em todos os textos)
+        run: XSS=1 COMPANY=injecao node tests/quality/crawl.mjs
+      - name: Fuzz da API (todas as ações, 6 tipos de dados errados)
+        run: php tests/quality/api-fuzz.php http://127.0.0.1:8765 empresa-demonstracao-lda /tmp/php.log
+      - name: Registo de erros do PHP
+        if: failure()
+        run: tail -n 80 /tmp/php.log

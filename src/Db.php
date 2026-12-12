@@ -433,7 +433,9 @@ SQL;
      * Transação com reserva de escrita logo no início (BEGIN IMMEDIATE): com vários utilizadores a gravar ao mesmo tempo,
      * quem chega depois espera pela vez (busy_timeout) em vez de falhar com "database is locked", o que acontecia
      * com BEGIN normal quando duas transações que já tinham lido tentavam escrever.
-     * @template T @param callable():T $fn @return T
+     * @template T
+     * @param callable():T $fn
+     * @return T
      */
     public function transaction(callable $fn): mixed
     {
