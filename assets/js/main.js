@@ -364,6 +364,34 @@ export async function logout() { await api.post('auth.logout'); renderUserMenu(n
 // impressão sem atributos onclick (a política de segurança de conteúdos bloqueia scripts em linha)
 document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });
 
+/**
+ * Tabelas mais largas do que o ecrã (sobretudo no telemóvel) deslocam-se na horizontal: a zona tem de se alcançar pelo
+ * teclado e ter nome para os leitores de ecrã (WCAG 2.1.1). Só as que de facto deslocam ganham tabindex.
+ */
+let scrollMarkPending = false;
+function markScrollRegions() {
+  if (scrollMarkPending) return;
+  scrollMarkPending = true;
+  requestAnimationFrame(() => {
+    scrollMarkPending = false;
+    for (const w of document.querySelectorAll('.table-wrap')) {
+      if (w.scrollWidth > w.clientWidth + 1) {
+        if (!w.hasAttribute('tabindex')) {
+          w.tabIndex = 0;
+          w.setAttribute('role', 'region');
+          const caption = w.querySelector('caption')?.textContent || w.closest('.card, section')?.querySelector('h2, h3')?.textContent || 'Tabela';
+          w.setAttribute('aria-label', `${caption.trim()} (deslize para ver mais colunas)`);
+          w.dataset.scrollMarked = '1';
+        }
+      } else if (w.dataset.scrollMarked) {
+        w.removeAttribute('tabindex'); w.removeAttribute('role'); w.removeAttribute('aria-label'); delete w.dataset.scrollMarked;
+      }
+    }
+  });
+}
+new MutationObserver(markScrollRegions).observe(document.body, { childList: true, subtree: true });
+window.addEventListener('resize', markScrollRegions);
+
 window.addEventListener('hashchange', route_);
 document.getElementById('menu-btn').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 // (o registo para o IdeiaBugCatcher é feito por assets/js/bugcatcher.js)

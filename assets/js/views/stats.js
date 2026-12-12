@@ -76,7 +76,7 @@ async function orcamento(el) {
     ${b.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Conta</th><th class="num">Orçado (acum.)</th><th class="num">Real (acum.)</th><th class="num">Desvio</th><th class="num">%</th><th class="num">Orçado no ano</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${b.rows.map((r) => `<tr><td><span class="mono">${esc(r.account)}</span> ${esc(r.name)}</td><td class="num">${money(r.budget_ytd)}</td><td class="num">${money(r.actual_ytd)}</td>
         <td class="num ${r.unfavorable ? 'neg' : 'pos'}">${money(r.deviation)}</td><td class="num ${r.unfavorable ? 'neg' : 'pos'}">${pct(r.deviation_pct)}</td><td class="num">${money(r.budget_year)}</td>
-        <td><button class="icon-btn" data-edit="${esc(r.account)}">Editar</button></td></tr>`).join('')}</tbody></table></div><div id="chart" style="margin-top:16px"></div>`
+        <td><button class="icon-btn" data-edit="${esc(r.account)}">Editar</button></td></tr>`).join('')}</tbody></table></div><div id="chart" class="mt-16"></div>`
       : '<div class="empty">Ainda não há orçamento. Orçamente as principais contas de rendimentos (7) e gastos (6).</div>'}
     <p class="muted small">Desvio desfavorável (vermelho): gastos acima ou rendimentos abaixo do orçado.</p></div>`;
   const edit = (acc) => {
@@ -109,7 +109,7 @@ async function previsao(el) {
     <p class="muted">${f.months_elapsed} mês(es) com movimentos. Método: <b>${f.method === 'sazonal' ? `sazonal (usa a distribuição mensal de ${state.year - 1})` : 'linear (média mensal × 12)'}</b>.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Previsão"><table><thead><tr><th>Rubrica</th><th class="num">Acumulado</th><th class="num">Projeção para o ano</th><th class="num">Ano anterior</th></tr></thead><tbody>
     ${Object.values(f.items).map((i) => `<tr><td>${esc(i.label)}</td><td class="num">${money(i.ytd)}</td><td class="num"><b class="${signClass(i.projection)}">${money(i.projection)}</b></td><td class="num muted">${i.previous_total !== null ? money(i.previous_total) : '—'}</td></tr>`).join('')}
-    </tbody></table></div><p class="muted small" style="margin-top:12px">Projeção indicativa: não considera sazonalidade quando não há ano anterior, nem acontecimentos futuros conhecidos.</p></div>`;
+    </tbody></table></div><p class="muted small mt-12">Projeção indicativa: não considera sazonalidade quando não há ano anterior, nem acontecimentos futuros conhecidos.</p></div>`;
 }
 
 async function indicadores(el) {
@@ -146,13 +146,13 @@ async function relatorio(el) {
   ]);
   const to = d.to;
   const cut = (arr) => arr.map((v, i) => (i < to ? v : null));
-  el.innerHTML = `<div class="toolbar no-print" style="margin-bottom:12px"><button class="primary ro-ok" data-print>Imprimir / guardar em PDF</button></div>
+  el.innerHTML = `<div class="toolbar no-print mb-12"><button class="primary ro-ok" data-print>Imprimir / guardar em PDF</button></div>
     <div class="card"><h2>Relatório de atividade (indicadores) · ${esc(state.info.name)}</h2><p class="small muted">Para o relatório de gestão legal (art. 72.º do Código das Sociedades Comerciais), use Dados e configuração → Prestação de contas.</p>
       <p class="small">${esc(state.info.identity || `NIF ${state.info.nif || '—'}`)}</p>
       <p class="muted">Janeiro a ${MONTHS_FULL[to - 1].toLowerCase()} de ${y} · gerado em ${fmtDate(new Date().toISOString())}</p>
       <div class="kpis">${d.kpis.map((k) => `<div class="kpi"><div class="label">${esc(k.label)}</div><div class="value ${signClass(k.value)}">${money(k.value)}</div><div class="delta muted">${k.change !== null ? `${k.change >= 0 ? '▲' : '▼'} ${pct(Math.abs(k.change))} vs ${y - 1}` : ''}</div></div>`).join('')}</div>
       <div id="ch"></div>
-      <div class="grid cols-2" style="margin-top:16px">
+      <div class="grid cols-2 mt-16">
         <div><h3>Demonstração dos resultados</h3><table><tbody>
           ${[['Volume de negócios', inc.lines[0].value], ['EBITDA', inc.ebitda], ['Resultado operacional', inc.ebit], ['Resultado antes de impostos', inc.resultado_antes_impostos], ['Resultado líquido', inc.resultado_liquido]].map(([l, v]) => `<tr><td>${l}</td><td class="num ${signClass(v)}">${money(v)}</td></tr>`).join('')}
         </tbody></table></div>
@@ -165,7 +165,7 @@ async function relatorio(el) {
           <tr><td>A empresa paga em média em</td><td class="num">${tm.payable.avg_days ?? '—'} dias</td><td class="num muted">${tm.payable.on_time_pct !== null ? pct(tm.payable.on_time_pct) + ' a tempo' : ''}</td></tr>
           <tr><td>Vencido por receber</td><td class="num ${tm.receivable.overdue ? 'neg' : ''}">${money(tm.receivable.overdue)}</td><td></td></tr></tbody></table></div>` : ''}
       </div>
-      <h3 style="margin-top:16px">Previsão do fecho</h3>
+      <h3 class="mt-16">Previsão do fecho</h3>
       <p>Mantendo o ritmo atual (${f.method}), o volume de negócios de ${y} deverá rondar <b>${money(f.items.vendas.projection)}</b> e o resultado <b class="${signClass(f.items.resultado.projection)}">${money(f.items.resultado.projection)}</b>.</p>
     </div>`;
   barChart(el.querySelector('#ch'), { title: 'Vendas e gastos', labels: MONTHS, height: 220, series: [

@@ -68,7 +68,9 @@ async function audit(hash, label) {
   const alerts = await page.$$eval('.alert.bad', (els) => els.map((e) => e.textContent.trim().slice(0, 120))).catch(() => []);
   for (const a of alerts) issues.push(`[alerta] ${a}`);
   issues.push(...errs);
-  results.push({ hash, label, issues });
+  // ajuda (?): ecrãs com título e sem botão de ajuda ficam numa lista à parte (não é falha)
+  const noHelp = await page.evaluate(() => !!document.querySelector('#view .page-head h1') && !document.querySelector('#view .help-btn')).catch(() => false);
+  results.push({ hash, label, issues, noHelp });
   console.log(`${issues.length ? 'FALHA' : 'ok   '} ${label || hash}${issues.length ? '\n    ' + issues.join('\n    ') : ''}`);
 }
 
@@ -116,5 +118,7 @@ for (const [action, prefix] of [['payroll.runs', 'pessoal/processamento/'], ['as
 for (const d of details) await audit(d, d.replace(`${c}/`, ''));
 await browser.close();
 const bad = results.filter((r) => r.issues.length);
+const noHelp = results.filter((r) => r.noHelp).map((r) => r.label || r.hash);
+console.log(`\nEcrãs sem ajuda (?): ${noHelp.length}${noHelp.length ? ' — ' + noHelp.join(', ') : ''}`);
 console.log(`\n${results.length} ecrãs, ${bad.length} com falhas, ${bad.reduce((n, r) => n + r.issues.length, 0)} problemas`);
 process.exit(bad.length ? 1 : 0);

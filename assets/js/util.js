@@ -51,6 +51,11 @@ export function pct(v, digits = 1) {
   return v === null || v === undefined ? '—' : Number(v).toFixed(digits).replace('.', ',') + '%';
 }
 
+/** Taxa guardada em pontos base (1500 = 15%) como texto: "15%", "2,5%". */
+export function bpText(bp) { return (Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + '%'; }
+/** Código de IVA para listas: taxa (ou "Isento") e o código quando não é o normal (NOR) nem o isento (ISE). */
+export function vatLabel(v) { return (Number(v.rate_bp) ? bpText(v.rate_bp) : 'Isento') + (['NOR', 'ISE'].includes(v.code) ? '' : ` (${v.code})`); }
+
 export function signClass(v) { return Number(v) < 0 ? 'neg' : ''; }
 
 /**

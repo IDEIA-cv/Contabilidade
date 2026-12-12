@@ -99,7 +99,7 @@ tr.selected td { background: var(--primary-soft); }
 .crumbs { flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumbs b { color: var(--text); }
 .topbar-right { display: flex; gap: 8px; align-items: center; }
-.content { padding: 24px; width: 100%; min-width: 0; }
+.content { padding: 24px; width: 100%; min-width: 0; overflow-wrap: break-word; }
 /* o ecrã recebe o foco ao mudar de página (leitores de ecrã): sem contorno a toda a volta */
 #view:focus { outline: none; }
 .menu-btn { display: none; }
@@ -125,8 +125,10 @@ a.kpi-link:hover, a.kpi-link.current { border-color: var(--primary); }
 .delta.good { color: var(--good); } .delta.bad { color: var(--bad); }
 .sticky-bar { position: sticky; bottom: 12px; z-index: 4; display: flex; align-items: center; padding: 10px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
-.toolbar { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-.toolbar label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; }
+.toolbar { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.toolbar label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; max-width: 100%; min-width: 0; }
+/* nomes longos (contas, terceiros) não alargam a página no telemóvel: a lista fica à largura do ecrã */
+.toolbar select { max-width: min(100%, calc(100vw - 48px)); }
 
 button, .btn { font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 7px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 button:hover, .btn:hover { border-color: var(--primary); text-decoration: none; }
@@ -439,3 +441,11 @@ table.kv { width: auto; min-width: min(100%, 520px); margin-bottom: 12px; }
 .month-strip button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; min-height: 56px; }
 .month-strip button.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
 .month-strip button[disabled] { opacity: .55; }
+
+/* Utilitários de espaçamento e alinhamento (revisão de qualidade v0.25): em vez de style="..." repetidos nos ecrãs.
+   !important porque substituem atributos style, que ganhavam a qualquer regra do tema. */
+.mt-4 { margin-top: 4px !important; } .mt-6 { margin-top: 6px !important; } .mt-8 { margin-top: 8px !important; } .mt-10 { margin-top: 10px !important; }
+.mt-12 { margin-top: 12px !important; } .mt-16 { margin-top: 16px !important; } .mt-0 { margin-top: 0 !important; } .mb-12 { margin-bottom: 12px !important; } .m-0 { margin: 0 !important; }
+.nowrap { white-space: nowrap !important; } .pre-wrap { white-space: pre-wrap !important; } .break-all { word-break: break-all !important; }
+.row-center { flex-direction: row !important; align-items: center !important; gap: 8px !important; } .justify-end { justify-content: flex-end !important; }
+.justify-between { justify-content: space-between !important; } .grow { flex: 1 !important; } .w-full { width: 100% !important; box-sizing: border-box !important; }

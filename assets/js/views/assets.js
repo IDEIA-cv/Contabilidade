@@ -2,11 +2,11 @@
 // do exercício e abate ou venda. Cálculos no servidor (src/Assets.php).
 import { api } from '../api.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
-import { esc, money, fmtDate, toast, modal, confirmDialog, formData, today } from '../util.js';
+import { esc, money, fmtDate, toast, modal, confirmDialog, formData, today, bpText } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 
 let META = null;
-const pct = (bp) => `${(Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 })}%`;
+const pct = bpText;
 const centsToInput = (c) => (Number(c) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export async function render(ctx) {
@@ -48,7 +48,7 @@ async function renderList({ view, query }) {
         <label>Pesquisar<input name="q" value="${esc(f.q)}" placeholder="Código, descrição, fatura, local"></label>
       </form>
     </div>
-    <div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Mapa de depreciações e amortizações ${y}</h2><span class="toolbar"><button id="xlsx">Excel</button><button data-print>Imprimir</button></span></div>
+    <div class="card"><div class="toolbar" style="justify-content:space-between"><h2 class="m-0">Mapa de depreciações e amortizações ${y}</h2><span class="toolbar"><button id="xlsx">Excel</button><button data-print>Imprimir</button></span></div>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Mapa de depreciações"><table id="map"><caption class="sr-only">Mapa de depreciações e amortizações</caption>
         <thead><tr><th>Código</th><th>Bem</th><th>Conta</th><th>Início</th><th class="num">Taxa</th><th class="num">Custo</th><th class="num">Acumuladas no início</th><th class="num">Do exercício</th><th class="num">Acumuladas no fim</th><th class="num">Valor líquido</th></tr></thead>
         <tbody>${rows.map((r) => `<tr class="clickable" data-id="${r.id}"><td class="mono"><a href="#/${cpath('imobilizado/' + r.id)}">${esc(r.code)}</a></td>
@@ -116,7 +116,7 @@ async function renderAsset(ctx, id) {
         ${Number(a.prior_cents) ? `<dt>Acumuladas até ${esc(a.prior_year)}</dt><dd>${money(a.prior_cents)}</dd>` : ''}
         ${a.supplier || a.supplier_doc ? `<dt>Fornecedor</dt><dd>${esc(a.supplier || '')} ${esc(a.supplier_doc || '')}</dd>` : ''}
         ${a.location ? `<dt>Localização</dt><dd>${esc(a.location)}</dd>` : ''}
-        ${a.notes ? `<dt>Notas</dt><dd style="white-space:pre-wrap">${esc(a.notes)}</dd>` : ''}
+        ${a.notes ? `<dt>Notas</dt><dd class="pre-wrap">${esc(a.notes)}</dd>` : ''}
         ${a.disposal_entry ? `<dt>Abate</dt><dd>${money(a.disposal_value_cents)} · <a href="#/${cpath('lancamento/' + a.disposal_entry.id)}">lançamento ${esc(a.disposal_entry.journal)}/${esc(a.disposal_entry.number)}</a></dd>` : ''}
       </dl></div>
       <div class="card"><h2>Plano de depreciações</h2>
@@ -174,7 +174,7 @@ async function renderForm(ctx, a) {
       <label>Fatura do fornecedor<input name="supplier_doc" value="${esc(a?.supplier_doc || '')}"></label>
       <label>Localização<input name="location" value="${esc(a?.location || '')}" placeholder="ex.: Escritório da Praia"></label>
       <details class="wide" ${a && Number(a.prior_cents) ? 'open' : ''}><summary>Bem que já vinha de outro programa (depreciações anteriores)</summary>
-        <div class="form" style="margin-top:8px">
+        <div class="form mt-8">
           <label>Depreciações acumuladas<input name="prior" class="num" inputmode="decimal" value="${a ? centsToInput(a.prior_cents) : '0,00'}"></label>
           <label>Até ao exercício (inclusive)<input name="prior_year" inputmode="numeric" value="${esc(a?.prior_year || '')}" placeholder="ex.: 2024"></label></div></details>
       <label class="wide">Notas<textarea name="notes" rows="2">${esc(a?.notes || '')}</textarea></label>

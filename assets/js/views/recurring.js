@@ -1,12 +1,12 @@
 // Avenças: faturas recorrentes (mensais, trimestrais…) geradas em rascunho e emitidas quando o utilizador confirma.
 import { api } from '../api.js';
 import { setCrumbs, cpath, state } from '../main.js';
-import { esc, money, today, fmtDate, toast, modal, confirmDialog, formData } from '../util.js';
+import { esc, money, today, fmtDate, toast, modal, confirmDialog, formData, vatLabel } from '../util.js';
 
 let META = null;
 const STATE = (r) => (!Number(r.active) ? ['Inativa', ''] : r.finished ? ['Terminada', ''] : Number(r.pending) ? ['Por faturar', 'warn'] : ['Em dia', 'good']);
 const saleVats = () => state.info.vat_codes.filter((v) => v.kind !== 'dedutivel' && Number(v.active ?? 1));
-const vatText = (v) => (Number(v.rate_bp) ? (Number(v.rate_bp) / 100).toLocaleString('pt-PT') + '%' : 'Isento') + (['NOR', 'ISE'].includes(v.code) ? '' : ` (${v.code})`);
+const vatText = vatLabel;
 
 export async function render({ view }) {
   setCrumbs('Vendas', 'Avenças');
@@ -84,7 +84,7 @@ async function editor(r, frequencies, done) {
       <h3 style="margin:16px 0 4px">Linhas</h3>
       <div class="table-wrap"><table class="lines" id="rec-lines"><thead><tr><th>Artigo</th><th>Descrição</th><th class="num">Qtd.</th><th class="num">Preço s/ IVA</th><th>IVA</th><th class="num">Ret. %</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${d.lines.map((l) => lineRow(l, activeItems)).join('')}</tbody></table></div>
-      <button type="button" id="add-line" style="margin-top:6px">+ Linha</button>
+      <button type="button" id="add-line" class="mt-6">+ Linha</button>
       ${r?.history?.length ? `<h3 style="margin:16px 0 4px">Documentos gerados</h3><div class="table-wrap"><table><thead><tr><th>Documento</th><th>Data</th><th>Observações</th><th class="num">Total</th><th>Estado</th></tr></thead><tbody>
         ${r.history.map((h) => `<tr><td><a href="#/${cpath('vendas/' + h.id)}" data-close-link>${esc(h.doc_no || T[h.type].name + ' (rascunho)')}</a></td><td>${fmtDate(h.date)}</td><td class="small">${esc(h.notes || '')}</td><td class="num">${money(h.total_cents)}</td><td>${esc(h.status)}</td></tr>`).join('')}</tbody></table></div>` : ''}`,
     actions: [
@@ -140,10 +140,10 @@ function generateDialog(due, only, done) {
   const m = modal({
     title: 'Gerar faturas das avenças',
     wide: true,
-    body: `<p class="muted" style="margin-top:0">Cria um documento por cada período por faturar até à data indicada (que é também a data dos documentos).</p>
+    body: `<p class="muted mt-0">Cria um documento por cada período por faturar até à data indicada (que é também a data dos documentos).</p>
       <div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="g-all" checked aria-label="Todas"></th><th>Avença</th><th>Cliente</th><th class="num">Faturas</th><th class="num">Valor de cada</th></tr></thead>
         <tbody>${list.map((r) => `<tr><td><input type="checkbox" name="g" value="${r.id}" checked aria-label="${esc(r.name)}"></td><td>${esc(r.name)}</td><td>${esc(r.customer)}</td><td class="num">${r.pending}</td><td class="num">${money(r.total_cents)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="form" style="margin-top:12px">
+      <div class="form mt-12">
         <label>Data dos documentos<input type="date" name="date" value="${today()}" max="${today()}"></label>
         <fieldset class="wide" style="border:0;padding:0;margin:0"><legend class="small muted">Depois de gerar</legend>
           <label class="check"><input type="radio" name="mode" value="draft" checked> Deixar em rascunho para conferir e emitir depois (recomendado)</label>
@@ -178,7 +178,7 @@ function resultDialog(created, errors, verb) {
     title: created.length ? `${created.length} documento(s) ${verb}` : 'Nenhum documento criado',
     body: `${created.length ? `<div class="table-wrap"><table><thead><tr><th>Documento</th><th>Avença</th><th>Período</th><th class="num">Total</th></tr></thead><tbody>
         ${created.map((c) => `<tr><td><a href="#/${cpath('vendas/' + c.id)}" data-close-link>${esc(c.doc_no || 'Rascunho')}</a></td><td>${esc(c.name || '')}</td><td>${esc(c.period || '')}</td><td class="num">${money(c.total_cents)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      ${errors.length ? `<div class="alert bad" style="margin-top:12px"><b>A corrigir:</b><ul style="margin:4px 0 0">${errors.map((e) => `<li>${esc(e.name || '')}: ${esc(e.message)}</li>`).join('')}</ul></div>` : ''}
+      ${errors.length ? `<div class="alert bad mt-12"><b>A corrigir:</b><ul style="margin:4px 0 0">${errors.map((e) => `<li>${esc(e.name || '')}: ${esc(e.message)}</li>`).join('')}</ul></div>` : ''}
       ${created.some((c) => c.status === 'rascunho') ? `<p class="small muted">Os rascunhos estão em <a href="#/${cpath('vendas?status=rascunho')}" data-close-link>Vendas → rascunhos</a>. Confira-os e emita-os aqui (Emitir os rascunhos) ou um a um.</p>` : ''}`,
     actions: [{ label: 'Fechar', primary: true }],
   });

@@ -76,8 +76,26 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `Import\Csv` | Importação de folhas CSV |
 | `Api` | Encaminhamento HTTP → domínio, serialização JSON, descargas e envios de ficheiros |
 | `UserError` | Exceção com mensagem para o utilizador (HTTP 400); outras exceções dão HTTP 500 |
+| `OutdatedError` / `UpdatingError` | Variantes de `UserError`: versão sem uma regra fiscal em vigor (HTTP 409, pede confirmação) e atualização em curso (HTTP 503, só leituras) |
+| `Input` | Leitura uniforme dos dados do browser (ex.: `Input::flag` para interruptores vindos de JSON ou de formulário) |
+| `PrintPage` | Barra e único script das páginas para imprimir; o hash do script entra na política de segurança das descargas (`Download`) |
+| `Download` | Resposta de ficheiro (em vez de JSON), com a política de segurança própria das páginas HTML |
+| `Company` | Dados da empresa e dados legais, menções obrigatórias (firma, capital, matrícula), logótipo, avisos do Código das Sociedades — ver [Código Comercial e Sociedades](25-codigo-comercial-sociedades.md) |
+| `Regime` / `Teu` | Regime fiscal com data (organizada ou REMPE) e Tributo Especial Unificado — ver [REMPE](26-rempe.md) |
+| `Partners` / `Profits` / `AccountsPack` | Sócios e capital, aplicação de resultados, prestação de contas anual (pacote e ata) |
+| `Recurring` / `Reminders` | Avenças (faturas recorrentes) e lembretes de cobrança |
+| `Attendance` / `Holidays` / `Leave` | Pessoal: faltas e horas extra, feriados e dias de trabalho, férias e 13.º mês |
+| `PayrollAnnual` / `PayrollImport` | Pessoal: mapa anual e declaração de rendimentos; importação de trabalhadores (.xlsx/.csv) |
+| `MonthClose` / `Calendar` | Fecho do mês (lista de verificação) e calendário fiscal (prazos do Painel e notificações) |
+| `EfaturaFiles` / `Integrity` / `TechDoc` | DL 79/2020: arquivo inalterável dos XML, verificação de integridade (empresa só de leitura quando falha) e documentação técnica por versão — ver [e-Fatura](15-efatura.md) |
+| `Notifications` / `Activity` | Sino e notificações (empresa e sistema); histórico de atividade (auditoria e acessos) |
+| `Updates` / `Terms` | Atualizador dentro da aplicação (manifesto assinado, cópias, voltar atrás) e termos de utilização — ver [atualizações](22-atualizacoes-e-notificacoes.md) |
+| `Crypto` / `ExternalBackup` | Cópias encriptadas e cópia fora do computador (segundo destino e lembrete) |
+| `BugCatcher` | Envio de erros ao IdeiaBugCatcher, com fila local e sem dados pessoais — ver [envio de erros](19-envio-de-erros.md) |
 
 As classes de domínio são `final` com métodos estáticos que recebem a ligação `Db` como primeiro argumento. Não guardam estado entre pedidos.
+
+**Proteções na base de dados (esquema v24).** Além da cadeia de hash, gatilhos no próprio ficheiro recusam alterar ou apagar lançamentos validados e documentos de venda emitidos ou anulados (e as suas linhas). Ficam livres só as ligações e estados que mudam depois: estorno, pagamento, estado da e-Fatura, anulação. Os gatilhos voltam a ser criados sempre que o ficheiro abre (`Db::ensureIndexes`), por isso tirá-los fora do programa não chega. `tests/migracao.php` confere que um ficheiro migrado tem o mesmo esquema (tabelas, colunas, índices e gatilhos) que um ficheiro novo.
 
 ## Fluxo de um pedido
 
