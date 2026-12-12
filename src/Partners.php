@@ -100,7 +100,10 @@ final class Partners
                 throw new UserError('O NIF deve ter 9 dígitos.');
             }
             $nominal = self::cents($in['nominal'] ?? '', 'Valor nominal');
-            if ($nominal === null || $nominal <= 0) {
+            if ($nominal !== null && $nominal < 0) {
+                throw new UserError('O valor nominal não pode ser negativo.');
+            }
+            if ($nominal === null || $nominal === 0) {
                 throw new UserError('Indique o valor nominal da quota (ou do conjunto das ações).');
             }
             $paid = self::cents($in['paid'] ?? '', 'Realizado') ?? $nominal;

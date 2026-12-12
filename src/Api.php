@@ -47,7 +47,7 @@ final class Api
     private const READ = [
         'ping', 'auth.status', 'auth.users', 'auth.log', 'system.check', 'bugs.status', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
         'reports.trial', 'reports.ledger', 'reports.journal', 'reports.balance', 'reports.income', 'vat.settlement',
-        'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms', 'stats.debts',
+        'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms', 'stats.debts', 'stats.payroll',
         'chain.verify', 'audit.list', 'activity.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
         'bank.accounts', 'bank.template', 'bank.statements', 'bank.pending', 'bank.matches', 'bank.report',
         'items.list', 'items.families', 'sales.debtors', 'sales.customer', 'sales.statement', 'party.statement', 'party.statement_print', 'sales.meta', 'sales.list', 'sales.export_zip', 'sales.get', 'sales.print', 'sales.series', 'sales.summary', 'sales.verify',
@@ -1000,6 +1000,8 @@ final class Api
                 return Stats::openBalances($db, $year(), ($in['kind'] ?? 'C') === 'F' ? 'F' : 'C');
             case 'stats.forecast':
                 return Stats::forecast($db, $year());
+            case 'stats.payroll':
+                return PayrollStats::year($db, $year());
             case 'stats.budget':
                 return Stats::budgetVsActual($db, $year(), isset($in['to']) ? $to : null);
             case 'stats.budget_save':

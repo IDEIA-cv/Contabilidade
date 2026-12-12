@@ -11,6 +11,8 @@ if (PHP_SAPI !== 'cli') {
  * Cria uma empresa de demonstração com dois exercícios de movimentos fictícios (para testar relatórios e estatísticas).
  * Uso: php tools/seed-demo.php [pasta_de_dados] [--aceitar-termos]
  * --aceitar-termos: só para testes automáticos (e2e), marca os termos de utilização como aceites nesta pasta de dados.
+ * --pessoal: em 2025 os salários saem do módulo Pessoal (trabalhadores, faltas, horas extra e processamentos lançados e
+ *            pagos) em vez de lançamentos diretos; serve as demonstrações e as capturas dos guias.
  */
 
 require __DIR__ . '/../src/bootstrap.php';
@@ -34,6 +36,7 @@ if (isset($args[0])) {
 if (in_array('--aceitar-termos', $argv, true)) {
     \Ideia\Terms::accept(\Ideia\Terms::VERSION);
 }
+$pessoal = in_array('--pessoal', $argv, true);
 mt_srand(42);
 
 $c = Companies::create(['name' => 'Empresa Demonstração Lda', 'nif' => '250000001', 'year' => 2024, 'address' => 'Avenida Cidade de Lisboa', 'city' => 'Praia']);
@@ -52,7 +55,7 @@ $entry = static function (string $date, string $journal, string $desc, array $li
     Ledger::saveEntry($db, ['date' => $date, 'journal' => $journal, 'description' => $desc, 'document' => $doc, 'lines' => $lines, 'validate' => true]);
 };
 
-$run = static function (int $year, float $growth) use ($entry, $clients, $suppliers) {
+$run = static function (int $year, float $growth) use ($entry, $clients, $suppliers, $pessoal) {
     if ($year === 2024) {
         $entry("$year-01-02", 'BCO', 'Realização do capital social', [['account' => '121', 'debit_cents' => 300000000], ['account' => '51', 'credit_cents' => 300000000]]);
         $entry("$year-01-10", 'DIV', 'Aquisição de equipamento informático', [['account' => '435', 'debit_cents' => 45000000], ['account' => '2432', 'debit_cents' => 6750000, 'vat_code' => 'DED', 'vat_base_cents' => 45000000], ['account' => '121', 'credit_cents' => 51750000]]);
@@ -94,7 +97,11 @@ $run = static function (int $year, float $growth) use ($entry, $clients, $suppli
             ], "FF $year/$mm/$k");
             $entry("$year-$mm-20", 'BCO', 'Pagamento a fornecedor', [['account' => '221', 'debit_cents' => $base + $iva, 'third_party' => $s['id']], ['account' => '121', 'credit_cents' => $base + $iva]]);
         }
-        // salários
+        // salários (com --pessoal, os de 2025 vêm dos processamentos do Pessoal, mais abaixo)
+        if ($pessoal && $year === 2025) {
+            $entry("$year-$mm-28", 'DIV', 'Depreciação do período', [['account' => '642', 'debit_cents' => 1250000], ['account' => '438', 'credit_cents' => 1250000]]);
+            continue;
+        }
         $sal = (int) round(60000000 * $growth);
         $inps = intdiv($sal * 16, 100);
         $entry("$year-$mm-28", 'SAL', 'Processamento de salários', [
@@ -121,6 +128,41 @@ Assets::post($db, 2024);
 Closing::closeYear($db, 2024);
 Closing::openNextYear($db, 2024);
 $run(2025, 1.12);
+if ($pessoal) {
+    \Ideia\FiscalParams::save($db, ['inps_employee_bp' => '8,5', 'inps_employer_bp' => '16', 'irps_table' => json_encode(\Ideia\FiscalParams::published()['irps_table']), 'min_wage_cents' => '17 000']);
+    $staff = [];
+    foreach ([
+        ['Helena Fortes', '271000001', 'Diretora-geral', '150 000', 'sem_termo', '2019-03-01', null],
+        ['Carlos Semedo', '271000002', 'Contabilista', '110 000', 'sem_termo', '2020-01-06', null],
+        ['Marta Rodrigues', '271000003', 'Consultora', '95 000', 'sem_termo', '2021-02-01', null],
+        ['Nuno Varela', '271000004', 'Consultor', '95 000', 'termo', '2024-09-01', null],
+        ['Patrícia Gomes', '271000005', 'Técnica administrativa', '60 000', 'sem_termo', '2022-05-02', null],
+        ['Jailson Moreira', '271000006', 'Técnico de informática', '80 000', 'termo', '2025-05-02', null],
+        ['Sónia Tavares', '271000007', 'Rececionista', '45 000', 'sem_termo', '2023-01-09', null],
+        ['Edson Pina', '271000008', 'Motorista', '37 000', 'termo', '2024-03-01', '2025-08-31'],
+    ] as $i => [$name, $nif, $role, $base, $contract, $start, $end]) {
+        $staff[] = \Ideia\Payroll::saveEmployee($db, ['name' => $name, 'nif' => $nif, 'inps_number' => (string) (5001 + $i), 'role' => $role, 'base' => $base,
+            'allowance' => '3 000', 'contract_type' => $contract, 'contract_end' => $contract === 'termo' ? ($end ?? '2026-08-31') : '', 'start_date' => $start, 'end_date' => $end ?? '',
+            'email' => 'trabalhador' . ($i + 1) . '@exemplo.cv'])['id'];
+    }
+    // faltas, férias e horas extra ao longo do ano (entram no processamento do mês)
+    foreach ([
+        [2, 'doenca', '2025-02-10', '2025-02-12', ['certificate' => '1']], [4, 'injustificada', '2025-03-17', '2025-03-17', []],
+        [6, 'autorizada_sem', '2025-04-22', '2025-04-22', []], [1, 'doenca', '2025-06-03', '2025-06-06', ['certificate' => '1']],
+        [3, 'assistencia', '2025-07-14', '2025-07-15', []], [0, 'ferias', '2025-08-04', '2025-08-15', []], [2, 'ferias', '2025-08-18', '2025-08-29', []],
+        [4, 'ferias', '2025-07-21', '2025-08-01', []], [6, 'injustificada', '2025-09-12', '2025-09-12', []], [5, 'doenca', '2025-10-07', '2025-10-08', ['certificate' => '1']],
+    ] as [$e, $kind, $from, $to, $extra]) {
+        \Ideia\Attendance::saveAbsence($db, ['employee_id' => $staff[$e], 'kind' => $kind, 'date_from' => $from, 'date_to' => $to] + $extra);
+    }
+    foreach ([[2, '2025-03-26', '3:00'], [3, '2025-03-27', '2:00'], [5, '2025-06-18', '4:00'], [5, '2025-06-19', '2:30'], [2, '2025-09-24', '3:00'], [1, '2025-10-29', '2:00']] as [$e, $date, $hours]) {
+        \Ideia\Attendance::saveOvertime($db, ['employee_id' => $staff[$e], 'date' => $date, 'hours' => $hours]);
+    }
+    for ($m = 1; $m <= 10; $m++) {
+        $pr = \Ideia\Payroll::create($db, 2025, $m);
+        \Ideia\Payroll::post($db, (int) $pr['id']);
+        \Ideia\Payroll::pay($db, (int) $pr['id'], ['payment_method' => 'TB', 'date' => sprintf('2025-%02d-28', $m)]);
+    }
+}
 Stats::saveBudget($db, 2025, '721', array_fill(0, 12, '1600000'));
 Stats::saveBudget($db, 2025, '62', array_fill(0, 12, '160000'));
 Stats::saveCustomIndicators($db, [

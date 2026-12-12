@@ -92,4 +92,32 @@ return [
         same(false, \Ideia\Input::flag(['x']));
         same(true, \Ideia\Input::flag(1));
     },
+    'estatísticas do pessoal: custo, efetivo, absentismo, horas extra, função e quadro (só processamentos lançados)' => function () {
+        [$db] = salesSetup();
+        $p = \Ideia\FiscalParams::published();
+        \Ideia\FiscalParams::save($db, ['inps_employee_bp' => '8,5', 'inps_employer_bp' => '16', 'irps_table' => json_encode($p['irps_table']), 'min_wage_cents' => '17 000']);
+        same(0, \Ideia\PayrollStats::year($db, 2025)['months_processed'], 'sem processamentos');
+        same(null, \Ideia\PayrollStats::year($db, 2025)['totals']['cost_on_sales_pct']);
+        $a = \Ideia\Payroll::saveEmployee($db, ['name' => 'Ana', 'nif' => '123456789', 'role' => 'Contabilista', 'base' => '100 000', 'start_date' => '2020-01-01'])['id'];
+        $b = \Ideia\Payroll::saveEmployee($db, ['name' => 'Rui', 'nif' => '223456789', 'role' => 'Motorista', 'base' => '50 000', 'contract_type' => 'termo', 'contract_end' => '2026-01-31', 'start_date' => '2025-02-01', 'end_date' => '2025-03-31'])['id'];
+        \Ideia\Attendance::saveAbsence($db, ['employee_id' => $a, 'kind' => 'injustificada', 'date_from' => '2025-02-12']);
+        \Ideia\Attendance::saveAbsence($db, ['employee_id' => $a, 'kind' => 'ferias', 'date_from' => '2025-03-03', 'date_to' => '2025-03-07']);
+        \Ideia\Attendance::saveOvertime($db, ['employee_id' => $b, 'date' => '2025-02-20', 'hours' => '2:30']);
+        foreach ([2, 3] as $m) {
+            \Ideia\Payroll::post($db, (int) \Ideia\Payroll::create($db, 2025, $m)['id']);
+        }
+        \Ideia\Payroll::create($db, 2025, 4); // rascunho: não conta
+        $s = \Ideia\PayrollStats::year($db, 2025);
+        same(2, $s['months_processed']);
+        same(1, $s['drafts']);
+        same([0, 2, 2, 0], array_slice($s['monthly']['headcount'], 0, 4));
+        same($s['totals']['gross'] + $s['totals']['inps_employer'], $s['totals']['employer_cost']);
+        same($s['totals']['employer_cost'], $s['totals']['ledger_63'], 'igual aos gastos com pessoal lançados');
+        same(2.5, $s['totals']['overtime_hours']);
+        same(5, $s['totals']['leave_days'], 'férias à parte das faltas');
+        check($s['monthly']['absence_hours'][1] > 0 && $s['totals']['absenteeism_pct'] > 0, 'falta conta para o absentismo');
+        same(['Contabilista', 'Motorista'], array_column($s['by_role'], 'label'));
+        same(['active_end' => 1, 'hires' => 1, 'exits' => 1], array_intersect_key($s['staff'], ['active_end' => 0, 'hires' => 0, 'exits' => 0]));
+        same(1, $s['staff']['contracts']['sem_termo']);
+    },
 ];

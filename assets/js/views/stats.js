@@ -5,15 +5,15 @@ import { barChart, hbars } from '../charts.js';
 import { esc, money, pct, MONTHS, MONTHS_FULL, signClass, toast, modal, tableToCsv, fmtDate, monthOptions } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 
-const TABS = [['racios', 'Rácios'], ['vendas', 'Vendas e artigos'], ['compras', 'Compras'], ['prazos', 'Prazos de pagamento'], ['gastos', 'Gastos'], ['terceiros', 'Clientes e fornecedores'], ['orcamento', 'Orçamento'], ['previsao', 'Previsão'], ['indicadores', 'Indicadores próprios'], ['relatorio', 'Relatório de atividade']];
+const TABS = [['racios', 'Rácios'], ['vendas', 'Vendas e artigos'], ['compras', 'Compras'], ['prazos', 'Prazos de pagamento'], ['gastos', 'Gastos'], ['terceiros', 'Clientes e fornecedores'], ['orcamento', 'Orçamento'], ['previsao', 'Previsão'], ['indicadores', 'Indicadores próprios'], ['pessoal', 'Pessoal'], ['relatorio', 'Relatório de atividade']];
 
 export async function render({ view, params, query = {} }) {
   const tab = params[0] || 'racios';
   setCrumbs('Estatísticas', TABS.find((t) => t[0] === tab)?.[1] || '');
-  view.innerHTML = `<div class="page-head"><div><h1>Estatísticas ${state.year}</h1><p class="muted">Calculadas neste computador a partir dos lançamentos validados${['vendas', 'compras', 'prazos'].includes(tab) ? ' e dos documentos de venda e de compra' : ''}.</p></div></div>
+  view.innerHTML = `<div class="page-head"><div><h1>Estatísticas ${state.year}</h1><p class="muted">Calculadas neste computador a partir ${tab === 'pessoal' ? 'dos processamentos de salários, das faltas e das horas extra registados em Pessoal' : `dos lançamentos validados${['vendas', 'compras', 'prazos'].includes(tab) ? ' e dos documentos de venda e de compra' : ''}`}.</p></div></div>
     <div id="tab"><div class="loading">A calcular…</div></div>`;
   const el = view.querySelector('#tab');
-  const fn = { racios, vendas, compras, prazos, gastos, terceiros, orcamento, previsao, indicadores, relatorio }[tab];
+  const fn = { racios, vendas, compras, prazos, gastos, terceiros, orcamento, previsao, indicadores, pessoal, relatorio }[tab];
   if (fn) await fn(el, query);
 }
 
@@ -271,6 +271,62 @@ async function compras(el, query) {
   el.querySelectorAll('tr[data-acc]').forEach((tr) => { tr.onclick = () => go(cpath('relatorios/razao?account=' + tr.dataset.acc)); });
   bindPeriod(el, 'compras');
   bindExports(el, 'compras');
+}
+
+const hours = (v) => `${Number(v || 0).toFixed(1).replace('.', ',').replace(/,0$/, '')} h`;
+
+async function pessoal(el) {
+  const r = await api.get('stats.payroll', { year: state.year });
+  const t = r.totals, st = r.staff, y = state.year, m = r.monthly;
+  if (!r.months_processed) {
+    el.innerHTML = `<div class="empty">Ainda não há processamentos de salários lançados em ${y}. As estatísticas do pessoal usam os processamentos lançados em <a href="#/${cpath('pessoal')}">Pessoal</a>${r.drafts ? ` (há ${r.drafts} em rascunho)` : ''}.${t.ledger_63 ? `<br>A contabilidade tem ${money(t.ledger_63)} em gastos com pessoal (conta 63) lançados diretamente: veja o separador Gastos.` : ''}</div>`;
+    return;
+  }
+  const prevChange = t.employer_cost_prev ? (t.employer_cost - t.employer_cost_prev) / t.employer_cost_prev * 100 : null;
+  const months = MONTHS.map((_, i) => i).filter((i) => m.headcount[i] > 0);
+  const kinds = r.absences_by_kind;
+  el.innerHTML = `<p class="muted">Processamentos lançados de ${y}: ${r.months_processed} ${r.months_processed === 1 ? 'mês' : 'meses'}${r.drafts ? `, mais ${r.drafts} em rascunho que ainda não contam` : ''}. Custo para a empresa = ilíquido + INPS da entidade patronal.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="label">Custo com pessoal</div><div class="value">${money(t.employer_cost)}</div>${change(prevChange, y)}</div>
+      <div class="kpi"><div class="label">Efetivo médio</div><div class="value">${String(t.avg_headcount).replace('.', ',')}</div><div class="small muted">${t.people_paid} pessoa(s) pagas no ano</div></div>
+      <div class="kpi"><div class="label">Custo médio mensal por pessoa</div><div class="value">${money(t.avg_cost_per_person)}</div></div>
+      <div class="kpi"><div class="label">Peso nas vendas</div><div class="value">${pct(t.cost_on_sales_pct)}</div><div class="small muted">custo com pessoal ÷ vendas (71 e 72)</div></div>
+      <div class="kpi"><div class="label">Absentismo</div><div class="value">${pct(t.absenteeism_pct)}</div><div class="small muted">horas de ausência, sem férias</div></div>
+      <div class="kpi"><div class="label">Horas extra</div><div class="value">${hours(t.overtime_hours)}</div><div class="small muted">${t.leave_days} dia(s) de férias gozados</div></div>
+    </div>
+    <div class="card"><h2>Custo mensal com pessoal</h2><div id="ch-cost"></div></div>
+    <div class="card"><h2>Pessoas processadas por mês</h2><div id="ch-head"></div></div>
+    <div class="card"><h2>Ausências e horas extra por mês</h2><div id="ch-abs"></div></div>
+    <div class="grid cols-2">
+      <div class="card"><h2>Custo por função</h2><div id="hb-role"></div></div>
+      <div class="card"><h2>Ausências por tipo ${kinds.length ? xl('tk') : ''}</h2>${kinds.length ? `<div class="table-wrap" tabindex="0" role="region" aria-label="Ausências por tipo"><table id="tk"><thead><tr><th>Tipo</th><th class="num">Horas</th></tr></thead><tbody>
+        ${kinds.map((k) => `<tr><td>${esc(k.label)}</td><td class="num">${hours(k.hours)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Sem faltas registadas neste ano.</div>'}
+        <h3 class="mt-16">Quadro de pessoal</h3>
+        <table><tbody>
+          <tr><td>Trabalhadores no fim de ${y}</td><td class="num">${st.active_end}</td></tr>
+          <tr><td>Sem termo / a termo / outro</td><td class="num">${st.contracts.sem_termo} / ${st.contracts.termo} / ${st.contracts.outro}</td></tr>
+          <tr><td>Entradas no ano</td><td class="num">${st.hires}</td></tr>
+          <tr><td>Saídas no ano</td><td class="num">${st.exits}</td></tr>
+          <tr><td>Rotação (saídas ÷ trabalhadores)</td><td class="num">${pct(st.turnover_pct)}</td></tr>
+        </tbody></table></div>
+    </div>
+    <div class="card"><h2>Resumo mensal ${xl('tm')}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Resumo mensal do pessoal"><table id="tm"><thead><tr><th>Mês</th><th class="num">Pessoas</th><th class="num">Ilíquido</th><th class="num">INPS trabalhador</th><th class="num">IRPS retido</th><th class="num">Líquido</th><th class="num">INPS entidade</th><th class="num">Custo total</th><th class="num">Ausências</th><th class="num">Horas extra</th></tr></thead><tbody>
+      ${months.map((i) => `<tr><td>${MONTHS_FULL[i]}</td><td class="num">${m.headcount[i]}</td><td class="num">${money(m.gross[i])}</td><td class="num">${money(m.inps_employee[i])}</td><td class="num">${money(m.irps[i])}</td><td class="num">${money(m.net[i])}</td><td class="num">${money(m.inps_employer[i])}</td><td class="num"><b>${money(m.employer_cost[i])}</b></td><td class="num">${hours(m.absence_hours[i])}</td><td class="num">${hours(m.overtime_hours[i])}</td></tr>`).join('')}
+      <tr class="total"><td>Total</td><td></td><td class="num">${money(t.gross)}</td><td class="num">${money(t.inps_employee)}</td><td class="num">${money(t.irps)}</td><td class="num">${money(t.net)}</td><td class="num">${money(t.inps_employer)}</td><td class="num"><b>${money(t.employer_cost)}</b></td><td class="num">${hours(m.absence_hours.reduce((a, b) => a + b, 0))}</td><td class="num">${hours(t.overtime_hours)}</td></tr>
+      </tbody></table></div>
+      <p class="small muted mt-8">Na contabilidade, os gastos com pessoal (conta 63) somam ${money(t.ledger_63)}${t.ledger_63 !== t.employer_cost ? ': a diferença vem de gastos lançados fora dos processamentos (seguros, formação, indemnizações) ou de processamentos ainda por lançar' : ', o mesmo que os processamentos'}.</p></div>`;
+  const cut = (arr) => arr.map((v, i) => (m.headcount[i] > 0 ? v : null));
+  barChart(el.querySelector('#ch-cost'), { title: 'Custo mensal com pessoal', labels: MONTHS, height: 220, series: [
+    { name: 'Ilíquido', values: cut(m.gross), color: 'var(--series-1)' },
+    { name: 'INPS da entidade', values: cut(m.inps_employer), color: 'var(--series-2)' },
+  ], line: { name: 'Líquido pago', values: cut(m.net), color: 'var(--series-3)' }, onClick: () => go(cpath('pessoal')) });
+  const people = (v) => `${v ?? 0} ${Number(v) === 1 ? 'pessoa' : 'pessoas'}`;
+  barChart(el.querySelector('#ch-head'), { title: 'Pessoas processadas por mês', labels: MONTHS, height: 200, format: people, axisFormat: (v) => String(v),
+    series: [{ name: 'Pessoas', values: cut(m.headcount), color: 'var(--series-1)' }] });
+  barChart(el.querySelector('#ch-abs'), { title: 'Ausências e horas extra por mês', labels: MONTHS, height: 200, format: hours, axisFormat: (v) => String(v),
+    series: [{ name: 'Ausências (sem férias)', values: m.absence_hours, color: 'var(--series-3)' }, { name: 'Horas extra', values: m.overtime_hours, color: 'var(--series-1)' }] });
+  hbars(el.querySelector('#hb-role'), r.by_role.map((x) => ({ label: x.label, value: x.value, sub: pct(x.pct) })));
+  bindExports(el, 'pessoal');
 }
 
 async function prazos(el, query) {

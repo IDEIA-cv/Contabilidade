@@ -326,8 +326,11 @@ final class Holidays
         $list = is_array($weekdays) ? $weekdays : preg_split('/[,\s]+/', (string) $weekdays, -1, PREG_SPLIT_NO_EMPTY);
         $days = array_values(array_unique(array_map('intval', (array) $list)));
         sort($days);
-        if (!$days || array_filter($days, static fn($x) => $x < 1 || $x > 7)) {
+        if (!$days) {
             throw new UserError('Escolha pelo menos um dia da semana de trabalho.');
+        }
+        if (array_filter($days, static fn($x) => $x < 1 || $x > 7)) {
+            throw new UserError('Dia da semana inválido: use 1 (segunda-feira) a 7 (domingo).');
         }
         $from = trim($from) === '' ? FiscalParams::ALWAYS : self::checkDate(trim($from), 'Data de início');
         $db->run('INSERT INTO work_calendar (valid_from, weekdays, created_at, created_by) VALUES (?, ?, ?, ?)

@@ -51,9 +51,9 @@ jobs:
       - name: Testes unitários (PHP ${{ matrix.php }})
         if: matrix.php != '8.4'
         run: php tests/run.php
-      - name: Testes unitários com cobertura (mínimo 85% das linhas de src/)
+      - name: Testes unitários com cobertura (mínimo 88% das linhas de src/)
         if: matrix.php == '8.4'
-        run: php -d pcov.enabled=1 -d pcov.directory=$PWD/src tests/quality/coverage.php 85 | tail -n 70
+        run: php -d pcov.enabled=1 -d pcov.directory=$PWD/src tests/quality/coverage.php 88 | tail -n 70
 
   percurso:
     runs-on: ubuntu-24.04
