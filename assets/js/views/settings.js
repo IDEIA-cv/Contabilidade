@@ -1,7 +1,7 @@
 // Exercícios (criar, bloquear, fechar, abrir seguinte) e Empresa (dados, cópias de segurança, integridade, auditoria com filtros: activity.js).
 import { api } from '../api.js';
 import { state, setCrumbs, refreshInfo, rerender, cpath } from '../main.js';
-import { esc, toast, confirmDialog, formData, fmtDate, modal, money, toCents } from '../util.js';
+import { esc, toast, confirmDialog, formData, fmtDate, modal, money, toCents, today } from '../util.js';
 import { accessCard } from './users.js';
 import { irpsTableEditor, fiscalFormData, fillPublished } from '../fiscal-form.js';
 import { activityPanel } from './activity.js';
@@ -15,7 +15,7 @@ export async function render(ctx) {
 /** Estado das contas anuais de um exercício: aprovação (até 3 meses depois do fim) e depósito na conservatória. */
 function accountsCell(info, y) {
   const a = (info.annual_accounts || {})[y.year] || {};
-  const ended = `${y.year}-12-31` < new Date().toISOString().slice(0, 10);
+  const ended = `${y.year}-12-31` < today();
   const badge = a.deposited ? `<span class="badge good">Depositadas ${fmtDate(a.deposited)}</span>`
     : a.approved ? `<span class="badge">Aprovadas ${fmtDate(a.approved)}</span>`
       : ended ? `<span class="badge warn">Aprovar até ${fmtDate(`${Number(y.year) + 1}-03-31`)}</span>` : '<span class="muted small">—</span>';

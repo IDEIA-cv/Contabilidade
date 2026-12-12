@@ -2,7 +2,7 @@
 // Anexo, do relatório de gestão (art. 72.º) e da ata (art. 63.º), local e data, e o pacote de contas para imprimir e assinar.
 import { api } from '../api.js';
 import { state, setCrumbs, refreshInfo, cpath } from '../main.js';
-import { esc, toast, formData } from '../util.js';
+import { esc, toast, formData, today as todayCv } from '../util.js';
 
 const SECTIONS = {
   anexo: ['Anexo', 'Notas de texto do Anexo. Os quadros (ativos fixos, inventários, Estado, capital próprio, pessoal, partes relacionadas) são preenchidos pelo programa.'],
@@ -13,7 +13,7 @@ const SECTIONS = {
 export async function render({ view, query }) {
   setCrumbs('Prestação de contas');
   const info = await refreshInfo();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayCv();
   const ended = (info.years || []).filter((y) => y.end_date < today).map((y) => Number(y.year)).sort((a, b) => b - a);
   const all = (info.years || []).map((y) => Number(y.year)).sort((a, b) => b - a);
   const year = Number(query.ano || ended[0] || state.year);
