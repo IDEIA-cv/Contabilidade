@@ -100,11 +100,11 @@ final class Companies
             $db->setMeta('company_nif', $nif);
             $db->setMeta('company_address', (string) ($data['address'] ?? ''));
             $db->setMeta('company_city', (string) ($data['city'] ?? ''));
-            $db->setMeta('tax_regime', (string) ($data['regime'] ?? 'contabilidade_organizada'));
             $db->setMeta('currency', 'CVE');
             $db->setMeta('created_at', date('c'));
             Ledger::seedChart($db, require IDEIA_ROOT . '/database/sncrf.php');
             Ledger::seedDefaults($db);
+            Regime::initial($db, (string) ($data['regime'] ?? Regime::ORGANIZADA), isset($data['rempe_category']) ? (string) $data['rempe_category'] : null);
             Ledger::createFiscalYear($db, $year);
             $db->audit('empresa.criada', ['name' => $name, 'year' => $year]);
         });

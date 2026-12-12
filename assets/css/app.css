@@ -10,6 +10,7 @@
   --primary-ink: #ffffff;
   --primary-soft: #e6f0fa;
   --good: #156b3e;
+  --on-status: #fff; /* texto sobre --good/--bad (avisos rápidos) */
   --good-soft: #e5f4ec;
   --bad: #b42318;
   --bad-soft: #fdecea;
@@ -31,14 +32,14 @@
   :root:not([data-theme="light"]) {
     --bg: #0e141b; --surface: #151d27; --surface-2: #1b2531; --border: #2a3644; --text: #e4eaf1; --muted: #93a3b5;
     --primary: #5aa9f0; --primary-ink: #04121f; --primary-soft: #16314a; --good: #4cc38a; --good-soft: #143326;
-    --bad: #f07167; --bad-soft: #3a1a18; --warn: #f0b44c; --warn-soft: #3a2c10; --series-1: #5aa9f0; --series-2: #4b5d70; --series-3: #f0a35a;
+    --bad: #f07167; --bad-soft: #3a1a18; --on-status: #0b0f14; --warn: #f0b44c; --warn-soft: #3a2c10; --series-1: #5aa9f0; --series-2: #4b5d70; --series-3: #f0a35a;
     --sidebar: #0a1119; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0e141b; --surface: #151d27; --surface-2: #1b2531; --border: #2a3644; --text: #e4eaf1; --muted: #93a3b5;
     --primary: #5aa9f0; --primary-ink: #04121f; --primary-soft: #16314a; --good: #4cc38a; --good-soft: #143326;
-    --bad: #f07167; --bad-soft: #3a1a18; --warn: #f0b44c; --warn-soft: #3a2c10; --series-1: #5aa9f0; --series-2: #4b5d70; --series-3: #f0a35a;
+    --bad: #f07167; --bad-soft: #3a1a18; --on-status: #0b0f14; --warn: #f0b44c; --warn-soft: #3a2c10; --series-1: #5aa9f0; --series-2: #4b5d70; --series-3: #f0a35a;
     --sidebar: #0a1119; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -238,8 +239,8 @@ td.indent-1 { padding-left: 22px; } td.indent-2 { padding-left: 34px; } td.inden
 .modal footer { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; }
 .toast { background: var(--text); color: var(--surface); padding: 10px 14px; border-radius: 8px; box-shadow: var(--shadow); max-width: 420px; }
-.toast.bad { background: var(--bad); color: #fff; }
-.toast.good { background: var(--good); color: #fff; }
+.toast.bad { background: var(--bad); color: var(--on-status); }
+.toast.good { background: var(--good); color: var(--on-status); }
 .loading { color: var(--muted); padding: 24px; }
 
 /* Palavra-passe de acesso */
@@ -253,6 +254,12 @@ body.locked .app { filter: blur(6px); pointer-events: none; }
 /* Vendas */
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .steps li.done, .steps li.done a { color: var(--good); text-decoration: line-through; }
+.wz-steps { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 12px; }
+.wz-steps li.done { text-decoration: none; }
+.wz-steps li.current { font-weight: 600; }
+.cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cal-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.cal-list .cal-date { min-width: 6.5em; font-variant-numeric: tabular-nums; }
 .sales-totals { min-width: 260px; width: auto; border-collapse: collapse; margin-left: auto; }
 .sales-totals td { padding: 3px 6px; border: 0; }
 .sales-totals .grand td { font-size: 17px; font-weight: 700; border-top: 2px solid var(--text); padding-top: 6px; }
@@ -412,3 +419,16 @@ dl.kv dd { margin: 0; }
 
 /* o atributo hidden vence regras de display (ex.: botões com display:inline-flex) */
 [hidden] { display: none !important; }
+
+/* v0.19: Sócios, capital e lucros */
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.card-head h2 { margin: 0; }
+.card .big { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+label.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
+table.kv { width: auto; min-width: min(100%, 520px); margin-bottom: 12px; }
+
+/* v0.23: fecho do mês — os 12 meses numa faixa */
+.month-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.month-strip button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; min-height: 56px; }
+.month-strip button.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
+.month-strip button[disabled] { opacity: .55; }

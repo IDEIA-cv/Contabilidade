@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 17;
+    public const SCHEMA_VERSION = 22;
 
     public PDO $pdo;
     public string $path;
@@ -221,6 +221,67 @@ final class Db
             }
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             FiscalParams::migrateV17($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 18) {
+            // v18: Pessoal conforme o Código Laboral (fase A): tipo de contrato e horas semanais na ficha, dias de contrato
+            // no mês (proporcional na admissão e saída), abonos proporcionais ou não e com mínimo legal, descontos por tipo.
+            $add = function (string $table, array $cols): void {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            };
+            $add('employees', ['contract_type' => "TEXT NOT NULL DEFAULT 'sem_termo'", 'contract_end' => 'TEXT', 'weekly_hours' => 'INTEGER']);
+            $add('payroll_lines', ['days' => 'INTEGER', 'month_days' => 'INTEGER']);
+            $add('payroll_items', ['prorate' => 'INTEGER NOT NULL DEFAULT 1', 'min_base_bp' => 'INTEGER']);
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            Payroll::migrateV18($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 19) {
+            // v19: sócios e capital, aplicação de resultados, marca de parte relacionada nos terceiros e as subcontas de
+            // sócios do SNCRF que faltavam (253, 262, 263, 265; só acrescenta, não mexe nas existentes).
+            $have = array_column($this->all('PRAGMA table_info(third_parties)'), 'name');
+            if (!in_array('related', $have, true)) {
+                $this->pdo->exec('ALTER TABLE third_parties ADD COLUMN related INTEGER NOT NULL DEFAULT 0');
+            }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            Partners::migrateV19($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 20) {
+            // v20: Pessoal fase B1 (Código Laboral): feriados com histórico, calendário de trabalho da empresa, registo de
+            // faltas e de horas extra; prazos guardados no lançamento; valor-hora e acréscimos guardados em cada linha.
+            $add = function (string $table, array $cols): void {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            };
+            $add('payroll_runs', ['labour' => 'TEXT', 'salary_due_date' => 'TEXT', 'inps_due_date' => 'TEXT', 'irps_due_date' => 'TEXT']);
+            $add('payroll_lines', ['absence_manual_cents' => 'INTEGER NOT NULL DEFAULT 0', 'hourly_cents' => 'INTEGER', 'absence_detail' => 'TEXT']);
+            $add('payroll_items', ['hourly' => 'INTEGER NOT NULL DEFAULT 1']);
+            $add('payroll_line_items', ['source' => 'TEXT', 'minutes' => 'INTEGER', 'hourly_cents' => 'INTEGER', 'uplift_bp' => 'INTEGER']);
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            Payroll::migrateV20($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 21) {
+            // v21: Pessoal fase B2: saldo de férias (acertos por trabalhador e ano) e faltas trocadas por férias (art. 191.º).
+            if (!in_array('leave_swap', array_column($this->all('PRAGMA table_info(employee_absences)'), 'name'), true)) {
+                $this->pdo->exec('ALTER TABLE employee_absences ADD COLUMN leave_swap INTEGER NOT NULL DEFAULT 0');
+            }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 22) {
+            // v22: Pessoal fase C: fecho do mês (marcações manuais).
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

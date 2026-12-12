@@ -14,7 +14,22 @@ namespace Ideia;
 final class FiscalParams
 {
     /** Parâmetros com data de vigência (os restantes, contas, não mudam com a lei). */
-    public const RULE_KEYS = ['irpc_rate_bp', 'inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents'];
+    public const RULE_KEYS = ['irpc_rate_bp', 'inps_employee_bp', 'inps_employer_bp', 'irps_table', 'min_wage_cents',
+        // v0.16: limites do Código das Sociedades Comerciais (DL 2/2019), usados nos avisos legais (Company)
+        'audit_turnover_cents', 'audit_employees', 'legal_reserve_min_lda_cents', 'legal_reserve_min_sa_cents',
+        // v0.19: reserva legal, dividendos e entradas de capital (Profits, Partners)
+        'legal_reserve_capital_bp', 'legal_reserve_profit_bp', 'dividend_min_bp', 'dividend_due_days', 'quota_min_cents', 'share_min_cents',
+        'deferral_max_lda_bp', 'deferral_max_sa_bp', 'deferral_years_lda',
+        // v0.18: TEU das empresas no REMPE (Lei n.º 70/VIII/2014), usados em Teu
+        'teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp', 'teu_pos_min_share_bp',
+        // v0.20: Código Laboral (faltas e horas extra), copiados para cada processamento
+        'work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp',
+        // v0.22: férias (arts. 52.º e 56.º)
+        'leave_days', 'leave_max_days'];
+
+    /** Parâmetros que só aparecem a empresas que estão ou estiveram no REMPE. */
+    public const REMPE_KEYS = ['teu_rate_bp', 'teu_micro_exempt_cents', 'teu_start_reduction_bp', 'teu_start_reduction_y2_small_bp', 'teu_pos_base_reduction_bp',
+        'teu_pos_min_share_bp', 'acc_teu', 'acc_teu_cost'];
 
     /** Início das regras "desde sempre" (as que vieram dos Parâmetros fiscais antes da v0.14). */
     public const ALWAYS = '0000-01-01';
@@ -22,13 +37,38 @@ final class FiscalParams
     /** Pasta dos pacotes de regras publicados pela IDEIA (os testes podem apontar para outra). */
     public static ?string $packDir = null;
 
-    /** chave => [descrição, tipo (rate|account), valor por omissão] */
+    /** chave => [descrição, tipo (rate|money|count|table|account), valor por omissão] */
     public const DEFS = [
         'irpc_rate_bp' => ['Taxa de IRPC (estimativa do imposto)', 'rate', null],
         'inps_employee_bp' => ['INPS a cargo do trabalhador', 'rate', null],
         'inps_employer_bp' => ['INPS a cargo da entidade empregadora', 'rate', null],
         'irps_table' => ['Tabela de retenção de IRPS (trabalho dependente)', 'table', null],
         'min_wage_cents' => ['Salário mínimo nacional (mensal)', 'money', null],
+        'audit_turnover_cents' => ['Revisão legal de contas (Lda sem fiscal): volume de negócios acima de', 'money', null],
+        'audit_employees' => ['Revisão legal de contas (Lda sem fiscal): trabalhadores acima de', 'count', null],
+        'legal_reserve_min_lda_cents' => ['Reserva legal mínima das sociedades por quotas', 'money', null],
+        'legal_reserve_min_sa_cents' => ['Reserva legal mínima das sociedades anónimas', 'money', null],
+        'legal_reserve_capital_bp' => ['Reserva legal: parte do capital social a atingir', 'rate', null],
+        'legal_reserve_profit_bp' => ['Reserva legal: parte do lucro a afetar por ano até a atingir', 'rate', null],
+        'dividend_min_bp' => ['Dividendo mínimo (parte do lucro distribuível, salvo cláusula ou maioria de 3/4)', 'rate', null],
+        'dividend_due_days' => ['Dias para pagar os dividendos depois da deliberação', 'count', null],
+        'quota_min_cents' => ['Valor nominal mínimo de uma quota', 'money', null],
+        'share_min_cents' => ['Valor nominal mínimo de uma ação', 'money', null],
+        'deferral_max_lda_bp' => ['Sociedade por quotas: parte máxima das entradas em dinheiro que pode ser diferida', 'rate', null],
+        'deferral_max_sa_bp' => ['Sociedade anónima: parte máxima do valor das ações que pode ser diferida', 'rate', null],
+        'deferral_years_lda' => ['Sociedade por quotas: prazo máximo das entradas diferidas (anos)', 'count', null],
+        'work_week_hours' => ['Período normal de trabalho (horas por semana, art. 149.º)', 'count', null],
+        'overtime_bp' => ['Acréscimo das horas extra em dia útil (mínimo 35%, art. 207.º)', 'rate', null],
+        'overtime_rest_bp' => ['Acréscimo do trabalho em dia de descanso ou feriado (mínimo 100%, art. 208.º)', 'rate', null],
+        'night_bp' => ['Acréscimo do trabalho nocturno, 22 h às 6 h (mínimo 25%, arts. 169.º e 174.º)', 'rate', null],
+        'leave_days' => ['Férias: dias úteis por ano de serviço (art. 52.º)', 'count', null],
+        'leave_max_days' => ['Férias: máximo de dias úteis acumulados (art. 56.º)', 'count', null],
+        'teu_rate_bp' => ['REMPE: taxa do Tributo Especial Unificado (TEU)', 'rate', null],
+        'teu_micro_exempt_cents' => ['REMPE: micro empresa isenta de TEU com volume de negócios anual até', 'money', null],
+        'teu_start_reduction_bp' => ['REMPE: redução do TEU no início de atividade (1.º ano; 2.º ano da micro)', 'rate', null],
+        'teu_start_reduction_y2_small_bp' => ['REMPE: redução do TEU no 2.º ano da pequena empresa', 'rate', null],
+        'teu_pos_base_reduction_bp' => ['REMPE: redução do volume de negócios com o incentivo POS', 'rate', null],
+        'teu_pos_min_share_bp' => ['REMPE: parte mínima recebida por cartão para o incentivo POS (mais de)', 'rate', null],
         'acc_withholding_suffered' => ['Retenções sofridas pela empresa (clientes retêm)', 'account', '241'],
         'acc_withholding_made' => ['Retenções feitas pela empresa (fornecedores e pessoal)', 'account', '242'],
         'acc_fx_loss' => ['Diferenças de câmbio desfavoráveis', 'account', '698'],
@@ -39,6 +79,8 @@ final class FiscalParams
         'acc_payroll_charges' => ['Gasto com encargos sobre remunerações (INPS entidade)', 'account', '635'],
         'acc_inps' => ['INPS a pagar', 'account', '245'],
         'acc_payroll_other' => ['Outros descontos ao pessoal', 'account', '238'],
+        'acc_teu_cost' => ['REMPE: gasto com o TEU', 'account', '681'],
+        'acc_teu' => ['REMPE: TEU a pagar', 'account', '2441'],
     ];
 
     // ------------------------------------------------------------------ leitura
@@ -63,7 +105,7 @@ final class FiscalParams
             $v = $db->meta('fp_' . $k);
             $set = $v !== null && $v !== '';
             $value = match ($type) {
-                'rate', 'money' => $set ? (int) $v : null,
+                'rate', 'money', 'count' => $set ? (int) $v : null,
                 'table' => $set ? json_decode((string) $v, true) : null,
                 default => $set ? $v : $def,
             };
@@ -244,10 +286,11 @@ final class FiscalParams
             return [];
         }
         $decided = json_decode((string) $db->meta('regras_decididas'), true) ?: [];
+        $rempe = self::everRempe($db);
         $out = [];
         foreach (self::packs() as $p) {
             foreach ($p['rules'] as $r) {
-                if ($r['valid_from'] === null || isset($decided[$r['id']])) {
+                if ($r['valid_from'] === null || isset($decided[$r['id']]) || (!$rempe && in_array($r['key'], self::REMPE_KEYS, true))) {
                     continue;
                 }
                 $have = $db->one('SELECT value FROM fiscal_rules WHERE key = ? AND valid_from = ?', [$r['key'], $r['valid_from']]);
@@ -260,6 +303,12 @@ final class FiscalParams
         }
         usort($out, static fn($a, $b) => strcmp($a['valid_from'] . $a['key'], $b['valid_from'] . $b['key']));
         return $out;
+    }
+
+    /** A empresa está ou já esteve no REMPE? (as regras do TEU só lhe interessam a ela) */
+    public static function everRempe(Db $db): bool
+    {
+        return in_array(Regime::REMPE, array_column(Regime::history($db), 'regime'), true);
     }
 
     /** Confirma (grava a partir da data indicada no pacote) ou ignora uma regra publicada. */
@@ -439,6 +488,11 @@ final class FiscalParams
                     throw new UserError("Valor inválido em \"{$label}\".");
                 }
                 self::putRule($db, $k, $c, $current[$k], $from);
+            } elseif ($type === 'count') {
+                if (!preg_match('/^\d{1,6}$/', $raw)) {
+                    throw new UserError("Valor inválido em \"{$label}\": indique um número inteiro.");
+                }
+                self::putRule($db, $k, (int) $raw, $current[$k], $from);
             } elseif ($type === 'rate') {
                 $n = str_replace([',', '%', ' '], ['.', '', ''], $raw);
                 if (!is_numeric($n) || (float) $n < 0 || (float) $n > 100) {

@@ -51,6 +51,10 @@ foreach ($files as $file) {
             $before[$t] = (int) $raw->query("SELECT COUNT(*) FROM \"$t\"")->fetchColumn();
         }
     }
+    // tipos de abono: a aplicação acrescenta os tipos novos de cada versão (ex.: v18 isenção de horário, nocturno, turno)
+    $itemCodes = in_array('payroll_items', array_keys($before), true) ? $raw->query('SELECT code FROM payroll_items')->fetchAll(PDO::FETCH_COLUMN) : [];
+    // plano de contas: a v19 acrescenta as subcontas de sócios (Partners::ACCOUNTS) e nada mais
+    $accCodes = $raw->query('SELECT code FROM accounts')->fetchAll(PDO::FETCH_COLUMN);
     // parâmetros fiscais antes da v17 (meta fp_*): têm de dar o mesmo valor depois, no passado e hoje
     $fp = [];
     foreach ($raw->query("SELECT key, value FROM meta WHERE key LIKE 'fp_%' AND value <> ''")->fetchAll(PDO::FETCH_KEY_PAIR) as $k => $v) {
@@ -67,6 +71,23 @@ foreach ($files as $file) {
         }
         foreach ($before as $t => $n) {
             $now = (int) $db->value("SELECT COUNT(*) FROM \"$t\"");
+            if ($t === 'payroll_items') {
+                $codes = array_column($db->all('SELECT code FROM payroll_items'), 'code');
+                $added = array_diff($codes, $itemCodes);
+                $seeded = array_column(\Ideia\Payroll::DEFAULT_ITEMS, 0);
+                if (array_diff($itemCodes, $codes) || array_diff($added, $seeded)) {
+                    $problems[] = "tabela $t: tipos de abono perdidos ou inesperados (" . implode(', ', array_merge(array_diff($itemCodes, $codes), array_diff($added, $seeded))) . ')';
+                }
+                continue;
+            }
+            if ($t === 'accounts') {
+                $codes = array_column($db->all('SELECT code FROM accounts'), 'code');
+                $added = array_diff($codes, $accCodes);
+                if (array_diff($accCodes, $codes) || array_diff($added, array_map('strval', array_keys(\Ideia\Partners::ACCOUNTS)))) {
+                    $problems[] = "tabela $t: contas perdidas ou inesperadas (" . implode(', ', array_merge(array_diff($accCodes, $codes), array_diff($added, array_map('strval', array_keys(\Ideia\Partners::ACCOUNTS))))) . ')';
+                }
+                continue;
+            }
             if ($now !== $n) {
                 $problems[] = "tabela $t: $n linhas antes, $now depois";
             }

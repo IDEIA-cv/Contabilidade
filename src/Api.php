@@ -28,13 +28,15 @@ final class Api
     }
 
     /** Ações só para o perfil administrador (contabilista), quando há utilizadores. */
-    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'accounts.save',
-        'years.create', 'years.lock', 'years.close', 'years.open_next', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
-        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save',
+    private const ADMIN = ['bugs.save', 'bugs.test', 'auth.users', 'auth.user_save', 'auth.user_delete', 'auth.disable', 'company.update', 'company.logo', 'regime.change', 'regime.undo', 'teu.ficha', 'teu.post', 'teu.declare', 'accounts.save',
+        'years.create', 'years.lock', 'years.close', 'years.open_next', 'years.accounts', 'partners.save', 'partners.delete', 'capital.operation', 'capital.sync', 'profits.post', 'profits.undo', 'contas.save', 'company.managers', 'vat.post', 'vat.code_save', 'vat.change_rate', 'fiscal.save', 'fiscal.rule_decide', 'fiscal.rule_delete', 'irpc.post', 'efatura.save', 'saft.import', 'csv.import', 'companies.create', 'companies.restore',
+        'assets.post', 'assets.unpost', 'assets.dispose', 'inventory.post', 'inventory.unpost', 'payroll.item_save', 'payroll.import_preview', 'payroll.import',
         // operações fiscais irreversíveis (relatório de testes, N10)
         'sales.cancel', 'entries.reverse', 'efatura.exclude', 'auth.log',
         // atualizações e cópias externas (v0.13)
-        'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings', 'backup.external_save'];
+        'updates.start', 'updates.rollback', 'updates.resume', 'updates.settings', 'backup.external_save',
+        // feriados e calendário de trabalho da empresa (v0.20)
+        'calendar.holiday_save', 'calendar.holiday_remove', 'calendar.holidays_fill', 'calendar.workweek_save', 'calendar.holiday_work'];
 
     /** Ações permitidas ao perfil só leitura além das de leitura (GET). */
     private const READONLY_EXTRA = ['auth.logout', 'auth.password', 'auth.profile', 'auth.login', 'backup.encrypted', 'notifications.read', 'notifications.delete'];
@@ -52,6 +54,7 @@ final class Api
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
+        'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'payroll.leave', 'payroll.annual', 'payroll.declaration', 'month.close', 'month.close_year', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
         'recurring.list', 'recurring.get', 'recurring.summary', 'reminders.preview', 'reminders.print', 'reminders.summary',
         'terms.status', 'notifications.list', 'notifications.count', 'updates.status', 'updates.check', 'backup.external_status',
     ];
@@ -176,6 +179,15 @@ final class Api
             header('Cache-Control: no-store');
         }
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** Resultado de uma alteração do calendário: os registos afetados (nomes de trabalhadores) só para quem tem acesso ao Pessoal. */
+    private static function calendarResult(array $r): array
+    {
+        if (!Auth::canPayroll()) {
+            $r['affected'] = [];
+        }
+        return $r;
     }
 
     /** Permissões por perfil (só quando há utilizadores configurados). */
@@ -335,13 +347,17 @@ final class Api
                 return Stats::portfolio();
             case 'company.info':
                 Companies::autoBackup(basename($db->path, '.ideia'));
+                if (Regime::isRempe($db) && !Updates::locked()) {
+                    Regime::ensureCodes($db); // empresas REMPE criadas antes da v0.17 ganham o código TEU
+                }
                 return [
                     'id' => basename($db->path, '.ideia'),
                     'name' => $db->meta('company_name'),
                     'nif' => $db->meta('company_nif'),
                     'address' => $db->meta('company_address'),
                     'city' => $db->meta('company_city'),
-                    'regime' => $db->meta('tax_regime'),
+                    'regime' => Regime::at($db),
+                    'regime_info' => Regime::info($db),
                     'path' => $db->path,
                     'allow_remote' => (bool) Config::get('allow_remote', false),
                     'years' => Ledger::fiscalYears($db),
@@ -356,6 +372,13 @@ final class Api
                     'cash_accounts' => Sales::treasuryAccounts($db),
                     'logo' => $db->meta('company_logo'),
                     'sales_drafts' => (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'rascunho'"),
+                    // v0.16: dados legais e menções obrigatórias (art. 169.º do CSC, art. 15.º do Código Comercial)
+                    'legal' => Company::legal($db),
+                    'legal_forms' => Company::LEGAL_FORMS,
+                    'identity' => Company::identityText($db),
+                    'legal_missing' => Company::missing($db),
+                    'firma_warnings' => Company::firmaWarnings((string) $db->meta('company_name'), (string) ($db->meta('company_legal_form') ?? '')),
+                    'annual_accounts' => Company::annualAccounts($db),
                 ];
             case 'company.update':
                 $nif = preg_replace('/\D/', '', (string) ($in['nif'] ?? '')) ?? '';
@@ -365,25 +388,45 @@ final class Api
                 if (trim((string) ($in['name'] ?? '')) === '') {
                     throw new UserError('Indique o nome da empresa.');
                 }
-                foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city', 'regime' => 'tax_regime',
-                    'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
-                    if (isset($in[$k])) {
-                        $db->setMeta($meta, trim((string) $in[$k]));
+                $warnings = $db->transaction(static function () use ($db, $in, $nif): array {
+                    foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city',
+                        'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
+                        if (isset($in[$k])) {
+                            $db->setMeta($meta, trim((string) $in[$k]));
+                        }
                     }
-                }
-                foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
-                    if (!isset($in[$k])) {
-                        continue;
+                    foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
+                        if (!isset($in[$k])) {
+                            continue;
+                        }
+                        $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
+                        if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
+                            throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
+                        }
+                        $db->setMeta($meta, $acc !== '' ? $acc : null);
                     }
-                    $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
-                    if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
-                        throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
-                    }
-                    $db->setMeta($meta, $acc !== '' ? $acc : null);
-                }
-                $db->setMeta('company_nif', $nif);
-                $db->audit('empresa.alterada', []);
-                return true;
+                    $db->setMeta('company_nif', $nif);
+                    $warnings = Company::saveLegal($db, $in);
+                    $db->audit('empresa.alterada', []);
+                    return $warnings;
+                });
+                return ['ok' => true, 'warnings' => $warnings, 'missing' => Company::missing($db)];
+
+            case 'regime.change':
+                return Regime::change($db, $in);
+            case 'regime.undo':
+                return Regime::undoLast($db);
+
+            case 'teu.year':
+                return Teu::year($db, (int) ($in['year'] ?? date('Y')));
+            case 'teu.ficha':
+                return Teu::saveFicha($db, $in);
+            case 'teu.post':
+                return Teu::post($db, (int) ($in['year'] ?? 0), (int) ($in['quarter'] ?? 0));
+            case 'teu.pay':
+                return Teu::pay($db, (int) ($in['year'] ?? 0), (int) ($in['quarter'] ?? 0), $in);
+            case 'teu.declare':
+                return Teu::declare($db, (int) ($in['year'] ?? 0), isset($in['date']) ? (string) $in['date'] : null);
 
             case 'company.logo':
                 if (!empty($in['remove']) && $in['remove'] !== 'false') {
@@ -641,6 +684,51 @@ final class Api
                 return Closing::closeYear($db, $year());
             case 'years.open_next':
                 return Closing::openNextYear($db, $year());
+            case 'years.accounts':
+                return Company::saveAnnualAccounts($db, $year(), $in);
+
+            // ---------------------------------------------------------------- sócios, capital e aplicação de resultados (v0.19)
+            case 'partners.list':
+                return ['partners' => Partners::list($db), 'warnings' => Partners::warnings($db), 'capital' => Partners::ledgerCapital($db, $year()),
+                    'allocations' => Profits::list($db), 'unpaid_dividends' => Profits::unpaidDividends($db)];
+            case 'partners.save':
+                return Partners::save($db, $in);
+            case 'partners.delete':
+                Partners::delete($db, self::int($in, 'id', 0));
+                return true;
+            case 'partners.related':
+                return Partners::relatedMovements($db, $year());
+            case 'capital.operation':
+                return Partners::capitalOperation($db, $in);
+            case 'capital.sync':
+                // capital social e realizado dos dados legais = os da contabilidade (51; 261 + 262)
+                $c = Partners::ledgerCapital($db, $year());
+                if ($c['subscribed'] <= 0) {
+                    throw new UserError('A conta 51 não tem capital lançado neste exercício.');
+                }
+                $w = Company::saveLegal($db, ['capital' => Money::format($c['subscribed']), 'capital_paid' => $c['paid'] !== $c['subscribed'] ? Money::format($c['paid']) : '']);
+                $db->audit('capital.sincronizado', ['capital' => $c['subscribed'], 'realizado' => $c['paid']]);
+                return ['ok' => true, 'warnings' => $w];
+            // ---------------------------------------------------------------- prestação de contas (v0.21)
+            case 'contas.get':
+                return ['texts' => AccountsPack::texts($db, $year()), 'labels' => array_map(static fn($d) => ['section' => $d[0], 'title' => $d[1], 'default' => $d[2]], AccountsPack::TEXTS),
+                    'status' => AccountsPack::status($db, $year()), 'managers' => AccountsPack::managers($db), 'roles' => AccountsPack::ROLES,
+                    'employees' => $db->all('SELECT id, name, role, end_date FROM employees ORDER BY name')];
+            case 'contas.save':
+                return AccountsPack::saveTexts($db, $year(), $in);
+            case 'company.managers':
+                $list = $in['managers'] ?? [];
+                return AccountsPack::saveManagers($db, is_array($list) ? $list : (json_decode((string) $list, true) ?: []));
+            case 'contas.print':
+                return new Download(AccountsPack::packHtml($db, $year(), !empty($in['autoprint'])), 'contas-' . $year() . '.html', 'text/html; charset=utf-8', true);
+            case 'contas.minutes':
+                return new Download(AccountsPack::minutesHtml($db, $year(), !empty($in['autoprint'])), 'ata-contas-' . $year() . '.html', 'text/html; charset=utf-8', true);
+            case 'profits.preview':
+                return Profits::preview($db, $year());
+            case 'profits.post':
+                return Profits::post($db, $year(), $in);
+            case 'profits.undo':
+                return Profits::undo($db, $year(), ($in['date'] ?? '') !== '' ? (string) $in['date'] : null);
 
             // ---------------------------------------------------------------- lançamentos
             case 'entries.list':
@@ -713,7 +801,10 @@ final class Api
             case 'reports.journal':
                 return Reports::journal($db, $year(), $from, $to, ($in['journal'] ?? '') ?: null, self::int($in, 'limit', 0), self::int($in, 'offset', 0));
             case 'reports.balance':
-                return Reports::balanceSheet($db, $year(), $to);
+                // v0.21: coluna do ano anterior (valores comparativos, art. 57.º do Código Comercial), como na DR
+                $bs = Reports::balanceSheet($db, $year(), $to);
+                $bs['previous'] = $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$year() - 1]) ? Reports::balanceSheet($db, $year() - 1, $to) : null;
+                return $bs;
             case 'reports.income':
                 $cur = Reports::incomeStatement($db, $year(), $from, $to);
                 $prevYear = $year() - 1;
@@ -758,6 +849,76 @@ final class Api
                 return new Download(Payroll::payslipHtml($db, self::int($in, 'line', 0), !empty($in['autoprint'])), 'recibo-vencimento.html', 'text/html; charset=utf-8', true);
             case 'payroll.payslips':
                 return new Download(Payroll::payslipsHtml($db, self::int($in, 'id', 0), !empty($in['autoprint'])), 'recibos-vencimento.html', 'text/html; charset=utf-8', true);
+            case 'payroll.simulate':
+                return Payroll::simulate($db, $in);
+            case 'payroll.setup':
+                return Payroll::setupStatus($db);
+            case 'payroll.setup_later':
+                $db->setMeta('payroll_setup_later', date('Y-m-d H:i:s'));
+                return Payroll::setupStatus($db);
+            case 'calendar.holidays':
+                return Holidays::overview($db, self::int($in, 'year', (int) date('Y')));
+            case 'calendar.holiday_save':
+                return self::calendarResult(Holidays::save($db, $in));
+            case 'calendar.holiday_remove':
+                return self::calendarResult(Holidays::remove($db, self::int($in, 'id', 0), (string) ($in['reason'] ?? '')));
+            case 'calendar.holidays_fill':
+                return self::calendarResult(Holidays::fill($db, self::int($in, 'year', (int) date('Y'))));
+            case 'calendar.workweek_save':
+                return self::calendarResult(Holidays::saveWorkweek($db, $in['weekdays'] ?? '', (string) ($in['valid_from'] ?? '')));
+            case 'calendar.holiday_work':
+                return self::calendarResult(Holidays::setHolidayWork($db, (string) ($in['date'] ?? ''), !empty($in['works']) && !in_array($in['works'], ['0', 'false'], true)));
+            case 'month.close':
+                return MonthClose::get($db, self::int($in, 'year', (int) date('Y')), self::int($in, 'month', (int) date('n')));
+            case 'month.close_year':
+                return MonthClose::year($db, self::int($in, 'year', (int) date('Y')));
+            case 'month.close_mark':
+                return MonthClose::mark($db, self::int($in, 'year', 0), self::int($in, 'month', 0), (string) ($in['item'] ?? ''),
+                    !empty($in['done']) && !in_array($in['done'], ['0', 'false'], true), (string) ($in['note'] ?? ''));
+            case 'month.close_items':
+                return ['items' => MonthClose::saveCustomItems($db, $in['items'] ?? [])];
+            case 'payroll.attendance':
+                return Attendance::list($db, self::int($in, 'year', (int) date('Y')), ($in['employee_id'] ?? '') !== '' ? self::int($in, 'employee_id', 0) : null);
+            case 'payroll.absence_save':
+                return Attendance::saveAbsence($db, $in);
+            case 'payroll.overtime_save':
+                return Attendance::saveOvertime($db, $in);
+            case 'payroll.absence_delete':
+                return Attendance::delete($db, 'absence', self::int($in, 'id', 0));
+            case 'payroll.overtime_delete':
+                return Attendance::delete($db, 'overtime', self::int($in, 'id', 0));
+            case 'payroll.leave':
+                return Leave::overview($db, self::int($in, 'year', (int) date('Y')));
+            case 'payroll.leave_adjust':
+                return Leave::saveAdjustment($db, $in);
+            case 'payroll.leave_adjust_delete':
+                Leave::deleteAdjustment($db, self::int($in, 'id', 0));
+                return ['ok' => true];
+            case 'payroll.absence_swap':
+                return Leave::swap($db, self::int($in, 'id', 0), !empty($in['swap']) && !in_array($in['swap'], ['0', 'false'], true));
+            case 'payroll.christmas':
+                return Leave::proposeChristmas($db, self::int($in, 'id', 0));
+            case 'payroll.import_preview':
+            case 'payroll.import':
+                [, $name, $content] = self::upload();
+                $map = $in['map'] ?? null;
+                $map = is_string($map) ? (json_decode($map, true) ?: null) : (is_array($map) ? $map : null);
+                return PayrollImport::run($db, $content, $name, $map, self::int($in, 'year', (int) date('Y')), $action === 'payroll.import');
+            case 'payroll.annual':
+                return PayrollAnnual::annual($db, self::int($in, 'year', (int) date('Y')));
+            case 'payroll.declaration':
+                return new Download(PayrollAnnual::declarationHtml($db, self::int($in, 'employee_id', 0), self::int($in, 'year', (int) date('Y')), !empty($in['autoprint'])),
+                    'declaracao-rendimentos.html', 'text/html; charset=utf-8', true);
+            case 'payroll.exit_leave':
+                return Leave::proposeExit($db, self::int($in, 'id', 0));
+            case 'payroll.sync':
+                Attendance::syncRun($db, self::int($in, 'id', 0));
+                return Payroll::get($db, self::int($in, 'id', 0));
+            case 'payroll.recalculate':
+                $refs = $in['items'] ?? [];
+                return Attendance::recalculate($db, is_array($refs) ? $refs : (json_decode((string) $refs, true) ?? []));
+            case 'calendar.upcoming':
+                return Calendar::upcoming($db, max(1, min(366, self::int($in, 'days', 45))));
             case 'payroll.transfers':
                 return Payroll::transfers($db, self::int($in, 'id', 0));
             case 'payroll.transfers_csv':

@@ -37,7 +37,14 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | Ação | Método | Parâmetros |
 |------|--------|-----------|
 | `company.info` | GET | — (faz a cópia automática diária, se devida; devolve nome, NIF, morada, regime, ficheiro, exercícios, diários, códigos de IVA, nº de rascunhos) |
-| `company.update` | POST | `name`, `nif`, `address`, `city`, `regime`, `cash_account_default?`, `bank_account_default?` (contas de caixa/banco por omissão, classe 1 de movimento) |
+| `company.update` | POST | `name`, `nif`, `address`, `city`, `cash_account_default?`, `bank_account_default?` (contas de caixa/banco por omissão, classe 1 de movimento); v0.16: `legal_form?`, `capital?`, `capital_paid?`, `registry_no?`, `registry_office?`, `establishment?`, `liquidation?`, `supervision?`. Tudo numa transação; devolve `{ok, warnings, missing}` (avisos da firma e menções em falta). `company.info` traz `legal`, `legal_forms`, `identity`, `legal_missing`, `firma_warnings`, `annual_accounts` |
+| `regime.change` | POST (admin) | v0.17: `regime` (`contabilidade_organizada` ou `rempe`), `from` (data), `category?` (`micro` ou `pequena`): muda de regime a partir da data; recusa documentos emitidos em conflito. `company.info` traz `regime` (hoje) e `regime_info` (histórico) |
+| `regime.undo` | POST (admin) | v0.17: desfaz a última mudança de regime |
+| `teu.year` | GET | v0.18: `year`: os 4 trimestres do TEU (vendas, notas de crédito, volume de negócios, parte por cartão, reduções, taxa, valor, prazo, estado, lançamento e pagamento), dados do REMPE e declaração anual da micro isenta |
+| `teu.ficha` | POST (admin) | v0.18: `certificate`, `certificate_date`, `constitution`, `start_reduction`, `pos_from`: grava os dados do REMPE; devolve `{ficha, warnings}` |
+| `teu.post` | POST (admin) | v0.18: `year`, `quarter`: lança o TEU (ou corrige: estorna o lançamento por pagar e lança o valor novo) |
+| `teu.pay` | POST | v0.18: `year`, `quarter`, `date?`, `payment_method?`, `cash_account?`: regista o pagamento |
+| `teu.declare` | POST (admin) | v0.18: `year`, `date` (vazio retira): entrega da declaração anual da micro isenta |
 | `accounts.list` | GET | — (com saldo, nível e indicação de movimento) |
 | `accounts.save` | POST | `code`, `name`, `active` |
 | `thirdparties.list` | GET | `q` (pesquisa) |
@@ -51,6 +58,19 @@ curl -X POST -H 'X-Requested-With: IDEIA' -H 'Content-Type: application/json' \
 | `years.lock` | POST | `year`, `until` (data; vazio desbloqueia) |
 | `years.close` | POST | `year` |
 | `years.open_next` | POST | `year` (o que fecha); devolve `{year, entry}` |
+| `partners.list` | GET | `year?`: sócios, avisos legais, capital pela contabilidade (`subscribed`, `unpaid`, `paid` e os dos dados legais), aplicações de resultados e dividendos por pagar (v0.19) |
+| `partners.save` / `partners.delete` | POST (admin) | `id?`, `name`, `nif?`, `shares?`, `nominal`, `paid?`, `since?`, `until?`, `notes?` / `id`: grava o sócio (e o terceiro parte relacionada) e devolve os avisos |
+| `partners.related` | GET | `year`: movimentos com terceiros marcados como sócio / parte relacionada; `missing_document` na unipessoal |
+| `capital.operation` | POST (admin) | `kind` (`subscricao`, `realizacao`, `incorporacao`), `date`, `amount`, `cash_account?`, `from_account?`, `partner_id?`, `document?`: lança e atualiza o capital dos dados legais |
+| `capital.sync` | POST (admin) | `year`: o capital social e realizado dos dados legais passam a ser os da contabilidade |
+| `profits.preview` | GET | `year` (fechado, com o seguinte aberto): lucro, prejuízos cobertos, reserva legal mínima, distribuível, limites dos arts. 40.º e 254.º, dividendo mínimo e proposta |
+| `profits.post` / `profits.undo` | POST (admin) | `year`, `date`, `minutes`, `legal_reserve`, `other_reserves`, `dividends`, `below_min_reason?` / `year`, `date?`: regista a aplicação (lançamento 56 → 551/552/264) ou anula-a por estorno |
+| `contas.get` | GET | `year`: textos do Anexo e do relatório de gestão (com títulos e textos por omissão), estado (`closed`, `society`, `missing`), gerência, cargos e trabalhadores (v0.21) |
+| `contas.save` | POST (admin) | `year`, `texts` (objeto chave → texto, até 8000 caracteres; `absent` = {nome: razão}) |
+| `company.managers` | POST (admin) | `managers`: lista de {`name`, `role`, `since`, `until?`, `employee_id?`} |
+| `contas.print` | GET | `year`: pacote de contas em HTML para imprimir (`contas-ANO.html`) |
+| `contas.minutes` | GET | `year`: modelo de ata em HTML (`ata-contas-ANO.html`); só sociedades |
+| `years.accounts` | POST (admin) | `year`, `approved?`, `minutes?`, `deposited?` (datas vazias limpam): regista a aprovação e o depósito das contas anuais (v0.16); tira o prazo do Calendário |
 
 ## Lançamentos
 
@@ -182,6 +202,30 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `payroll.post` / `payroll.unpost` / `payroll.delete` | POST | `id` |
 | `payroll.pay` | POST | `id`, `date`, `payment_method`, `cash_account?` |
 | `payroll.payslip` | GET | `line` — recibo de vencimento (HTML) |
+| `payroll.attendance` | GET | `year`, `employee_id?` — faltas e horas extra do ano, tipos de ausência, acréscimos e avisos (v0.20) |
+| `payroll.leave` | GET | `year` — saldo de férias de cada trabalhador, períodos, 13.º mês proposto e acertos (v0.22) |
+| `payroll.leave_adjust` | POST | `employee_id`, `year`, `kind` (inicial, gozado, dinheiro, ajuste), `days`, `notes` — acerto do saldo; devolve o saldo |
+| `payroll.leave_adjust_delete` | POST | `id` |
+| `payroll.absence_swap` | POST | `id`, `swap` (1/0) — troca uma falta que desconta por férias (art. 191.º, até 1/3); devolve `runs` e `balance` |
+| `payroll.christmas` | POST | `id` (processamento em rascunho) — propõe o 13.º mês pela assiduidade (art. 206.º) |
+| `payroll.exit_leave` | POST | `id` (processamento em rascunho) — propõe as férias da saída de quem sai nesse mês (art. 62.º) |
+| `payroll.annual` | GET | `year` — mapa anual por trabalhador e mês (só lançados), totais e conferência com 245/242/231 do diário SAL (v0.23) |
+| `payroll.declaration` | GET | `employee_id`, `year`, `autoprint?` — declaração de rendimentos e retenções (HTML) |
+| `month.close` | GET | `year`, `month` — lista do fecho do mês com o estado de cada item (feito, manual, pendente, na) |
+| `month.close_year` | GET | `year` — resumo dos 12 meses |
+| `month.close_mark` | POST | `year`, `month`, `item`, `done` (1/0), `note?` — marca ou desmarca à mão |
+| `month.close_items` | POST | `items` (lista de textos) — itens da empresa, repetidos em todos os meses |
+| `payroll.import_preview` / `payroll.import` | POST (multipart, admin) | `file` (.xlsx ou .csv), `year` (saldos de férias), `map?` (JSON campo → coluna) — pré-visualiza ou grava tudo ou nada |
+| `payroll.absence_save` | POST | `id?`, `employee_id`, `kind`, `date_from`, `date_to?`, `hours?` (parte do dia), `certificate?`, `inps_subsidy?`, `notes?` — divide por mês; devolve os processamentos em rascunho atualizados |
+| `payroll.overtime_save` | POST | `id?`, `employee_id`, `date`, `hours`, `night?`, `notes?` |
+| `payroll.absence_delete` / `payroll.overtime_delete` | POST | `id` (recusado se já entrou num processamento lançado) |
+| `payroll.sync` | POST | `id` (processamento em rascunho) — volta a ler as faltas e horas extra |
+| `payroll.recalculate` | POST | `items` = [{type: absence\|overtime, id}] — recalcula registos em aberto com o calendário atual |
+| `calendar.holidays` | GET | `year` — feriados, histórico, sugeridos em falta, dias de trabalho da empresa |
+| `calendar.holiday_save` / `calendar.holiday_remove` | POST (admin) | `id?`, `date`, `name`, `scope`, `reason?` / `id`, `reason?` — devolvem `affected` (registos em aberto que mudariam) |
+| `calendar.holidays_fill` | POST (admin) | `year` — grava os feriados sugeridos em falta |
+| `calendar.holiday_work` | POST (admin) | `date`, `works` (a empresa trabalha nesse feriado) |
+| `calendar.workweek_save` | POST (admin) | `weekdays` (1 = segunda … 7 = domingo, separados por vírgulas), `valid_from?` |
 | `recurring.list` / `recurring.get` / `recurring.summary` | GET | `as_of?` / `id` / — avenças, histórico e resumo do Painel |
 | `recurring.save` / `recurring.delete` | POST | `id?`, `name`, `third_party`, `doc_type`, `frequency`, `next_date`, `end_date?`, `due_days?`, `payment_method?`, `notes?`, `active`, `lines` / `id` |
 | `recurring.generate` | POST | `date?` (hoje ou anterior), `ids?`, `issue?` — gera os períodos por faturar; devolve `created` e `errors` |
@@ -216,7 +260,7 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `reports.trial` | GET | `year`, `from`, `to`, `level?` |
 | `reports.ledger` | GET | `account`, `year`, `from`, `to` |
 | `reports.journal` | GET | `year`, `from`, `to`, `journal?` |
-| `reports.balance` | GET | `year`, `to` |
+| `reports.balance` | GET | `year`, `to`; desde a v0.21 devolve também `previous` (Balanço do exercício anterior, se existir) |
 | `reports.income` | GET | `year`, `from`, `to` (inclui `previous` se existir o ano anterior) |
 | `vat.settlement` | GET | `year`, `from`, `to` |
 | `vat.post` | POST | `year`, `from`, `to` |

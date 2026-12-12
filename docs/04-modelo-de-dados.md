@@ -17,7 +17,15 @@ budgets (account, year, month)     meta (chave/valor)     audit_log     import_l
 ## Tabelas
 
 ### `meta`
-Chave/valor da empresa: `app` (= `ideia-contabilidade`, usado para reconhecer ficheiros no restauro), `schema_version`, `company_name`, `company_nif`, `company_address`, `company_city`, `tax_regime` (`contabilidade_organizada` ou `rempe`), `custom_indicators` (JSON com as fórmulas próprias), `created_at`.
+Chave/valor da empresa: `app` (= `ideia-contabilidade`, usado para reconhecer ficheiros no restauro), `schema_version`, `company_name`, `company_nif`, `company_address`, `company_city`, `tax_regime` (`contabilidade_organizada` ou `rempe`: o regime de hoje), `regime_history` (v0.17: JSON `[{from, regime, category, by, at}]`, o regime com data; ver [docs/26](26-rempe.md)), `custom_indicators` (JSON com as fórmulas próprias), `created_at`.
+Desde a v0.16 (sem mudar o esquema), dados legais para as menções obrigatórias ([análise do CC e do CSC](25-codigo-comercial-sociedades.md)): `company_legal_form` (`lda`, `unipessoal`, `sa`, `ei`, `ace`, `outra`), `company_capital_cents`, `company_capital_paid_cents`, `company_registry_no`, `company_registry_office`, `company_establishment`, `company_liquidation` (data), `company_supervision` (`1` = tem conselho fiscal, fiscal único ou auditor) e `contas_anuais` (JSON `{ano: {approved, minutes, deposited}}`). Desde a v0.21: `company_managers` (JSON, lista de {name, role, since, until, employee_id}) e `contas_textos` (JSON `{ano: {chave: texto, absent: {nome: razão}}}`).
+
+### Sócios e aplicação de resultados (v19)
+
+- `partners`: sócios (nome, NIF, `third_party` ligado a um terceiro com `related = 1`, `shares` nas SA, `nominal_cents`, `paid_cents`, `since`, `until`). Registo simples; não substitui o livro de registo de ações das SA.
+- `profit_allocations`: aplicação do resultado de `year` deliberada em `date` (ata `minutes`): lucro, prejuízos cobertos, reserva legal, outras reservas, dividendos, o que fica em transitados, `below_min_reason` (dividendo abaixo de metade) e `entry_id`. Conta a mais recente cujo lançamento não foi estornado.
+- `third_parties.related`: sócio ou parte relacionada (relatório de gestão, art. 72.º; sócio único, art. 230.º).
+- Plano: a migração acrescenta 253, 262, 263 e 265 quando o código está livre e a conta-mãe já tem subcontas.
 
 ### `fiscal_years`
 Um registo por exercício (`year` único). `status` é `aberto` ou `fechado`. `locked_until` bloqueia lançamentos em datas até esse dia inclusive (para períodos já declarados).
@@ -72,6 +80,14 @@ Registo de operações (`empresa.criada`, `conta.criada`, `lancamento.validado`,
 ### `import_log`
 Histórico de importações com o ficheiro original comprimido (gzip) em `content`, para auditoria.
 
+### Pessoal: feriados, faltas e horas extra (v20)
+- `holidays`: feriados oficiais com histórico (`created_at`/`removed_at`, `reason`, `replaces_id`); nada se apaga.
+- `work_calendar`: dias da semana em que a empresa trabalha, por versões (`valid_from`, `0000-01-01` = desde sempre); `holiday_work`: feriados em que a empresa trabalha.
+- `employee_absences` (tipo, datas, dias de trabalho contados, datas excluídas, minutos, atestado, subsídio do INPS) e `employee_overtime` (data, minutos, nocturno, tipo de dia guardado), ligados à linha do processamento onde entraram (`line_id`). v21: `leave_swap` = falta trocada por dias de férias (art. 191.º).
+- `leave_adjustments` (v21): acertos do saldo de férias por trabalhador e ano (`inicial`, `gozado`, `dinheiro`, `ajuste`), com nota e autor. O saldo calcula-se sempre; não se grava.
+- `month_close` (v22): marcações à mão do fecho do mês (ano, mês, item, quem, quando, nota; único por ano, mês e item). Os itens automáticos calculam-se; os itens da empresa estão em `meta month_close_custom`.
+- Colunas novas: `payroll_runs.labour` (horas e acréscimos copiados) e prazos guardados no lançamento; `payroll_lines.absence_manual_cents`, `hourly_cents`, `absence_detail`; `payroll_items.hourly`; `payroll_line_items.source`, `minutes`, `hourly_cents`, `uplift_bp`.
+
 ## Vista `v_movements`
 
 Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. Todos os relatórios e estatísticas leem desta vista: um rascunho nunca entra nos números.
@@ -96,7 +112,7 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 4. Se a alteração toca em dados protegidos pela cadeia de hash, veja [Alterar o cálculo do hash](05-regras-contabilisticas.md#integridade).
 5. Teste a migração a partir da versão anterior (ver os testes `migração vX→vY` em `tests/unit/`) e numa cópia de um ficheiro real antigo; acrescente a linha na tabela abaixo.
 
-`Db::SCHEMA_VERSION` (atualmente `17`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
+`Db::SCHEMA_VERSION` (atualmente `19`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
 |--------|-----------|

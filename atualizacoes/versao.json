@@ -1,13 +1,14 @@
 {
-  "versao": "0.14.2",
+  "versao": "0.23.1",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Pessoal conforme o Código Laboral: acesso ao Pessoal por utilizador, prazo dos salários e categoria profissional no recibo.",
+  "resumo": "Correções encontradas ao testar a plataforma como contabilista de uma empresa no REMPE e outra em contabilidade organizada.",
   "novidades": [
-    "Acesso ao Pessoal por utilizador: só o administrador e quem tem a permissão veem salários, NIF, IBAN e recibos (Código Laboral, arts. 45.º e 47.º)",
-    "Prazo dos salários no último dia útil do mês (art. 200.º), com aviso de atraso no Pessoal e no sino",
-    "Aviso de categoria profissional em falta, obrigatória no recibo (art. 213.º)"
+    "Depois de sair do REMPE, uma fatura com o motivo 20 (Tributo Especial Unificado) é recusada: a partir dessa data as faturas levam IVA",
+    "A nota de débito fica com o cliente da fatura que corrige, como a nota de crédito (antes pedia para escolher o cliente)",
+    "Entre as 23h e a meia-noite, uma fatura nova já não vem com a data de amanhã (o browser usava a hora UTC em vez da de Cabo Verde)",
+    "Novos testes com duas empresas na mesma instalação (REMPE e contabilidade organizada): 56 cenários, com 55 testes no código e 64 verificações no browser"
   ],
   "minima_correta": {},
-  "etapas_dias": 3
+  "etapas_dias": 0
 }

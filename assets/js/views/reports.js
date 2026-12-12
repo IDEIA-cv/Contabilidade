@@ -21,7 +21,7 @@ export async function render({ view, params, query }) {
         ${type === 'balancete' ? `<label>Nível<select name="level"><option value="">Todos</option>${[1, 2, 3, 4].map((l) => `<option ${String(q.level) === String(l) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <button id="xlsx">Exportar Excel</button><button id="csv">CSV</button><button data-print>Imprimir / PDF</button>
       </div></div>
-    <div class="print-head"><b>${esc(state.info.name)}</b> · NIF ${esc(state.info.nif || '')} · ${TITLES[type]} · ${state.year}</div>
+    <div class="print-head"><b>${TITLES[type]} · ${state.year}</b><br><span class="small">${esc(state.info.identity || `${state.info.name} · NIF ${state.info.nif || ''}`)}</span></div>
     <div class="card" id="out"><div class="loading">A calcular…</div></div>`;
   const out = view.querySelector('#out');
   view.querySelectorAll('#tb [name]').forEach((i) => {
@@ -100,14 +100,18 @@ export async function render({ view, params, query }) {
 
   if (type === 'balanco') {
     const r = await api.get('reports.balance', { year: y, to: q.to });
-    const sec = (s) => `<tr class="section"><td colspan="2">${esc(s.title)}</td></tr>${s.lines.filter((l) => l.value !== 0).map((l) => `<tr><td class="indent-1">${esc(l.label)}</td><td class="num ${signClass(l.value)}">${money(l.value)}</td></tr>`).join('')}
-      <tr class="total"><td>Total ${esc(s.title.toLowerCase())}</td><td class="num">${money(s.total)}</td></tr>`;
+    const p = r.previous; // v0.21: coluna do ano anterior
+    const ps = p ? Object.fromEntries(p.sections.map((x) => [x.key, x])) : {};
+    const pc = (v) => (p ? `<td class="num muted ${signClass(v)}">${money(v)}</td>` : '');
+    const sec = (s) => `<tr class="section"><td colspan="${p ? 3 : 2}">${esc(s.title)}</td></tr>${s.lines.map((l, i) => [l, ps[s.key]?.lines[i]?.value ?? 0]).filter(([l, pv]) => l.value !== 0 || pv !== 0).map(([l, pv]) => `<tr><td class="indent-1">${esc(l.label)}</td><td class="num ${signClass(l.value)}">${money(l.value)}</td>${pc(pv)}</tr>`).join('')}
+      <tr class="total"><td>Total ${esc(s.title.toLowerCase())}</td><td class="num">${money(s.total)}</td>${pc(ps[s.key]?.total ?? 0)}</tr>`;
     const s = Object.fromEntries(r.sections.map((x) => [x.key, x]));
-    out.innerHTML = `<p class="muted">Balanço em ${fmtDate(r.date)} (antes do apuramento de resultados).</p>
-      <div class="grid cols-2"><div><table><thead><tr><th>Ativo</th><th class="num">ECV</th></tr></thead><tbody>${sec(s.anc)}${sec(s.ac)}
-        <tr class="total"><td>TOTAL DO ATIVO</td><td class="num">${money(r.total_ativo)}</td></tr></tbody></table></div>
-      <div><table><thead><tr><th>Capital próprio e passivo</th><th class="num">ECV</th></tr></thead><tbody>${sec(s.cp)}${sec(s.pnc)}${sec(s.pc)}
-        <tr class="total"><td>TOTAL DO CAPITAL PRÓPRIO E PASSIVO</td><td class="num">${money(r.total_capital_proprio + r.total_passivo)}</td></tr></tbody></table></div></div>
+    const head = (t) => `<thead><tr><th>${t}</th><th class="num">${p ? y : 'ECV'}</th>${p ? `<th class="num">${y - 1}</th>` : ''}</tr></thead>`;
+    out.innerHTML = `<p class="muted">Balanço em ${fmtDate(r.date)} (antes do apuramento de resultados)${p ? `, comparado com ${fmtDate(p.date)}` : ''}. Valores em ECV.</p>
+      <div class="grid cols-2"><div class="table-wrap"><table>${head('Ativo')}<tbody>${sec(s.anc)}${sec(s.ac)}
+        <tr class="total"><td>TOTAL DO ATIVO</td><td class="num">${money(r.total_ativo)}</td>${pc(p?.total_ativo)}</tr></tbody></table></div>
+      <div class="table-wrap"><table>${head('Capital próprio e passivo')}<tbody>${sec(s.cp)}${sec(s.pnc)}${sec(s.pc)}
+        <tr class="total"><td>TOTAL DO CAPITAL PRÓPRIO E PASSIVO</td><td class="num">${money(r.total_capital_proprio + r.total_passivo)}</td>${pc(p ? p.total_capital_proprio + p.total_passivo : 0)}</tr></tbody></table></div></div>
       ${r.difference !== 0 ? `<div class="alert bad">Diferença de ${money(r.difference)} entre ativo e capital próprio + passivo. Verifique contas fora do mapeamento.</div>` : '<div class="alert good">Ativo = Capital próprio + Passivo ✓</div>'}
       <p class="muted small">Modelo simplificado com base nas classes SNCRF. Os saldos da classe 2 são separados conta a conta: devedores no ativo, credores no passivo.</p>`;
   }

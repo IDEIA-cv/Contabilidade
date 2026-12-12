@@ -20,7 +20,7 @@ Código: `src/Sales.php` (regras), `src/SalesPrint.php` (impressão A4), `assets
 | RC | Recibo | sim | sim (caixa/banco a débito, cliente a crédito) | RCE | — |
 | DC | Devolução a cliente (v0.9) | da fatura | sim (cliente a débito, caixa/banco a crédito) | — (documento interno) | — |
 
-NC, ND e RC nascem sempre de uma fatura. As notas exigem o motivo de emissão (artigo 65.º do CIVA).
+NC, ND e RC nascem sempre de uma fatura e ficam com o cliente dela (a ND passou a herdá-lo na v0.23.1; antes pedia o cliente). As notas exigem o motivo de emissão (artigo 65.º do CIVA).
 
 - **Nota de crédito**: botão na lista de vendas (escolhe-se a fatura, fatura-recibo, talão ou nota de débito emitidos numa janela com pesquisa) ou **Emitir nota de crédito** na página da fatura.
 - **Recibo**: botão na lista de vendas (escolhe-se uma fatura por receber e abre o registo do pagamento) ou **Emitir recibo** na página da fatura. Uma fatura pode ter vários recibos (pagamentos parciais); cada recibo não pode passar do valor ainda em dívida, que a janela mostra junto com o já recebido.

@@ -99,6 +99,15 @@ jobs:
           node tests/e2e/recurring.mjs
           node tests/e2e/quality.mjs
           node tests/e2e/fiscal-rules.mjs
+          node tests/e2e/payroll-fase-a.mjs
+          node tests/e2e/payroll-fase-b1.mjs
+          node tests/e2e/payroll-fase-b2.mjs
+          node tests/e2e/payroll-fase-c.mjs
+          node tests/e2e/sociedades.mjs
+          node tests/e2e/socios.mjs
+          node tests/e2e/prestacao-contas.mjs
+          node tests/e2e/rempe.mjs
+          node tests/e2e/cenarios-dois-regimes.mjs
 
       - name: Atualização dentro da aplicação (pacote portátil, lançador, cópias, bloqueio, voltar atrás)
         run: node tests/e2e/update.mjs

@@ -1,0 +1,44 @@
+{
+  "id": "cv-codigo-laboral",
+  "titulo": "Código Laboral: horário, acréscimos e férias (DL n.º 5/2007, na redação do DL n.º 1/2016)",
+  "fonte": "Código Laboral Cabo-verdiano, Decreto-Legislativo n.º 5/2007, de 16 de outubro, com as alterações do Decreto-Legislativo n.º 1/2016 (republicado no B.O. I Série n.º 7, de 4/2/2016). São mínimos legais: a convenção coletiva ou o contrato podem dar mais. Confirme com o contabilista certificado.",
+  "nota": "Sem data de início: servem só para preencher parâmetros ainda vazios (botão \"Preencher com os valores publicados\").",
+  "regras": [
+    {
+      "chave": "work_week_hours",
+      "vigente_de": null,
+      "valor": 44,
+      "fonte": "Código Laboral, art. 149.º, n.º 1 (8 h por dia e 44 h por semana)"
+    },
+    {
+      "chave": "overtime_bp",
+      "vigente_de": null,
+      "valor": 3500,
+      "fonte": "Código Laboral, art. 207.º, na redação do DL n.º 1/2016 (acréscimo mínimo de 35%)"
+    },
+    {
+      "chave": "overtime_rest_bp",
+      "vigente_de": null,
+      "valor": 10000,
+      "fonte": "Código Laboral, art. 208.º (acréscimo mínimo de 100%; não acumula com o das horas extra, art. 209.º)"
+    },
+    {
+      "chave": "night_bp",
+      "vigente_de": null,
+      "valor": 2500,
+      "fonte": "Código Laboral, arts. 169.º e 174.º (22 h às 6 h, acréscimo mínimo de 25%; acumula, art. 209.º)"
+    },
+    {
+      "chave": "leave_days",
+      "vigente_de": null,
+      "valor": 22,
+      "fonte": "Código Laboral, art. 52.º (22 dias úteis por ano de serviço)"
+    },
+    {
+      "chave": "leave_max_days",
+      "vigente_de": null,
+      "valor": 44,
+      "fonte": "Código Laboral, art. 56.º (acumulação até 44 dias úteis)"
+    }
+  ]
+}

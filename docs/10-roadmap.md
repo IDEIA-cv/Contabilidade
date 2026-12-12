@@ -127,6 +127,49 @@ Ver a [análise do Código Laboral](23-codigo-laboral-analise.md) (DL 5/2007, DL
 - Aviso de categoria profissional em falta (art. 213.º); "Função" passa a "Categoria profissional".
 - Teste que garante que o envio de erros não leva o nome do trabalhador (art. 47.º).
 
+## Feito — versão 0.15.0 (Pessoal e Código Laboral, fase A)
+
+Pontos 4, 5, 8 e 9 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md) (esquema v18). Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-a-do-código-laboral-v015-esquema-v18).
+- Vencimento e abonos proporcionais na admissão e saída a meio do mês; descontos por tipo com o limite de 1/3 (art. 203.º); abonos com mínimo legal; contrato a termo e tempo parcial na ficha.
+- Calendário de prazos (salários, INPS, IRPS, processamento do mês, IVA por apurar) no Painel e num ecrã próprio.
+- Assistente de configuração do Pessoal e simulador "quanto custa contratar".
+- Próximo no Pessoal: fase B1 (calendário da empresa, feriados com histórico, faltas e horas extra).
+
+## Feito — versão 0.16.0 (Código Comercial e das Sociedades, fase 1)
+
+Fase 1 da [análise do Código Comercial e do Código das Sociedades Comerciais](25-codigo-comercial-sociedades.md) (pontos 1, 2, 3, 4, 7, 14, 19 e 29), sem mudar o esquema (v18).
+- Dados legais da empresa (forma jurídica, capital social e realizado, matrícula, conservatória, estabelecimento, "em liquidação") e um bloco de identificação único (`Company::identityText`) em faturas e todos os documentos de venda, extratos, cartas e emails de cobrança, recibos de vencimento, emails e relatórios impressos (art. 169.º do CSC; art. 15.º do CC).
+- Avisos: menções em falta, firma que não bate com a forma jurídica (arts. 174.º, 229.º, 236.º), capital próprio abaixo de metade do capital social (art. 43.º), revisão legal de contas obrigatória (art. 222.º) e SA sem órgão de fiscalização (art. 239.º).
+- Contas anuais no Calendário: aprovar até 31/03 e depositar na conservatória; registo das datas em Exercícios e fecho.
+- Limites do CSC como regras com data (pacote `cv-sociedades-2019`, por confirmar pelo contabilista); novo tipo de parâmetro "número inteiro".
+- Próximo: fase 2 (feita na v0.19.0).
+
+## Feito — versão 0.17.0 (REMPE, fase 1: faturar certo)
+
+Fase 1 do plano do REMPE ([docs/26](26-rempe.md)), sem mudar o esquema (v18).
+- Regime fiscal com data (`src/Regime.php`): mudar de regime a partir de uma data, com verificação dos documentos já emitidos e desfazer.
+- No REMPE: faturas sem IVA com o motivo 20 "Tributo Especial Unificado" (bloqueio na emissão e na e-Fatura), código TEU proposto, IVA das compras para o gasto, salários sem INPS da entidade, sem aviso de IVA, sem IRPC e sem indicador de IVA no Painel.
+- Próximo: v0.18.0, cálculo, lançamento e prazos do TEU.
+
+## Feito — versão 0.18.0 (REMPE, fase 2: TEU)
+
+Fase 2 do plano do REMPE ([docs/26](26-rempe.md)), sem mudar o esquema (v18).
+- `src/Teu.php`: TEU por trimestre (volume de negócios antes de descontos, notas de crédito, incentivo POS, reduções do início de atividade, micro isenta pelo ano anterior), lançamento 681/2441 com correção por estorno, pagamento.
+- Ecrã "Apuramento do TEU" com os dados do REMPE (certidão, constituição, POS) e a declaração anual da micro isenta; prazos no Calendário; "TEU do trimestre" no Painel.
+- Pacote de regras `cv-rempe` (taxa, isenção, reduções, POS), só visível a empresas REMPE.
+- Próximo: mapa do Modelo 107, livros e fornecedores REMPE.
+
+## Feito — versão 0.19.0 (Código das Sociedades, fase 2: capital, reservas e lucros)
+
+Fase 2 da [análise do CC e do CSC](25-codigo-comercial-sociedades.md) (pontos 6, 8, 9, 10, 11, 12, 13 e 28), esquema v19.
+- `src/Partners.php`: tabela `partners` (sócios com quota ou ações, realizado, entrada e saída), cada sócio ligado a um terceiro marcado como parte relacionada (`third_parties.related`); avisos dos arts. 176.º, 185.º, 228.º, 237.º e 238.º; capital pela contabilidade (51; 261 + 262) e operações de capital (subscrição, realização, incorporação de reservas) que atualizam os dados legais; movimentos com partes relacionadas e "falta documento escrito" na unipessoal (art. 230.º).
+- `src/Profits.php`: aplicação de resultados (`profit_allocations`) depois de fechar N e abrir N+1: prejuízos transitados (41.º), reserva legal (184.º, 254.º), limite do art. 40.º, dividendo mínimo (183.º, 252.º) com a cláusula ou deliberação quando fica abaixo; lançamento 56 → 551 / 552 / 264 por sócio; anular por estorno.
+- Dividendos por pagar no Calendário e na notificação (30 dias, regra `dividend_due_days`).
+- Plano de contas: 253, 262, 263, 265 (migração só acrescenta, a confirmar com o contabilista).
+- Pacote `cv-sociedades-2019` com mais 9 regras (frações da reserva legal, dividendo mínimo e prazo, quota e ação mínimas, diferimento das entradas).
+- Ecrã "Sócios, capital e lucros" (Contabilidade, só para sociedades) e a marca "sócio ou parte relacionada" na ficha do terceiro.
+- Próximo: fase 3 (Balanço com N-1, pacote de contas com Anexo, relatório de gestão legal, ata).
+
 ## Próximo — validação (antes de qualquer cliente real)
 
 | Tarefa | Porquê |
@@ -161,3 +204,47 @@ A geração dos DFE e o envio pelo Middleware existem desde a v0.5. Falta a homo
 - PMP mostra valores baixos quando os fornecedores estão todos pagos (correto, mas a aproximação CMVMC+FSE deve ser revista).
 - "Financiamentos obtidos" (25) está todo no passivo não corrente; separar curto e longo prazo.
 - Tabelas largas em ecrãs pequenos (ex.: IVA por terceiro) deslocam-se na horizontal; considerar vista compacta.
+
+## Feito — versão 0.20.0 (Pessoal e Código Laboral, fase B1: feriados, faltas e horas extra)
+
+Fase B1 e ponto 1 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md), esquema v20. Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-b1-do-código-laboral-v020-esquema-v20-feriados-faltas-e-horas-extra).
+- Feriados com histórico (nada se apaga; consulta numa data passada) e lista sugerida gravada só a pedido; calendário de trabalho da empresa por versões e feriados em que a empresa trabalha.
+- Prazos legais (salários, INPS, IRPS) com os feriados gravados, guardados no lançamento.
+- Registo de faltas (art. 186.º, licenças parentais), baixa com os 3 dias pagos e o complemento (art. 211.º), horas extra com o tipo de dia do calendário e os acréscimos (arts. 207.º a 209.º); tudo pelo valor-hora do art. 210.º e com os avisos dos limites.
+- Acerto no mês seguinte para registos de um mês já lançado; recalcular só os registos em aberto quando um feriado muda.
+- Assistente do Pessoal com os passos "Horário e acréscimos" e "Feriados".
+- Próximo no Pessoal: fase B2 (saldo de férias e 13.º mês).
+
+## Feito — versão 0.21.0 (Código Comercial e das Sociedades, fase 3: prestação de contas)
+
+Fase 3 da [análise do CC e do CSC](25-codigo-comercial-sociedades.md) (pontos 15, 16, 17, 18 e 20), sem mudar o esquema.
+- Balanço com a coluna do exercício anterior (`reports.balance` devolve `previous`).
+- `src/AccountsPack.php`: gerência ou administração (`company_managers`, com cargo, datas e ligação opcional ao trabalhador), textos do Anexo e do relatório de gestão por ano (`contas_textos`), estado do que falta.
+- Pacote de contas para imprimir (`contas.print`): capa, Balanço e DR com N-1, Anexo (identificação, referencial, políticas, imobilizado 41–45, inventários, Estado, capital próprio e aplicação do ano anterior, pessoal médio e remuneração dos órgãos sociais, partes relacionadas, notas de texto), relatório de gestão com os pontos do art. 72.º (ou "relatório da atividade" no empresário individual), local, data e assinaturas, com a razão de quem não assina; "Rascunho" enquanto o ano não estiver fechado.
+- Modelo de ata (`contas.minutes`): aprovação das contas e da aplicação de resultados, ou decisão do sócio único (art. 230.º).
+- Ecrã "Prestação de contas" (Dados e configuração e "Preparar" em Exercícios). O antigo relatório de gestão chama-se agora "Relatório de atividade (indicadores)".
+- Modelo das notas do Anexo a validar com contabilista certificado.
+- Próximo: fase 4 (arquivo do ano, revisão legal de contas nas Lda, subcontas a confirmar).
+
+## Feito — versão 0.22.0 (Pessoal e Código Laboral, fase B2: férias, 13.º mês e importação)
+
+Fase B2 e pontos 2 e 7 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md), esquema v21. Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-b2-do-código-laboral-v022-esquema-v21-férias-13º-mês-e-importação).
+- Saldo de férias por trabalhador e ano (arts. 52.º a 56.º): direito com as regras do ano de admissão e dos contratos curtos, transitado, gozado, marcado, acertos, faltas trocadas por férias (art. 191.º), dias em dinheiro (art. 54.º) e dias devolvidos por doença (art. 61.º), com avisos.
+- Ecrã "Férias e 13.º mês" com o mapa de férias do ano, Excel e impressão.
+- 13.º mês proposto no processamento pela assiduidade (art. 206.º) e férias da saída propostas no último processamento (art. 62.º).
+- Importar trabalhadores e saldos de férias de Excel ou CSV, com correspondência de colunas guardada e pré-visualização.
+- Próximo no Pessoal: fase C (mapa anual por trabalhador e fecho do mês).
+
+## Feito — versão 0.23.0 (Pessoal fase C: mapa anual e fecho do mês)
+
+Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md), esquema v22. Ver [docs/18](18-fiscalidade-e-pessoal.md#fase-c-v023-esquema-v22-mapa-anual-e-fecho-do-mês).
+- Mapa anual por trabalhador e mês (só lançados), conferido com as contas 242, 245 e 231 do diário SAL; Excel com uma folha por trabalhador; declaração de rendimentos e retenções para imprimir ou enviar.
+- Fecho do mês com marcação automática (vendas, avenças, bancos, salários, INPS e IRPS, IVA), à mão com nota e itens da empresa.
+- Próximo no Pessoal: fase D (horário por trabalhador), quando for pedida; validação das regras com o contabilista.
+
+## Feito — versão 0.23.1 (testes do contabilista com duas empresas)
+
+- 56 cenários de um contabilista com uma empresa no REMPE e outra em contabilidade organizada, testados no código (`CenariosDoisRegimesTest`) e no browser (`cenarios-dois-regimes.mjs`). Ver [docs/09](09-testes.md).
+- Correções: fatura com o motivo 20 recusada depois de sair do REMPE; nota de débito com o cliente da fatura; a data de hoje no browser passa a ser a de Cabo Verde (antes UTC: entre as 23h e a meia-noite a fatura nova vinha com data futura e era recusada).
+- Por decidir: fechar o exercício antes de 31/12 (hoje é aceite); APIs de gravação que substituem todos os campos (ficha do TEU, compras).
+

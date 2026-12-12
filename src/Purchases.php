@@ -464,7 +464,11 @@ final class Purchases
             $credit = $d['type'] === 'NF';
             $side = static fn(int $v, bool $isDebit) => ($isDebit xor $credit) ? ['debit_cents' => $v, 'credit_cents' => 0] : ['debit_cents' => 0, 'credit_cents' => $v];
             $codes = [];
+            $rempe = Regime::isRempe($db, (string) $d['date']);
             foreach ($db->all('SELECT * FROM vat_codes') as $vc) {
+                if ($rempe) {
+                    $vc['deductible_bp'] = 0; // v0.17: no REMPE o IVA das compras não é dedutível e vai para o gasto (art. 28.º, n.º 4)
+                }
                 $codes[$vc['code']] = $vc;
             }
             // gasto/compra por conta (e código nas linhas isentas, para o mapa do IVA)

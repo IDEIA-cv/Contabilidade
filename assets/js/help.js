@@ -138,6 +138,21 @@ const HELP = {
       ['Crédito de IVA', 'Quando o dedutível é maior que o liquidado: fica a recuperar no período seguinte ou por reembolso.'],
     ],
   },
+  teu: {
+    title: 'Apuramento do TEU',
+    what: 'Calcula o Tributo Especial Unificado das empresas no REMPE: 4% do volume de negócios de cada trimestre, sem deduzir descontos. Substitui o IRPC, o IVA e o INPS da entidade patronal.',
+    steps: [
+      'Preencha primeiro os "Dados do REMPE": certidão da Pró-Empresa, data de constituição (para a redução dos 2 primeiros anos) e a adesão ao incentivo POS, se for o caso.',
+      'Confirme a taxa e as reduções em Empresa e cópias → Parâmetros fiscais (regras publicadas a confirmar).',
+      'Depois do fim do trimestre, clique em "Lançar": o TEU vai para a conta 2441 (TEU a pagar). Se faturar ou anular depois, aparece "Valor mudou" e "Corrigir lançamento".',
+      'Pague até ao último dia útil de abril, julho, outubro ou janeiro e registe o pagamento em "Pagar".',
+    ],
+    terms: [
+      ['Volume de negócios', 'Vendas e serviços faturados no trimestre, antes de descontos e sem IVA, menos as notas de crédito.'],
+      ['Micro isenta', 'Micro empresa com volume de negócios anual até 1.000.000$: não paga TEU, mas entrega em janeiro a declaração anual.'],
+      ['Incentivo POS', 'Durante 2 anos, o volume de negócios baixa 25% nos trimestres em que mais de 80% foi recebido por cartão.'],
+    ],
+  },
   exercicios: {
     title: 'Exercícios e fecho',
     what: 'Gere os anos contabilísticos: abrir, bloquear meses, apurar o inventário, fechar o ano e abrir o seguinte com os saldos transportados.',
@@ -168,15 +183,35 @@ const HELP = {
     steps: [
       'Uma vez: em Empresa e cópias → Parâmetros fiscais, carregue em "Preencher com os valores publicados", confirme com o contabilista e guarde (taxas de INPS, tabela de retenção de IRPS e salário mínimo).',
       'Registe cada trabalhador com o vencimento base e os abonos fixos (alimentação, transporte…). Os avisos mostram o que falta (NIF, n.º de INPS) ou vencimentos abaixo do salário mínimo.',
-      'Todos os meses: "Novo processamento", acrescente horas extra, subsídios ou faltas, confira e "Lançar na contabilidade".',
+      'Ao longo do mês: registe as ausências e as horas extra em "Faltas e horas extra". Entram sozinhas no processamento, pelo valor-hora (art. 210.º do Código Laboral).',
+      'Todos os meses: "Novo processamento", acrescente subsídios ou outros abonos, confira e "Lançar na contabilidade". Uma falta registada depois de lançar entra no mês seguinte como acerto.',
       'Registe o pagamento dos salários e, até ao dia 15 do mês seguinte, o pagamento do INPS e do IRPS no cartão "Obrigações do dia 15".',
+      'Férias: em "Férias e 13.º mês" marque as férias de cada um e veja o saldo e o mapa do ano. Numa empresa que já existia, comece pelo "Saldo inicial" de cada trabalhador (ou importe-o com "Importar").',
+      'Em dezembro (se a empresa paga o 13.º mês) e no mês em que alguém sai, use "Propor 13.º mês" e "Propor férias da saída" no processamento em rascunho.',
+      'No fim do ano: o "Mapa anual" junta os rendimentos e retenções de cada trabalhador, confere-os com a contabilidade e dá a declaração de cada um para imprimir ou enviar.',
     ],
     terms: [
       ['Tabela de retenção', 'Fórmula do IRPS para trabalho dependente: taxa × rendimento mensal − parcela a abater, por escalão.'],
       ['Retenção autónoma', 'Os subsídios de férias e de Natal e os prémios pagam IRPS à parte, sem se somarem ao salário do mês (o que daria um escalão mais alto).'],
       ['Base de incidência', 'Parte do ilíquido sobre a qual se calcula o INPS ou o IRPS; depende dos abonos que contam para cada um.'],
       ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
+      ['Valor-hora', 'Retribuição mensal (base e abonos regulares) × 12 ÷ (52 × horas semanais). Serve para as faltas e as horas extra.'],
+      ['Feriados', 'Gravados em Calendário → Feriados e dias de trabalho. Contam para os prazos legais e para os dias de falta; alterar um feriado não muda o que já foi lançado.'],
+      ['Saldo de férias', 'Transitado do ano anterior + direito do ano (22 dias úteis, vencidos a 1 de janeiro; regras próprias no ano de admissão) + acertos − gozado − marcado − faltas trocadas − dias pagos em dinheiro. Máximo de 44 dias acumulados (art. 56.º).'],
+      ['Trocar por férias', 'A pedido do trabalhador, uma falta que desconta passa a dias de férias e deixa de descontar, até 1/3 das férias do ano (art. 191.º).'],
+      ['13.º mês', 'Não é obrigatório. Se a empresa o paga, depende das faltas nos 12 meses: até 3 100%, 4 a 6 75%, 7 a 10 50%, mais de 10 nada; injustificadas contam a dobrar (art. 206.º).'],
     ],
+  },
+  'fecho-mes': {
+    title: 'Fecho do mês',
+    what: 'Lista do que tem de estar feito antes de dar um mês por fechado: vendas emitidas, avenças faturadas, compras do e-Fatura, bancos conciliados, salários pagos, INPS e IRPS entregues e IVA apurado.',
+    steps: [
+      'Escolha o mês na faixa do topo. Os meses fechados aparecem a verde; nos outros vê quantos itens estão feitos.',
+      'O que os dados mostram marca-se sozinho. Siga a ligação de cada item para resolver o que falta.',
+      'O que só se sabe fora do programa (por exemplo, as compras do e-Fatura) marca-se à mão, com uma nota. Fica no histórico de atividade.',
+      'Em "Itens da empresa" acrescente tarefas próprias que se repetem todos os meses.',
+    ],
+    terms: [['Mês fechado', 'Todos os itens que se aplicam estão feitos. Não impede lançamentos nesse mês: só o fecho do exercício bloqueia.']],
   },
   painel: {
     title: 'Painel',
@@ -306,6 +341,7 @@ const HELP = {
       'Descarregue uma cópia regularmente e guarde-a fora do computador (disco externo, nuvem).',
       'Se a cópia sair do escritório, use "Cópia encriptada": só abre com a palavra-passe que escolher.',
       'Para mudar de computador, copie a pasta do programa ou abra a cópia em Empresas → "Abrir cópia".',
+      'Regime fiscal: use "Mudar de regime" para passar a REMPE (micro e pequenas empresas) ou a contabilidade organizada a partir de uma data. No REMPE as faturas não levam IVA (Tributo Especial Unificado), o IVA das compras vai para o gasto e os salários não calculam o INPS da entidade.',
     ],
     terms: [
       ['Cadeia de integridade', 'Cada lançamento validado guarda uma impressão digital do anterior; uma alteração feita fora do programa é detetada.'],

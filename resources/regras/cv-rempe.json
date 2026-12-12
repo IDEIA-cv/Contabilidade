@@ -1,0 +1,13 @@
+{
+  "id": "cv-rempe",
+  "titulo": "REMPE: Tributo Especial Unificado (Lei n.º 70/VIII/2014)",
+  "fonte": "Regime Jurídico Especial das Micro e Pequenas Empresas, Lei n.º 70/VIII/2014, de 26 de agosto (em vigor desde 27/08/2014), republicada no B.O. I Série n.º 53, de 28/04/2020. Confirme com o contabilista certificado.",
+  "regras": [
+    { "chave": "teu_rate_bp", "vigente_de": "2014-08-27", "valor": 400, "fonte": "Lei n.º 70/VIII/2014, art. 25.º (4% do volume de negócios)" },
+    { "chave": "teu_micro_exempt_cents", "vigente_de": "2014-08-27", "valor": 100000000, "fonte": "Lei n.º 70/VIII/2014, art. 41.º, n.º 5 (micro empresa com volume de negócios até 1.000.000$00)" },
+    { "chave": "teu_start_reduction_bp", "vigente_de": "2014-08-27", "valor": 3000, "fonte": "Lei n.º 70/VIII/2014, art. 41.º, n.os 1 e 2 (redução de 30%)" },
+    { "chave": "teu_start_reduction_y2_small_bp", "vigente_de": "2014-08-27", "valor": 2000, "fonte": "Lei n.º 70/VIII/2014, art. 41.º, n.º 2 (pequena empresa: 20% no 2.º ano)" },
+    { "chave": "teu_pos_base_reduction_bp", "vigente_de": "2014-08-27", "valor": 2500, "fonte": "Lei n.º 70/VIII/2014, art. 41.º, n.os 9 e 11 (volume de negócios reduzido em 25%)" },
+    { "chave": "teu_pos_min_share_bp", "vigente_de": "2014-08-27", "valor": 8000, "fonte": "Lei n.º 70/VIII/2014, art. 41.º, n.º 9 (mais de 80% recebido por POS)" }
+  ]
+}

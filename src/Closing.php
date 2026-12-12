@@ -31,7 +31,7 @@ final class Closing
             WHERE e.status = 'validado' AND e.fiscal_year = ? AND l.account LIKE ? AND e.source <> 'irpc'
               AND NOT EXISTS (SELECT 1 FROM entries o WHERE o.id = e.reverses AND o.source = 'irpc')", [$year, $acc . '%']);
         $posted = $db->one("SELECT id, journal, number FROM entries WHERE fiscal_year = ? AND source = 'irpc' AND status = 'validado' AND reversed_by IS NULL AND reverses IS NULL", [$year]);
-        return ['year' => $year, 'rai' => $rai, 'additions' => $add, 'deductions' => $ded, 'base' => $base, 'rate_bp' => $rate, 'tax' => $tax,
+        return ['rempe' => Regime::isRempe($db, "{$year}-12-31"), 'year' => $year, 'rai' => $rai, 'additions' => $add, 'deductions' => $ded, 'base' => $base, 'rate_bp' => $rate, 'tax' => $tax,
             'account' => $acc, 'prepaid' => $balance, 'to_pay' => $tax === null ? null : $tax - $balance, 'posted' => $posted];
     }
 
@@ -40,6 +40,9 @@ final class Closing
     {
         return $db->transaction(static function () use ($db, $year, $d) {
             $p = self::irpcPreview($db, $year, $d);
+            if ($p['rempe']) {
+                throw new UserError("Em {$year} a empresa está no REMPE: não há IRPC (o Tributo Especial Unificado substitui-o, art. 24.º da Lei n.º 70/VIII/2014).");
+            }
             if ($p['posted']) {
                 throw new UserError("A estimativa de IRPC de {$year} já foi lançada ({$p['posted']['journal']}/{$p['posted']['number']}). Para a refazer, estorne esse lançamento.");
             }

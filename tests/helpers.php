@@ -2,6 +2,9 @@
 use Ideia\Companies;
 use Ideia\Ledger;
 use Ideia\Db;
+use Ideia\Closing;
+use Ideia\Company;
+use Ideia\FiscalParams;
 
 /** Cria uma empresa de teste com alguns lançamentos típicos. */
 function demoCompany(string $name = 'Teste Lda'): Db
@@ -92,4 +95,42 @@ function testEcKeyPair(): array
         }
     }
     throw new RuntimeException('O OpenSSL do PHP não gerou a chave de teste: ' . openssl_error_string());
+}
+
+// ---- Código Comercial e das Sociedades (v0.16 a v0.21): usados em SociedadesTest, SociosTest e PrestacaoContasTest
+
+/** Dados legais completos de uma Lda (capital 1.000.000, metade realizada). */
+function legalLda(Db $db): void
+{
+    $db->setMeta('company_name', 'Construções Atlântico, Lda');
+    $db->setMeta('company_address', 'Avenida Cidade de Lisboa');
+    $db->setMeta('company_city', 'Praia');
+    Company::saveLegal($db, ['legal_form' => 'lda', 'capital' => '1 000 000', 'capital_paid' => '500 000,00', 'registry_no' => '1234/2019', 'registry_office' => 'Praia']);
+}
+
+/** Confirma as regras do pacote cv-sociedades-2019 (limites do CSC) nesta empresa. */
+function confirmSociedadesPack(Db $db): void
+{
+    foreach (FiscalParams::pendingRules($db) as $r) {
+        if ($r['pack'] === 'cv-sociedades-2019') {
+            FiscalParams::decideRule($db, $r['id'], true);
+        }
+    }
+}
+
+/** demoCompany (lucro de 80.000 em 2025) com a Lda, as regras confirmadas, 2025 fechado e 2026 aberto. */
+function closedLda(bool $reserveFull = false): Db
+{
+    $db = demoCompany();
+    legalLda($db);
+    Company::saveLegal($db, ['capital_paid' => '']);
+    confirmSociedadesPack($db);
+    if ($reserveFull) {
+        // reserva legal já constituída (200.000 = 1/5 do capital e o mínimo da Lda)
+        Ledger::saveEntry($db, ['date' => '2025-01-03', 'journal' => 'DIV', 'description' => 'Reserva legal inicial', 'validate' => true, 'lines' => [
+            ['account' => '121', 'debit' => '200000'], ['account' => '551', 'credit' => '200000']]]);
+    }
+    Closing::closeYear($db, 2025);
+    Closing::openNextYear($db, 2025);
+    return $db;
 }

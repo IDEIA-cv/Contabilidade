@@ -312,6 +312,20 @@ final class Bank
         ];
     }
 
+    /**
+     * v0.23 (fecho do mês): movimentos por conciliar até uma data, do extrato e da contabilidade, e o último dia com
+     * extrato importado. Sem extratos nesta conta, devolve null.
+     * @return array{bank:int, ledger:int, last:string}|null
+     */
+    public static function pendingUntil(Db $db, string $account, string $to): ?array
+    {
+        $last = $db->value('SELECT MAX(date) FROM bank_lines WHERE account = ?', [$account]);
+        if ($last === null) {
+            return null;
+        }
+        return ['bank' => count(self::pendingBank($db, $account, $to)), 'ledger' => count(self::pendingLedger($db, $account, $to)), 'last' => (string) $last];
+    }
+
     /** Concilia um conjunto de movimentos do extrato com um conjunto de movimentos contabilísticos de soma igual. */
     public static function match(Db $db, string $account, array $bankIds, array $ledgerIds, bool $auto = false): int
     {

@@ -204,9 +204,12 @@ final class Sales
         if ($price < 0) {
             throw new UserError('O preço não pode ser negativo.');
         }
-        $vat = (string) (($d['vat_code'] ?? '') ?: 'NOR');
+        $vat = (string) (($d['vat_code'] ?? '') ?: Regime::defaultSaleCode($db, date('Y-m-d'))); // v0.17: REMPE propõe TEU
         $vatRow = self::saleVat($db, $vat);
         $exemption = trim((string) ($d['exemption'] ?? ''));
+        if ($vat === Regime::TEU_CODE && $exemption === '') {
+            $exemption = Regime::TEU_EXEMPTION;
+        }
         if ((int) $vatRow['rate_bp'] === 0) {
             if ($exemption === '') {
                 throw new UserError('Indique o motivo de isenção do IVA.');
@@ -454,7 +457,7 @@ final class Sales
             if ($id && !array_key_exists('origin_id', $d)) {
                 $d['origin_id'] = $cur['origin_id'];
             }
-            if ($type === 'NC' && !$party && !empty($d['origin_id'])) {
+            if (in_array($type, ['NC', 'ND'], true) && !$party && !empty($d['origin_id'])) { // v0.23.1: a nota de débito também fica com o cliente da fatura
                 $party = ((int) $db->value('SELECT third_party FROM sales_docs WHERE id = ?', [(int) $d['origin_id']])) ?: null;
             }
             if ($party && !$db->value('SELECT 1 FROM third_parties WHERE id = ?', [$party])) {
@@ -578,7 +581,7 @@ final class Sales
                 $extra = ['withholding' => $w, 'cash' => $cash];
                 $totals = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => $total];
             } else {
-                [$lines, $totals] = self::normalizeLines($db, (array) ($d['lines'] ?? []), $info['efatura'] !== null || $info['accounting'], $party, $type, $isAdvance, $id);
+                [$lines, $totals] = self::normalizeLines($db, (array) ($d['lines'] ?? []), $info['efatura'] !== null || $info['accounting'], $party, $type, $isAdvance, $id, $date);
                 if ($type !== 'NC') { // a nota de crédito corrige a fatura com o IVA dela, mesmo depois de a taxa mudar
                     Vat::assertValid($db, array_column($lines, 'vat_code'), $date);
                 }
@@ -671,7 +674,7 @@ final class Sales
         return $out;
     }
 
-    private static function normalizeLines(Db $db, array $in, bool $fiscal, ?int $party = null, string $type = '', bool $isAdvance = false, ?int $docId = null): array
+    private static function normalizeLines(Db $db, array $in, bool $fiscal, ?int $party = null, string $type = '', bool $isAdvance = false, ?int $docId = null, ?string $date = null): array
     {
         $out = [];
         $t = ['net' => 0, 'discount' => 0, 'vat' => 0, 'total' => 0, 'withholding' => 0];
@@ -704,10 +707,14 @@ final class Sales
             if ($disc < 0 || $disc > 10000) {
                 throw new UserError("O desconto da linha \"{$desc}\" tem de estar entre 0 e 100%.");
             }
-            $vatCode = (string) (($l['vat_code'] ?? '') ?: ($item['vat_code'] ?? 'NOR'));
+            // v0.17: sem código indicado, o REMPE propõe "TEU" (sem IVA, motivo 20) em vez da taxa normal
+            $vatCode = (string) (($l['vat_code'] ?? '') ?: ($item['vat_code'] ?? '') ?: Regime::defaultSaleCode($db, $date ?? date('Y-m-d')));
             $vat = self::saleVat($db, $vatCode);
             $rate = (int) $vat['rate_bp'];
             $exemption = trim((string) (($l['exemption'] ?? '') ?: ($item['exemption'] ?? '')));
+            if ($vatCode === Regime::TEU_CODE && $exemption === '') {
+                $exemption = Regime::TEU_EXEMPTION;
+            }
             if ($rate === 0 && $fiscal && $exemption === '') {
                 throw new UserError("Indique o motivo de isenção do IVA na linha \"{$desc}\".");
             }
@@ -809,6 +816,7 @@ final class Sales
             if ($d['type'] !== 'NC') {
                 Vat::assertValid($db, array_column($d['lines'], 'vat_code'), $d['date']);
             }
+            Regime::assertSale($db, $d); // v0.17: no REMPE, sem IVA e com o motivo 20 (art. 28.º da Lei 70/VIII/2014)
             if ($info['efatura'] !== null && $d['date'] > date('Y-m-d')) {
                 throw new UserError('Um documento fiscal não pode ter data futura.');
             }

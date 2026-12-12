@@ -1,8 +1,9 @@
 // Exercícios (criar, bloquear, fechar, abrir seguinte) e Empresa (dados, cópias de segurança, integridade, auditoria com filtros: activity.js).
 import { api } from '../api.js';
 import { state, setCrumbs, refreshInfo, rerender, cpath } from '../main.js';
-import { esc, toast, confirmDialog, formData, fmtDate, modal, money, toCents } from '../util.js';
+import { esc, toast, confirmDialog, formData, fmtDate, modal, money, toCents, today } from '../util.js';
 import { accessCard } from './users.js';
+import { irpsTableEditor, fiscalFormData, fillPublished } from '../fiscal-form.js';
 import { activityPanel } from './activity.js';
 import { resetMeta as resetSalesMeta } from './sales.js';
 import { resetMeta as resetPurchasesMeta } from './purchases.js';
@@ -11,21 +12,49 @@ export async function render(ctx) {
   return ctx.section === 'exercicios' ? years(ctx) : company(ctx);
 }
 
+/** Estado das contas anuais de um exercício: aprovação (até 3 meses depois do fim) e depósito na conservatória. */
+function accountsCell(info, y) {
+  const a = (info.annual_accounts || {})[y.year] || {};
+  const ended = `${y.year}-12-31` < today();
+  const badge = a.deposited ? `<span class="badge good">Depositadas ${fmtDate(a.deposited)}</span>`
+    : a.approved ? `<span class="badge">Aprovadas ${fmtDate(a.approved)}</span>`
+      : ended ? `<span class="badge warn">Aprovar até ${fmtDate(`${Number(y.year) + 1}-03-31`)}</span>` : '<span class="muted small">—</span>';
+  return `${badge}${ended ? ` <a class="link-btn" href="#/${cpath('prestacao-contas')}?ano=${y.year}">Preparar</a> <button class="link-btn" data-admin data-accounts="${y.year}">Registar</button>` : ''}`;
+}
+
+/**
+ * Registo da aprovação e do depósito das contas (arts. 71.º e 76.º do Código das Sociedades Comerciais): tira o prazo do
+ * Calendário. A ata fica como referência; as contas são assinadas por todos os gerentes ou administradores.
+ */
+function accountsDialog(info, year, after) {
+  const a = (info.annual_accounts || {})[year] || {};
+  modal({
+    title: `Contas anuais de ${year}`,
+    body: `<p class="small muted">As contas (relatório de gestão, balanço, demonstração dos resultados e anexo) são aprovadas nos 3 meses seguintes ao fim do exercício, assinadas por todos os gerentes ou administradores, e depois depositadas na conservatória do registo comercial. Registe aqui as datas para o prazo sair do Calendário.</p>
+      <div class="form"><label>Aprovadas em<input type="date" name="approved" value="${esc(a.approved || '')}"></label>
+      <label>Ata (n.º ou referência)<input name="minutes" value="${esc(a.minutes || '')}" maxlength="120"></label>
+      <label>Depositadas na conservatória em<input type="date" name="deposited" value="${esc(a.deposited || '')}"></label></div>`,
+    actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => { await api.post('years.accounts', { year, ...formData(el) }); toast('Contas anuais registadas.', 'good'); await refreshInfo(); await after(); } }],
+  });
+}
+
 async function years({ view }) {
   setCrumbs('Exercícios e fecho');
   const info = await refreshInfo();
   view.innerHTML = `
     <div class="page-head"><div><h1>Exercícios e fecho</h1><p class="muted">O fecho gera o apuramento de resultados (classes 6 e 7 → 811 → 818) e bloqueia o exercício. A abertura do seguinte transporta os saldos do balanço e passa o resultado para 56.</p></div>
       <div class="toolbar"><button id="new" data-admin>Novo exercício</button></div></div>
-    <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-label="Exercícios"><table><thead><tr><th>Exercício</th><th>Período</th><th>Estado</th><th>Bloqueado até</th><th class="num">Lançamentos</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
+    <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-label="Exercícios"><table><thead><tr><th>Exercício</th><th>Período</th><th>Estado</th><th>Bloqueado até</th><th class="num">Lançamentos</th><th>Contas anuais</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
       ${info.years.map((y) => `<tr><td><b>${y.year}</b></td><td>${fmtDate(y.start_date)} a ${fmtDate(y.end_date)}</td>
         <td>${y.status === 'aberto' ? '<span class="badge good">Aberto</span>' : '<span class="badge">Fechado</span>'}</td>
         <td>${y.locked_until ? fmtDate(y.locked_until) : '—'}</td><td class="num">${y.entries}</td>
+        <td>${accountsCell(info, y)}</td>
         <td class="num">${y.status === 'aberto' ? `<button data-admin data-lock="${y.year}">Bloquear período</button> <button data-admin data-close="${y.year}" class="primary">Fechar exercício</button>` : `<button data-admin data-open="${y.year}">Abrir ${Number(y.year) + 1}</button>`}</td></tr>`).join('')}
     </tbody></table></div></div>
     <div class="card" id="inv"><div class="loading">A carregar…</div></div>
     <div class="card" id="irpc"><div class="loading">A carregar…</div></div>`;
   inventoryCard(view.querySelector('#inv'), info.years.find((y) => Number(y.year) === Number(state.year)));
+  view.querySelectorAll('[data-accounts]').forEach((b) => { b.onclick = () => accountsDialog(info, b.dataset.accounts, rerender); });
   irpcCard(view.querySelector('#irpc'), info.years.find((y) => Number(y.year) === Number(state.year)));
   const act = (sel, fn) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { try { await fn(b); } catch (err) { toast(err, 'bad'); } }; });
   view.querySelector('#new').onclick = () => modal({
@@ -53,6 +82,28 @@ async function years({ view }) {
   });
 }
 
+/**
+ * Dados legais da empresa (v0.16): forma jurídica, capital, matrícula e conservatória. Saem em todos os documentos
+ * (art. 169.º do Código das Sociedades Comerciais; art. 15.º do Código Comercial para o empresário em nome individual).
+ */
+function legalFields(info) {
+  const l = info.legal || {};
+  const forms = info.legal_forms || {};
+  const isSociety = ['lda', 'unipessoal', 'sa'].includes(l.legal_form);
+  const amount = (v) => (v === null || v === undefined ? '' : money(v));
+  return `<label>Forma jurídica<select name="legal_form"><option value="">Escolha…</option>${Object.entries(forms).map(([k, v]) => `<option value="${esc(k)}" ${l.legal_form === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    <label>N.º de matrícula<input name="registry_no" value="${esc(l.registry_no || '')}" maxlength="40"></label>
+    <label class="wide">Conservatória do registo comercial<input name="registry_office" value="${esc(l.registry_office || '')}" maxlength="120" placeholder="Ex.: Praia (fica &quot;Conservatória do Registo Comercial da Praia&quot;)"></label>
+    <label>Capital social (ECV)<input name="capital" class="num" inputmode="decimal" value="${amount(l.capital)}" placeholder="${isSociety ? 'obrigatório' : ''}"></label>
+    <label>Capital realizado (ECV)<input name="capital_paid" class="num" inputmode="decimal" value="${amount(l.capital_paid)}" placeholder="igual ao capital social"><span class="small muted">Só se ainda houver entradas por realizar.</span></label>
+    <label class="wide">Nome do estabelecimento (empresário em nome individual)<input name="establishment" value="${esc(l.establishment || '')}" maxlength="120"></label>
+    <label>Em liquidação desde<input name="liquidation" type="date" value="${esc(l.liquidation || '')}"><span class="small muted">Acrescenta "Em liquidação" à firma em todos os documentos.</span></label>
+    <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="supervision" value="1" ${l.supervision ? 'checked' : ''}> Tem conselho fiscal, fiscal único ou auditor certificado</label>
+    ${(info.firma_warnings || []).map((w) => `<div class="alert warn small wide">${esc(w)}</div>`).join('')}
+    ${info.legal_missing?.length ? `<div class="alert warn small wide">Faltam nos documentos: ${esc(info.legal_missing.join(', '))}.</div>` : ''}
+    <div class="wide small muted">Nos documentos sai assim: <span id="identity-preview">${esc(info.identity || '')}</span></div>`;
+}
+
 async function company({ view }) {
   setCrumbs('Empresa e cópias');
   const info = await refreshInfo();
@@ -63,13 +114,16 @@ async function company({ view }) {
       <div class="card"><h2>Dados da empresa</h2><div class="form" id="f">
         <label class="wide">Nome<input name="name" value="${esc(info.name || '')}"></label>
         <label>NIF<input name="nif" class="mono" maxlength="9" value="${esc(info.nif || '')}"></label>
-        <label>Regime<select name="regime"><option value="contabilidade_organizada" ${info.regime === 'contabilidade_organizada' ? 'selected' : ''}>Contabilidade organizada</option><option value="rempe" ${info.regime === 'rempe' ? 'selected' : ''}>REMPE</option></select></label>
+        <div><span class="small muted">Regime fiscal</span><div><b>${esc(info.regime_info?.name || '')}</b>${info.regime_info?.category ? ` · ${esc(info.regime_info.categories[info.regime_info.category])}` : ''}${info.regime_info?.since ? ` <span class="small muted">desde ${fmtDate(info.regime_info.since)}</span>` : ''}</div>
+          <button type="button" class="link-btn" id="regime-btn" data-admin>Mudar de regime</button>${(info.regime_info?.history || []).some((h) => h.regime === 'rempe') ? ` · <a class="small" href="#/${cpath('teu')}">TEU e dados do REMPE</a>` : ''}</div>
         <label class="wide">Morada<input name="address" value="${esc(info.address || '')}"></label>
         <label>Cidade<input name="city" value="${esc(info.city || '')}"></label>
         <label>Telefone<input name="phone" value="${esc(info.phone || '')}"></label>
         <label>Email<input name="email" type="email" value="${esc(info.email || '')}"></label>
         <label class="wide">IBAN / NIB (aparece nas faturas)<input name="bank" value="${esc(info.bank || '')}"></label>
-        <label class="wide">Rodapé dos documentos de venda<input name="sales_footer" value="${esc(info.sales_footer || '')}" placeholder="Ex.: Capital social 1 000 000 ECV · Matrícula n.º …"></label>
+        <label class="wide">Rodapé dos documentos de venda<input name="sales_footer" value="${esc(info.sales_footer || '')}" placeholder="Ex.: horário, condições de venda, site"><span class="small muted">Texto livre. Os dados legais (capital, matrícula, conservatória) saem sozinhos, a partir de "Dados legais" abaixo.</span></label>
+        <h3 class="wide" style="margin:8px 0 0">Dados legais <span class="small muted">obrigatórios em faturas, cartas, recibos e emails</span></h3>
+        ${legalFields(info)}
         ${[['cash_account_default', 'Conta de caixa por omissão (numerário)', info.cash_defaults?.cash], ['bank_account_default', 'Conta bancária por omissão (transferências, cartões, cheques)', info.cash_defaults?.bank]].map(([n, l, v]) => {
           const ok = (info.cash_accounts || []).some((a) => a.code === v);
           return `<label>${l}<select name="${n}">${ok ? '' : `<option value="" selected>Escolha (${esc(v || '')} não é de movimento)</option>`}${(info.cash_accounts || []).map((a) => `<option value="${esc(a.code)}" ${a.code === v ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}</select><span class="small muted">Proposta nos recebimentos e pagamentos; pode escolher outra em cada documento.</span></label>`;
@@ -83,9 +137,10 @@ async function company({ view }) {
         <p class="small muted">Taxas legais e contas usadas nos lançamentos automáticos (retenções, câmbio, salários, IRPC). As taxas ficam em branco até as confirmar: a aplicação só as grava quando carrega em "Guardar parâmetros".</p>
         <div class="toolbar"><button id="fp-fill" data-admin title="Preenche os campos em branco com os valores publicados; reveja e guarde">Preencher com os valores publicados</button></div>
         <p class="small muted" id="fp-source" hidden></p>
-        <div class="form" id="fp">${Object.entries(fp).map(([k, p]) => {
+        <div class="form" id="fp">${Object.entries(fp).filter(([k]) => !/^(teu_|acc_teu)/.test(k) || (info.regime_info?.history || []).some((h) => h.regime === 'rempe')).map(([k, p]) => {
           if (p.type === 'rate') return `<label>${esc(p.label)} (%)<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? String(p.value / 100).replace('.', ',') : ''}" placeholder="por definir"></label>`;
           if (p.type === 'money') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="decimal" value="${p.value !== null ? money(p.value) : ''}" placeholder="por definir"></label>`;
+          if (p.type === 'count') return `<label>${esc(p.label)}<input name="${k}" class="num" inputmode="numeric" value="${p.value !== null ? p.value : ''}" placeholder="por definir"></label>`;
           if (p.type === 'table') return irpsTableEditor(k, p);
           return `<label>${esc(p.label)}<input name="${k}" class="mono" value="${esc(p.value || '')}" placeholder="${esc(p.default || '')}"></label>`;
         }).join('')}
@@ -113,28 +168,21 @@ async function company({ view }) {
     <div class="card"><h2>Registo de auditoria <span class="muted small">quem fez o quê nesta empresa</span></h2><div id="audit"><div class="loading">A carregar…</div></div></div>`;
   activityPanel(view.querySelector('#audit'), { compact: true }).catch((err) => toast(err, 'bad'));
   view.querySelector('#save').onclick = async () => {
-    try { await api.post('company.update', formData(view.querySelector('#f'))); resetSalesMeta(); resetPurchasesMeta(); toast('Dados guardados.', 'good'); await refreshInfo(); } catch (err) { toast(err, 'bad'); }
+    try {
+      const r = await api.post('company.update', formData(view.querySelector('#f')));
+      resetSalesMeta(); resetPurchasesMeta();
+      toast(r.warnings?.length ? `Dados guardados. Atenção: ${r.warnings.join(' ')}` : 'Dados guardados.', r.warnings?.length ? '' : 'good');
+      await refreshInfo();
+      company({ view });
+    } catch (err) { toast(err, 'bad'); }
   };
+  view.querySelector('#regime-btn').onclick = () => regimeDialog(info.regime_info, () => company({ view }));
   view.querySelector('#fp-save').onclick = async () => {
     try { await api.post('fiscal.save', fiscalFormData(view.querySelector('#fp'))); toast('Parâmetros fiscais guardados.', 'good'); company({ view }); } catch (err) { toast(err, 'bad'); }
   };
   view.querySelector('#fp-fill').onclick = async () => {
     const pub = await api.get('fiscal.published');
-    const form = view.querySelector('#fp');
-    const fill = (name, v) => { const i = form.querySelector(`[name="${name}"]`); if (i && !i.value.trim()) { i.value = v; i.classList.add('filled'); } };
-    fill('inps_employee_bp', String(pub.inps_employee_bp / 100).replace('.', ','));
-    fill('inps_employer_bp', String(pub.inps_employer_bp / 100).replace('.', ','));
-    fill('min_wage_cents', money(pub.min_wage_cents));
-    const rows = form.querySelectorAll('[data-irps-row]');
-    if (![...rows].some((tr) => [...tr.querySelectorAll('input')].some((i) => i.value.trim()))) {
-      pub.irps_table.brackets.forEach((b, n) => {
-        const tr = rows[n];
-        tr.querySelector('[data-f=upto]').value = b.upto_cents === null ? '' : money(b.upto_cents);
-        tr.querySelector('[data-f=rate]').value = String(b.rate_bp / 100).replace('.', ',');
-        tr.querySelector('[data-f=deduct]').value = money(b.deduct_cents);
-      });
-      form.querySelector('[data-f=min]').value = money(pub.irps_table.min_cents);
-    }
+    fillPublished(view.querySelector('#fp'), pub);
     const src = view.querySelector('#fp-source');
     src.hidden = false;
     src.textContent = `Valores preenchidos (ainda não gravados): ${pub.source}`;
@@ -269,6 +317,10 @@ async function irpcCard(box, fy, q = {}) {
   let p;
   try { p = await api.get('irpc.preview', { year: y, ...q }); } catch (err) { window.IdeiaBug?.notify(err); box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; return; }
   const open = fy && fy.status === 'aberto';
+  if (p.rempe) {
+    box.innerHTML = `<h2>Estimativa de IRPC · ${y}</h2><p class="muted">Em ${y} a empresa está no REMPE: não há IRPC. O Tributo Especial Unificado substitui o IRPC, o IVA e o INPS da entidade (art. 24.º da Lei n.º 70/VIII/2014).</p>`;
+    return;
+  }
   box.innerHTML = `<h2>Estimativa de IRPC · ${y}</h2>
     <p class="small muted">Resultado antes de impostos, mais acréscimos e menos deduções fiscais que indicar, multiplicado pela taxa definida em Parâmetros fiscais. Não calcula derrama, tributações autónomas, benefícios nem reporte de prejuízos: confirme com o contabilista.</p>
     ${p.posted ? `<div class="alert good">Estimativa lançada: <a href="#/${cpath('lancamento/' + p.posted.id)}">${esc(p.posted.journal)}/${p.posted.number}</a>. Para a refazer, estorne esse lançamento.</div>` : ''}
@@ -327,6 +379,7 @@ function ruleValue(r) {
   if (r.value === null || r.value === undefined) return '—';
   if (r.type === 'rate') return String(r.value / 100).replace('.', ',') + '%';
   if (r.type === 'money') return money(r.value) + ' CVE';
+  if (r.type === 'count') return String(r.value);
   if (r.type === 'table') return (r.value.brackets || []).map((b) => `${String(b.rate_bp / 100).replace('.', ',')}%${b.upto_cents === null ? '' : ' até ' + money(b.upto_cents)}`).join(' · ');
   return String(r.value);
 }
@@ -363,28 +416,54 @@ async function fiscalRulesCard(box, reload) {
   });
 }
 
-/** Editor da tabela de retenção de IRPS: escalões (até, taxa, parcela a abater) e mínimo de retenção. */
-function irpsTableEditor(k, p) {
-  const b = p.value?.brackets || [];
-  const row = (x = {}, n) => `<tr data-irps-row><td><input data-f="upto" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: até" placeholder="${n === 2 ? 'sem limite' : ''}" value="${x.upto_cents ? money(x.upto_cents) : ''}"></td>
-    <td><input data-f="rate" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: taxa %" value="${x.rate_bp !== undefined ? String(x.rate_bp / 100).replace('.', ',') : ''}"></td>
-    <td><input data-f="deduct" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: parcela a abater" value="${x.deduct_cents !== undefined ? money(x.deduct_cents) : ''}"></td></tr>`;
-  const n = Math.max(3, b.length);
-  return `<div class="wide" data-table="${k}"><span>${esc(p.label)}</span>
-    <table style="width:100%;table-layout:fixed"><thead><tr><th class="num">Rendimento mensal até</th><th class="num">Taxa (%)</th><th class="num">Parcela a abater</th></tr></thead>
-    <tbody>${Array.from({ length: n }, (_, i) => row(b[i], i)).join('')}</tbody></table>
-    <label>Mínimo de retenção<input data-f="min" class="num" inputmode="decimal" value="${p.value ? money(p.value.min_cents) : ''}" placeholder="por definir"></label>
-    <span class="small muted">Retenção = taxa × rendimento − parcela a abater. O último escalão fica sem limite. Tudo em branco = sem tabela.</span></div>`;
-}
 
-/** Dados do formulário dos parâmetros, com a tabela de IRPS em JSON. */
-function fiscalFormData(form) {
-  const out = formData(form);
-  form.querySelectorAll('[data-table]').forEach((t) => {
-    const brackets = [...t.querySelectorAll('[data-irps-row]')].map((tr) => ({ upto: tr.querySelector('[data-f=upto]').value, rate: tr.querySelector('[data-f=rate]').value, deduct: tr.querySelector('[data-f=deduct]').value }));
-    const min = t.querySelector('[data-f=min]').value;
-    const empty = !min.trim() && brackets.every((x) => !x.upto.trim() && !x.rate.trim() && !x.deduct.trim());
-    out[t.dataset.table] = empty ? '' : JSON.stringify({ brackets, min });
+
+/** Mudar de regime fiscal a partir de uma data (v0.17): contabilidade organizada ou REMPE. */
+function regimeDialog(ri, done) {
+  const hist = ri.history || [];
+  const exclusions = [
+    'capital do Estado ou de outras entidades públicas',
+    'capital de empresas que não são micro ou pequenas empresas, ou participação no capital dessas empresas',
+    'filial ou sucursal de empresa com sede no estrangeiro',
+    'atividade financeira, bancária ou parabancária',
+    'sócio com mais de 10% de outra empresa fora do REMPE, ou administrador de outra empresa com fins lucrativos',
+    'cooperativa, ou empresa licenciada no Centro Internacional de Negócios',
+  ];
+  const { el } = modal({
+    title: 'Regime fiscal',
+    body: `<p class="small muted">Os documentos, salários e apuramentos de cada data usam o regime em vigor nessa data. Mudar de regime não altera nada do que já foi feito.</p>
+      ${hist.length ? `<table class="small"><thead><tr><th>Desde</th><th>Regime</th></tr></thead><tbody>${hist.map((h) => `<tr><td>${h.since ? fmtDate(h.since) : 'o início'}</td><td>${esc(h.name)}${h.category ? ' · ' + esc(ri.categories[h.category]) : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="form" style="margin-top:10px">
+        <label>Novo regime<select name="regime">${Object.entries(ri.names).map(([k, v]) => `<option value="${k}" ${k !== ri.regime ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <label>A partir de<input type="date" name="from" value="${new Date().getFullYear()}-01-01"></label>
+        <label class="rempe-only">Categoria<select name="category">${Object.entries(ri.categories).map(([k, v]) => `<option value="${k}" ${k === ri.category ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <div class="wide rempe-only small"><p>No REMPE (Lei n.º 70/VIII/2014) as faturas não levam IVA e indicam "Tributo Especial Unificado", o IVA das compras não é dedutível e os salários não calculam o INPS da entidade. A empresa tem de estar certificada pela Pró-Empresa.</p>
+          <p class="muted">Ficam de fora do REMPE (art. 2.º, n.º 2) as empresas com:</p><ul>${exclusions.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+          <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="confirm" value="1"> Confirmo que nenhuma destas situações se aplica à empresa</label></div>
+        <p class="wide small muted organizada-only">Ao sair do REMPE a empresa fica pelo menos 5 anos em contabilidade organizada (art. 34.º). Reveja os códigos de IVA dos artigos e as taxas de INPS da entidade em Parâmetros fiscais.</p>
+      </div>`,
+    actions: [
+      { label: 'Cancelar' },
+      ...(hist.length > 1 ? [{ label: 'Desfazer a última mudança', onClick: async () => {
+        if (!(await confirmDialog('Desfazer a última mudança de regime?', 'A empresa volta ao regime anterior a partir dessa data.', 'Desfazer'))) return false;
+        await api.post('regime.undo', {}); toast('Mudança desfeita.', 'good'); await refreshInfo(); done();
+      } }] : []),
+      { label: 'Mudar de regime', primary: true, onClick: async (box) => {
+        const f = formData(box);
+        if (f.regime === 'rempe' && !f.confirm) throw new Error('Confirme que nenhuma das exclusões do REMPE se aplica à empresa.');
+        await api.post('regime.change', f);
+        resetSalesMeta(); resetPurchasesMeta();
+        toast('Regime alterado.', 'good');
+        await refreshInfo();
+        done();
+      } },
+    ],
   });
-  return out;
+  const sel = el.querySelector('[name=regime]');
+  const show = () => {
+    el.querySelectorAll('.rempe-only').forEach((x) => { x.hidden = sel.value !== 'rempe'; });
+    el.querySelectorAll('.organizada-only').forEach((x) => { x.hidden = sel.value === 'rempe'; });
+  };
+  sel.onchange = show;
+  show();
 }
