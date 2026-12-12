@@ -53,7 +53,18 @@ export function pct(v, digits = 1) {
 
 export function signClass(v) { return Number(v) < 0 ? 'neg' : ''; }
 
-export function today() { return new Date().toISOString().slice(0, 10); }
+/**
+ * Data de hoje (AAAA-MM-DD) na hora de Cabo Verde, a mesma do servidor (bootstrap.php). v0.23.1: antes era a data UTC,
+ * que entre as 23h e a meia-noite já é amanhã: a fatura nova vinha com data futura e era recusada.
+ */
+export function today() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Atlantic/Cape_Verde', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  } catch {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+}
 
 export function fmtDate(iso) {
   if (!iso) return '';

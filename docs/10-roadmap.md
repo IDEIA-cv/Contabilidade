@@ -245,6 +245,6 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.23.1 (testes do contabilista com duas empresas)
 
 - 56 cenários de um contabilista com uma empresa no REMPE e outra em contabilidade organizada, testados no código (`CenariosDoisRegimesTest`) e no browser (`cenarios-dois-regimes.mjs`). Ver [docs/09](09-testes.md).
-- Correções: fatura com o motivo 20 recusada depois de sair do REMPE; nota de débito com o cliente da fatura.
+- Correções: fatura com o motivo 20 recusada depois de sair do REMPE; nota de débito com o cliente da fatura; a data de hoje no browser passa a ser a de Cabo Verde (antes UTC: entre as 23h e a meia-noite a fatura nova vinha com data futura e era recusada).
 - Por decidir: fechar o exercício antes de 31/12 (hoje é aceite); APIs de gravação que substituem todos os campos (ficha do TEU, compras).
 

@@ -6,6 +6,7 @@
   "novidades": [
     "Depois de sair do REMPE, uma fatura com o motivo 20 (Tributo Especial Unificado) é recusada: a partir dessa data as faturas levam IVA",
     "A nota de débito fica com o cliente da fatura que corrige, como a nota de crédito (antes pedia para escolher o cliente)",
+    "Entre as 23h e a meia-noite, uma fatura nova já não vem com a data de amanhã (o browser usava a hora UTC em vez da de Cabo Verde)",
     "Novos testes com duas empresas na mesma instalação (REMPE e contabilidade organizada): 56 cenários, com 55 testes no código e 64 verificações no browser"
   ],
   "minima_correta": {},
