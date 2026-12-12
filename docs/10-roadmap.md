@@ -248,3 +248,6 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 - Correções: fatura com o motivo 20 recusada depois de sair do REMPE; nota de débito com o cliente da fatura; a data de hoje no browser passa a ser a de Cabo Verde (antes UTC: entre as 23h e a meia-noite a fatura nova vinha com data futura e era recusada).
 - Por decidir: fechar o exercício antes de 31/12 (hoje é aceite); APIs de gravação que substituem todos os campos (ficha do TEU, compras).
 
+## Feito — versão 0.23.2 (submenus do Pessoal)
+
+- O Pessoal deixa de ser uma entrada única no menu lateral: tem submenus (Trabalhadores e salários, Faltas e horas extra, Férias e 13.º mês, Mapa anual, Simulador de custo, Importar trabalhadores) e o menu de contexto no topo aparece em todos os seus ecrãs, incluindo o processamento de um mês. Os botões que levavam a esses ecrãs saíram da página do Pessoal.

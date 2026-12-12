@@ -50,7 +50,7 @@ const NAV = [
   { key: 'compras', label: 'Compras', items: [['compras', 'Faturas de fornecedores'], ['dividas-fornecedores', 'Dívidas a fornecedores'], ['pagamentos', 'Mapa de pagamentos']] },
   { key: 'efatura', label: 'Fatura eletrónica', items: [['efatura', 'Estado e envio'], ['efatura/recebidos', 'Documentos recebidos'], ['efatura/conferencia', 'Conferência do IVA'], ['efatura/configurar', 'Configuração'], ['efatura/documentacao', 'Documentação oficial']] },
   { key: 'contabilidade', label: 'Contabilidade', items: [['lancamentos', 'Lançamentos'], ['contas', 'Plano de contas'], ['terceiros', 'Clientes e fornecedores'], ['reconciliacao', 'Reconciliação bancária'], ['imobilizado', 'Imobilizado'], ['socios', 'Sócios, capital e lucros']] },
-  { key: 'pessoal', label: 'Pessoal', href: 'pessoal' },
+  { key: 'pessoal', label: 'Pessoal', items: [['pessoal', 'Trabalhadores e salários'], ['pessoal/faltas', 'Faltas e horas extra'], ['pessoal/ferias', 'Férias e 13.º mês'], ['pessoal/mapa-anual', 'Mapa anual'], ['pessoal/simulador', 'Simulador de custo'], ['pessoal/importar', 'Importar trabalhadores']] },
   { key: 'relatorios', label: 'Relatórios', items: [['relatorios/balancete', 'Balancete'], ['relatorios/razao', 'Extrato de conta'], ['relatorios/diario', 'Diário'], ['relatorios/balanco', 'Balanço'], ['relatorios/dr', 'Demonstração dos resultados'], ['iva', 'Apuramento do IVA'], ['teu', 'Apuramento do TEU']] },
   { key: 'estatisticas', label: 'Estatísticas', items: [['estatisticas/racios', 'Rácios financeiros'], ['estatisticas/vendas', 'Vendas e artigos'], ['estatisticas/compras', 'Compras'], ['estatisticas/prazos', 'Prazos de pagamento'], ['estatisticas/gastos', 'Estrutura de gastos'], ['estatisticas/terceiros', 'Clientes e fornecedores'], ['estatisticas/orcamento', 'Orçamento'], ['estatisticas/previsao', 'Previsão'], ['estatisticas/indicadores', 'Indicadores próprios'], ['estatisticas/relatorio', 'Relatório de atividade']] },
   { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['fecho-mes', 'Fecho do mês'], ['prestacao-contas', 'Prestação de contas'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias'], ['atividade', 'Histórico de atividade']] },
@@ -59,7 +59,11 @@ const NAV = [
 const everRempe = () => (state.info?.regime_info?.history || []).some((h) => h.regime === 'rempe');
 /** Sócios, capital e lucros: só para sociedades comerciais (ou enquanto a forma jurídica não estiver indicada). */
 const society = () => { const f = state.info?.legal?.legal_form || ''; return f === '' || ['lda', 'unipessoal', 'sa'].includes(f); };
-const visible = (items) => items.filter(([p]) => (p !== 'teu' || everRempe()) && (p !== 'socios' || society()));
+/** Importar trabalhadores: só administradores (o servidor também recusa aos outros). */
+const admin = () => !state.auth?.role || state.auth.role === 'admin';
+const visible = (items) => items.filter(([p]) => (p !== 'teu' || everRempe()) && (p !== 'socios' || society()) && (p !== 'pessoal/importar' || admin()));
+/** Ecrãs do Pessoal com entrada própria no menu; os restantes (processamento, trabalhador...) pertencem a "Trabalhadores e salários". */
+const PAYROLL_SUBS = ['faltas', 'ferias', 'mapa-anual', 'simulador', 'importar'];
 const icon = (k) => `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const openGroups = () => { try { return JSON.parse(localStorage.getItem('ideia.nav') || '[]'); } catch { return []; } };
 const saveGroups = (g) => { try { localStorage.setItem('ideia.nav', JSON.stringify(g)); } catch { /* sem armazenamento */ } };
@@ -68,6 +72,7 @@ function navActive(p, cur, full) {
   if (p.includes('?')) return full === p;
   if (p === 'artigos' && full.startsWith('artigos?tipos=')) return false;
   if (p === 'iva' && cur.startsWith('iva/codigos')) return false;
+  if (p === 'pessoal') return cur === 'pessoal' || (cur.startsWith('pessoal/') && !PAYROLL_SUBS.includes(cur.split('/')[1]));
   return cur === p || (cur.startsWith(p + '/') && p !== 'painel' && p !== 'efatura') || (p === 'lancamentos' && cur.startsWith('lancamento'));
 }
 
