@@ -76,7 +76,15 @@ for (const month of [1, 2, 3]) {
 
 // 1. Mapa anual a partir do Pessoal
 await goto(`${c}/pessoal`, '#new-run');
-await page.click('a[href*="pessoal/mapa-anual"]');
+// menu de contexto no topo: as entradas do Pessoal, com o ecrã aberto realçado (também nos ecrãs dentro do Pessoal)
+for (const [path, wait, label] of [['pessoal', '#new-run', 'Trabalhadores e salários'], ['pessoal/faltas', '.content h1', 'Faltas e horas extra'], ['pessoal/ferias', '.content h1', 'Férias e 13.º mês'], ['pessoal/simulador', '.content h1', 'Simulador de custo'], ['pessoal/importar', '.content h1', 'Importar trabalhadores'], [`pessoal/processamento/${runs[0]}`, '#tbl', 'Trabalhadores e salários']]) {
+  await goto(`${c}/${path}`, wait);
+  const ctx = page.locator('#ctx-nav');
+  const ok = await ctx.isVisible() && (await ctx.locator('a').count()) === 6 && (await ctx.locator('a.active').innerText()).trim() === label;
+  check(ok, `menu de contexto do Pessoal em ${path.replace(/\/\d+$/, '/…')} com "${label}" realçado`);
+}
+await goto(`${c}/pessoal`, '#new-run');
+await page.click('#ctx-nav a[href*="pessoal/mapa-anual"]');
 await page.waitForSelector('#annual');
 await page.waitForLoadState('networkidle');
 const row = (await page.locator('#annual tr', { hasText: 'Fábio Fase C' }).innerText()).replace(/\s+/g, ' ');

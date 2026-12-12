@@ -157,7 +157,7 @@ return [
         same(true, callApi('company.info', ['c' => $c])['data']['integrity_locked']);
         throws(fn() => Integrity::resolve($db, ['producer_ref' => 'RT-2026-01', 'producer_text' => 'Ficheiro alterado por um programa externo; dados conferidos.']), 'relatório técnico');
         $rep = json_decode(Integrity::report($db)->content, true);
-        same('0.24.0', $rep['programa']['versao']);
+        same(IDEIA_VERSION, $rep['programa']['versao']);
         same(1, count($rep['falhas']));
         check(isset($rep['falhas'][0]['stored'], $rep['falhas'][0]['computed'], $rep['empresa']['sha256']), 'hashes no relatório');
         throws(fn() => Integrity::resolve($db, ['producer_ref' => 'RT', 'producer_text' => 'curto']), 'referência');

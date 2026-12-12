@@ -248,9 +248,12 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 - Correções: fatura com o motivo 20 recusada depois de sair do REMPE; nota de débito com o cliente da fatura; a data de hoje no browser passa a ser a de Cabo Verde (antes UTC: entre as 23h e a meia-noite a fatura nova vinha com data futura e era recusada).
 - Por decidir: fechar o exercício antes de 31/12 (hoje é aceite); APIs de gravação que substituem todos os campos (ficha do TEU, compras).
 
-
 ## Feito — versão 0.24.0 (regime jurídico da fatura eletrónica, DL 79/2020)
 
 - Os 6 pontos da análise do DL 79/2020, com o esquema v23. Ver [e-Fatura](15-efatura.md#regime-jurídico-da-fatura-eletrónica-dl-792020-v024).
 - XML enviados, assinados e recebidos guardados sem alterações (art. 10.º e 11.º); empresa só de leitura com a integridade quebrada até ao relato técnico do produtor (art. 9.º); envio à e-Fatura ao emitir (art. 7.º); manifestação das notas de crédito (art. 8.º); documentação técnica por versão em `docs/tecnica/` (art. 9.º); dados a comunicar à DNRE (art. 13.º).
 - A confirmar na homologação: o caminho do XML assinado no Middleware (`/v1/dfe/xml/{IUD}`). Fica para quando um cliente precisar: vários estabelecimentos com séries próprias.
+
+## Feito — versão 0.24.1 (submenus do Pessoal)
+
+- O Pessoal deixa de ser uma entrada única no menu lateral: tem submenus (Trabalhadores e salários, Faltas e horas extra, Férias e 13.º mês, Mapa anual, Simulador de custo, Importar trabalhadores) e o menu de contexto no topo aparece em todos os seus ecrãs, incluindo o processamento de um mês. Os botões que levavam a esses ecrãs saíram da página do Pessoal.
