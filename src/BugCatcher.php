@@ -214,7 +214,9 @@ final class BugCatcher
         // memória guardada para o registo de um erro fatal por falta de memória (libertada no fim do processo)
         self::$reserve = str_repeat(' ', 65536);
         register_shutdown_function(static function (): void {
-            self::$reserve = null;
+            if (self::$reserve !== null) {
+                self::$reserve = null;
+            }
             $err = error_get_last();
             if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
                 if (str_starts_with((string) $err['message'], 'Allowed memory size')) {

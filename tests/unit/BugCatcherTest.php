@@ -195,6 +195,7 @@ return [
         $dir = sys_get_temp_dir() . '/ideia-bug-' . uniqid();
         mkdir($dir);
         $boot = var_export(IDEIA_ROOT . '/src/bootstrap.php', true);
+        $out = [];
         $cases = [
             'aviso' => "\$a = []; echo \$a['nao_existe'];",
             'excecao' => "throw new RuntimeException('rebentou');",
@@ -210,13 +211,15 @@ return [
                 . (ini_get('extension_dir') ? ' -d extension_dir=' . escapeshellarg((string) ini_get('extension_dir')) : '')
                 . ' -d display_errors=0 -d log_errors=0 ' . escapeshellarg($script) . ' 2>&1';
             putenv("IDEIA_DATA_DIR=$dir");
-            exec($cmd, $out);
+            $caseOut = [];
+            exec($cmd, $caseOut);
+            $out = array_merge($out, ["[$name]"], array_slice($caseOut, 0, 3));
             putenv('IDEIA_DATA_DIR');
         }
         $lines = is_file("$dir/erros/fila.jsonl") ? (file("$dir/erros/fila.jsonl", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
         check($lines !== [], 'nenhum erro na fila; saída do PHP: ' . implode(' | ', array_slice($out, 0, 5)));
         $classes = array_map(static fn($l) => json_decode($l, true)['exception']['class'], $lines);
-        same(['PHP Warning', 'RuntimeException', 'Error', 'PHP Fatal error'], $classes);
+        same(['PHP Warning', 'RuntimeException', 'Error', 'PHP Fatal error'], $classes, 'saída do PHP: ' . implode(' | ', $out) . ' · memory_limit ' . ini_get('memory_limit'));
         same('cli', json_decode($lines[1], true)['context']);
         array_map('unlink', glob("$dir/erros/{,.}[!.]*", GLOB_BRACE) ?: []);
         @rmdir("$dir/erros");

@@ -87,6 +87,8 @@ if (cap.subscribed !== cap.legal_capital) {
   const identity = (await api('company.info', { c: COMPANY })).data.identity;
   if (!identity.includes(`Capital social ${(cap.subscribed / 100).toLocaleString('pt-PT').replace(/\s|\u202f|\u00a0/g, ' ')}`) && !identity.includes('Capital social 3 000 000 ECV')) fail(`identidade depois de sincronizar: ${identity}`);
   else ok('dados legais com o capital da contabilidade');
+  // o ecrã redesenha-se depois de gravar: espera pelo cartão novo antes de ler os avisos
+  await partnersCard.locator('.alert.warn').first().waitFor({ timeout: 10000 }).catch(() => {});
   const w = await partnersCard.locator('.alert.warn').allInnerTexts();
   if (!w.some((x) => x.includes('diferente do capital social'))) fail(`sem aviso soma das quotas ≠ capital: ${w.join(' | ')}`); else ok('aviso: soma das quotas diferente do capital social');
 }
