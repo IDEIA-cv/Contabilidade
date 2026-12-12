@@ -29,7 +29,7 @@ return [
         same([1, 2], array_map('intval', array_column($db->all("SELECT number FROM entries WHERE journal = 'BCO' ORDER BY number"), 'number')));
         $chain = Ledger::verifyChain($db);
         check($chain['ok'] && $chain['count'] === 4, 'cadeia íntegra');
-        $db->run("UPDATE entry_lines SET debit_cents = debit_cents + 1 WHERE account = '624'");
+        outsideEdit($db, "UPDATE entry_lines SET debit_cents = debit_cents + 1 WHERE account = '624'");
         check(!Ledger::verifyChain($db)['ok'], 'adulteração detetada');
     },
     'lançamento validado é imutável e o estorno anula-o' => function () {

@@ -56,4 +56,29 @@ return [
         $t = Ledger::saveThirdParty($db, ['name' => 'Tipo errado', 'kind' => ['F']]);
         same('C', $t['kind']);
     },
+    'base de dados: lançamentos validados e documentos emitidos não mudam nem se apagam; o estorno e os estados continuam' => function () {
+        [$db, $cli, $prod] = salesSetup();
+        $e = Ledger::saveEntry($db, ['date' => '2025-03-15', 'journal' => 'BCO', 'description' => 'Depósito', 'validate' => true,
+            'lines' => [['account' => '121', 'debit' => '500'], ['account' => '51', 'credit' => '500']]]);
+        throws(fn() => $db->run("UPDATE entries SET description = 'x' WHERE id = ?", [$e['id']]), 'não pode ser alterado');
+        throws(fn() => $db->run('UPDATE entry_lines SET debit_cents = 1 WHERE entry_id = ?', [$e['id']]), 'não pode ser alterado');
+        throws(fn() => $db->run('DELETE FROM entry_lines WHERE entry_id = ?', [$e['id']]), 'não pode ser alterado');
+        throws(fn() => $db->run("INSERT INTO entry_lines(entry_id, line_no, account, debit_cents) VALUES(?, 9, '121', 1)", [$e['id']]), 'não pode ser alterado');
+        throws(fn() => $db->run('DELETE FROM entries WHERE id = ?', [$e['id']]), 'não pode ser apagado');
+        $rev = Ledger::reverseEntry($db, (int) $e['id'], '2025-03-16');
+        check((int) $rev['reverses'] === (int) $e['id'], 'o estorno liga os dois lançamentos');
+        $ft = Sales::save($db, ['type' => 'FT', 'date' => '2025-06-02', 'third_party' => $cli, 'lines' => [['item_id' => $prod['id'], 'qty' => '2']], 'issue' => true]);
+        throws(fn() => $db->run('UPDATE sales_docs SET total_cents = 1 WHERE id = ?', [$ft['id']]), 'Documento emitido');
+        throws(fn() => $db->run("UPDATE sales_doc_lines SET description = 'x' WHERE doc_id = ?", [$ft['id']]), 'Documento emitido');
+        throws(fn() => $db->run('DELETE FROM sales_docs WHERE id = ?', [$ft['id']]), 'não pode ser apagado');
+        $db->run("UPDATE sales_docs SET efatura_status = 'pendente' WHERE id = ?", [$ft['id']]); // estados continuam livres
+        Sales::cancel($db, (int) $ft['id'], 'Erro na quantidade');
+        same('anulado', $db->value('SELECT status FROM sales_docs WHERE id = ?', [$ft['id']]));
+        same(true, Ledger::verifyChain($db)['ok']);
+        // uma proteção tirada fora do programa volta ao abrir o ficheiro
+        $db->pdo->exec('DROP TRIGGER entries_validated_no_delete');
+        $again = new \Ideia\Db($db->path);
+        throws(fn() => $again->run('DELETE FROM entries WHERE id = ?', [$e['id']]), 'não pode ser apagado');
+        same(24, (int) $again->meta('schema_version'));
+    },
 ];

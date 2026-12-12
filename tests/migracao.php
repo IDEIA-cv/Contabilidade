@@ -33,6 +33,25 @@ if ($dir === '' || !is_dir($dir)) {
 }
 Config::override(['data_dir' => $dir, 'backup_dir' => $dir . '/backups']);
 
+/** Forma do esquema: tabela.coluna (tipo, NOT NULL), índices e gatilhos. */
+function schemaShape(Db $db): array
+{
+    $out = [];
+    foreach ($db->all("SELECT type, name, tbl_name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'") as $o) {
+        if ($o['type'] === 'table') {
+            $out["tabela {$o['name']}"] = 1;
+            foreach ($db->all("PRAGMA table_info(\"{$o['name']}\")") as $c) {
+                $out["coluna {$o['name']}.{$c['name']}"] = 1;
+            }
+        } elseif ($o['type'] === 'index') {
+            $out["índice {$o['name']}"] = 1;
+        } elseif ($o['type'] === 'trigger') {
+            $out["proteção {$o['name']}"] = 1;
+        }
+    }
+    return $out;
+}
+
 $fail = 0;
 $files = glob($dir . '/*.ideia') ?: [];
 if (!$files) {
@@ -103,6 +122,17 @@ foreach ($files as $file) {
                 }
             }
         }
+        // esquema igual ao de um ficheiro novo: as mesmas tabelas, colunas, índices e proteções (nada esquecido na migração)
+        $fresh = new Db(sys_get_temp_dir() . '/ideia-esquema-' . getmypid() . '.ideia', true);
+        foreach (array_diff_assoc(schemaShape($fresh), schemaShape($db)) as $k => $_) {
+            $problems[] = "esquema: falta {$k} (existe num ficheiro novo)";
+        }
+        foreach (array_diff_assoc(schemaShape($db), schemaShape($fresh)) as $k => $_) {
+            if (!str_starts_with($k, 'índice ') && !str_starts_with($k, 'coluna ')) { // índices e colunas antigas a mais não fazem mal
+                $problems[] = "esquema: {$k} não existe num ficheiro novo";
+            }
+        }
+        @unlink($fresh->path);
         if (($ic = (string) $db->value('PRAGMA integrity_check')) !== 'ok') {
             $problems[] = "integrity_check: $ic";
         }

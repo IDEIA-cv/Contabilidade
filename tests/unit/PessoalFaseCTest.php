@@ -60,7 +60,7 @@ return [
         same([0, 100000], [$k['diff'], $k['manual']]);
         // um lançamento do Pessoal alterado à mão (linha de 245 reduzida): diferença
         $entry = (int) $db->value("SELECT entry_id FROM payroll_runs WHERE year = 2025 AND month = 1");
-        $db->run("UPDATE entry_lines SET credit_cents = credit_cents - 500 WHERE entry_id = ? AND account = '245'", [$entry]);
+        outsideEdit($db, "UPDATE entry_lines SET credit_cents = credit_cents - 500 WHERE entry_id = ? AND account = '245'", [$entry]);
         same(-500, PayrollAnnual::annual($db, 2025)['check']['inps']['diff']);
         same([], PayrollAnnual::annual($db, 2024)['employees'], 'ano sem processamentos');
         throws(fn() => PayrollAnnual::annual($db, 1990), 'Ano inválido');
