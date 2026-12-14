@@ -174,8 +174,8 @@ return [
         $db = demoCompany();
         $c = cid($db);
         $id = (int) $db->value("SELECT id FROM entries WHERE description = 'Fatura FTE 1'");
-        $db->run("UPDATE entry_lines SET credit_cents = credit_cents + 100 WHERE entry_id = ? AND account = '721'", [$id]);
-        $db->run("UPDATE entry_lines SET debit_cents = debit_cents + 100 WHERE entry_id = ? AND account = '211'", [$id]);
+        outsideEdit($db, "UPDATE entry_lines SET credit_cents = credit_cents + 100 WHERE entry_id = ? AND account = '721'", [$id]);
+        outsideEdit($db, "UPDATE entry_lines SET debit_cents = debit_cents + 100 WHERE entry_id = ? AND account = '211'", [$id]);
         $db->setMeta('integrity_check', ''); // a próxima escrita verifica
         $r = callApi('entries.save', ['c' => $c], 'POST', ['date' => '2025-03-10', 'journal' => 'DIV', 'description' => 'x', 'lines' => []], XHR);
         check(!empty($r['locked']), 'a escrita seguinte encontra a falha e recusa');
@@ -186,13 +186,13 @@ return [
         same(true, Ledger::verifyChain($db)['ok'], 'falha aceite: a cadeia continua');
         Ledger::saveEntry($db, ['date' => '2025-03-15', 'journal' => 'BCO', 'description' => 'Depósito', 'validate' => true, 'lines' => [['account' => '121', 'debit' => '500'], ['account' => '51', 'credit' => '500']]]);
         same(true, Integrity::check($db)['ok'], 'lançamentos novos conferem');
-        $db->run("UPDATE entries SET description = 'mudado' WHERE description = 'Depósito'");
+        outsideEdit($db, "UPDATE entries SET description = 'mudado' WHERE description = 'Depósito'");
         check(!Integrity::check($db)['ok'] && Integrity::locked($db), 'alteração nova volta a bloquear');
     },
     'art. 9.º, n.º 2, c): documento de venda alterado e cópia restaurada com falhas ficam bloqueados' => function () {
         [$db, $cli, $prod] = salesSetup();
         $ft = Sales::save($db, ['type' => 'FT', 'date' => '2025-04-01', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id']]]]);
-        $db->run('UPDATE sales_doc_lines SET description = ? WHERE doc_id = ?', ['Outra coisa', $ft['id']]);
+        outsideEdit($db, 'UPDATE sales_doc_lines SET description = ? WHERE doc_id = ?', ['Outra coisa', $ft['id']]);
         $chk = Integrity::check($db);
         check(!$chk['ok'] && str_contains($chk['failures'][0]['message'], 'alterado depois de emitido'));
         same(1, count($chk['sales']['errors']));

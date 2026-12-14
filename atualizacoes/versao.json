@@ -1,10 +1,14 @@
 {
-  "versao": "0.24.1",
+  "versao": "0.25.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "O Pessoal passa a ter submenus, como as outras secções, com o menu de contexto no topo de todos os seus ecrãs.",
+  "resumo": "Revisão de qualidade de todo o programa e novas estatísticas do Pessoal.",
   "novidades": [
-    "Pessoal com submenus no menu lateral e no topo do ecrã: Trabalhadores e salários, Faltas e horas extra, Férias e 13.º mês, Mapa anual, Simulador de custo e Importar trabalhadores (só administradores)"
+    "Estatísticas → Pessoal: custo com pessoal por mês, efetivo, custo por função, absentismo, horas extra e quadro de pessoal",
+    "Ajuda \"?\" em todos os ecrãs, incluindo Empresas, Notificações, Atualizações, Sócios, Prestação de contas, Calendário e fichas de clientes",
+    "Lançamentos validados e documentos emitidos ficam também protegidos na própria base de dados",
+    "Corrigido: o motivo de contingência \"Outro motivo\" era comunicado à e-Fatura como \"4\"",
+    "Mensagens de erro mais claras nos dias de trabalho e no valor nominal das quotas"
   ],
   "minima_correta": {},
   "etapas_dias": 0

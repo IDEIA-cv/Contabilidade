@@ -41,13 +41,13 @@ final class Vat
             : ((($d[$k] ?? '') !== '') ? (int) round(((float) str_replace(',', '.', (string) $d[$k])) * 100) : $def);
         $rate = $kind === 'isento' ? 0 : $pct('rate', -1);
         if ($rate < 0 || $rate > 10000 || ($kind !== 'isento' && $rate === 0)) {
-            throw new UserError($kind === 'isento' ? 'Taxa inválida.' : 'Indique a taxa do IVA (maior do que zero; para operações sem IVA use o tipo isento).');
+            throw new UserError('Indique a taxa do IVA (maior do que zero; para operações sem IVA use o tipo isento).');
         }
         $deductible = $kind === 'dedutivel' ? $pct('deductible', 10000) : 10000;
         if ($deductible < 0 || $deductible > 10000) {
             throw new UserError('A percentagem dedutível tem de estar entre 0 e 100.');
         }
-        $reverse = $kind === 'dedutivel' && !empty($d['reverse_charge']) && $d['reverse_charge'] !== 'false' ? 1 : 0;
+        $reverse = $kind === 'dedutivel' && Input::flag($d['reverse_charge'] ?? null) ? 1 : 0;
         $account = null;
         if ($kind !== 'isento') {
             $account = preg_replace('/\D/', '', (string) ($d['account'] ?? '')) ?: ($kind === 'liquidado' ? '2433' : '2432');

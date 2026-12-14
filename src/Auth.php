@@ -283,7 +283,8 @@ final class Auth
             $username = $data['users'][0]['username']; // instalação antiga com uma só palavra-passe
         }
         $i = self::find($data, $username);
-        $fail = static function () use (&$data, $i, $username): never {
+        /** @return never (sem o tipo never, que só existe a partir do PHP 8.1) */
+        $fail = static function () use (&$data, $i, $username) {
             self::log('entrada.falhada', [], trim($username));
             if ($i !== null) {
                 $data['users'][$i]['failures'] = (int) ($data['users'][$i]['failures'] ?? 0) + 1;

@@ -103,7 +103,7 @@ final class Csv
         foreach ($header as $i => $h) {
             $key = self::normalizeHeader((string) $h);
             foreach (self::TEMPLATES[$type] as $wanted) {
-                if (in_array($key, self::ALIASES[$wanted] ?? [$wanted], true) && !in_array($wanted, $cols, true)) {
+                if (in_array($key, self::ALIASES[$wanted], true) && !in_array($wanted, $cols, true)) {
                     $cols[$i] = $wanted;
                     break;
                 }

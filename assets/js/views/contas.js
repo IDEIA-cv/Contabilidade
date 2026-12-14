@@ -49,7 +49,7 @@ export async function render({ view, query }) {
       <p class="small muted">Assinam as contas com a indicação da qualidade (art. 220.º). Ligue o gerente ao trabalhador do Pessoal para a remuneração dos órgãos sociais sair no relatório de gestão (art. 72.º, n.º 3, g)).</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Gerência"><table id="mt"><thead><tr><th>Nome</th><th>Qualidade</th><th>Desde</th><th>Até</th><th>Trabalhador no Pessoal</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${(d.managers.length ? d.managers : [{}]).map(mrow).join('')}</tbody></table></div>
-      <div class="toolbar" style="margin-top:8px"><button class="primary" id="save-m" data-admin>Guardar</button></div></div>
+      <div class="toolbar mt-8"><button class="primary" id="save-m" data-admin>Guardar</button></div></div>
     <div class="card"><h2>Textos de ${year}</h2>
       <div class="form" id="tf">
         ${group('anexo', keys('anexo'))}
@@ -58,7 +58,7 @@ export async function render({ view, query }) {
           ${signers.map((m) => `<label class="wide">Se ${esc(m.name)} não assinar, o motivo (fica escrito junto à assinatura, art. 71.º, n.º 3)<input data-absent="${esc(m.name)}" value="${esc(t.absent?.[m.name] || '')}" maxlength="200"></label>`).join('')}</div></fieldset>
         ${society ? group('ata', keys('ata')) : ''}
       </div>
-      <div class="toolbar" style="margin-top:12px"><button class="primary" id="save-t" data-admin>Guardar textos</button></div></div>`;
+      <div class="toolbar mt-12"><button class="primary" id="save-t" data-admin>Guardar textos</button></div></div>`;
 
   const reload = () => render({ view, query: { ...query, ano: year } });
   view.querySelector('#year').onchange = (e) => render({ view, query: { ...query, ano: e.target.value } });

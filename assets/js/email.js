@@ -33,18 +33,18 @@ export function sendByEmail({ to = '', subject, body, openPdf, missing = '', pla
   const m = modal({
     title,
     wide,
-    body: `${intro}<p class="small muted" style="margin-top:0">Não precisa de configurar nada: o programa prepara a mensagem e abre o seu programa de email (Outlook, Mail, Thunderbird…). Só tem de anexar o PDF.</p>
+    body: `${intro}<p class="small muted mt-0">Não precisa de configurar nada: o programa prepara a mensagem e abre o seu programa de email (Outlook, Mail, Thunderbird…). Só tem de anexar o PDF.</p>
       <div class="form">
         <label class="wide">Para<input name="to" type="email" multiple value="${esc(to)}" placeholder="${esc(placeholder)}" autocomplete="off"></label>
-        ${missing ? `<p class="small muted wide" style="margin:0">${missing}</p>` : ''}
+        ${missing ? `<p class="small muted wide m-0">${missing}</p>` : ''}
         <label class="wide">Assunto<input name="subject" value="${esc(subject)}"></label>
         <label class="wide">Mensagem<textarea name="body" rows="8">${esc(body)}</textarea></label>
       </div>
-      <ol class="steps" style="margin-top:12px">
+      <ol class="steps mt-12">
         <li id="st-pdf"><b>Guarde o PDF.</b> Na janela de impressão escolha <i>Guardar como PDF</i> e guarde-o (por exemplo, nas Transferências).
-          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-pdf">1. Guardar o PDF</button></div></li>
+          <div class="toolbar mt-4"><button class="primary" id="em-pdf">1. Guardar o PDF</button></div></li>
         <li id="st-mail"><b>Abra o email e anexe o PDF.</b> A mensagem abre já preenchida; arraste o PDF para ela ou use o clipe de anexar.
-          <div class="toolbar" style="margin-top:4px"><button class="primary" id="em-open">2. Abrir o email</button></div></li>
+          <div class="toolbar mt-4"><button class="primary" id="em-open">2. Abrir o email</button></div></li>
       </ol>
       <p class="small muted">Usa o email no navegador (Gmail, Outlook.com…)? <button class="link-btn" id="em-copy">Copiar a mensagem</button> e cole-a num email novo.</p>`,
     actions: [{ label: 'Fechar' }],

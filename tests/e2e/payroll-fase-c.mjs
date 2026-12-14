@@ -27,7 +27,6 @@ const c = `c/${COMPANY}`;
 let step = 0;
 const shot = async (name) => page.screenshot({ path: `${OUT}pessoal-c-${String(++step).padStart(2, '0')}-${name}.png`, fullPage: true });
 const check = (cond, msg) => { if (!cond) errors.push(`[falhou] ${msg}`); else console.log('ok', msg); };
-const text = async (sel) => (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim();
 const goto = async (hash, waitFor = '.content h1') => {
   await page.goto(`${BASE}/?r=${Date.now()}#/${hash}`);
   await page.waitForSelector(waitFor, { timeout: 10000 });

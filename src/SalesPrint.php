@@ -108,6 +108,7 @@ final class SalesPrint
             $notice .= '<p class=notice>Este documento não serve de fatura.</p>';
         }
         $logoHtml = $logo ? '<img class=logo src="' . $e($logo) . '" alt="">' : '';
+        [$bar, $script] = [PrintPage::bar(), PrintPage::script()];
         $hash = $d['hash'] ? substr($d['hash'], 0, 4) . substr($d['hash'], 10, 1) . substr($d['hash'], 20, 1) . substr($d['hash'], 30, 1) : '';
 
         return <<<HTML
@@ -155,8 +156,7 @@ final class SalesPrint
   @media (max-width: 700px) { .page { padding: 16px; margin: 8px; } header, .parties, .bottom { flex-direction: column; } .vat, .totals, .box { width: 100%; } .doc { text-align: left; } .lines { font-size: 11px; } }
 </style></head>
 <body>
-<div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>
-<script>if (/[?&]autoprint=1/.test(location.search)) addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+{$bar}
 <div class="page">
   $stamp
   <header>
@@ -177,6 +177,7 @@ final class SalesPrint
   $legal
   <footer><div>{$e($company['footer'])}{$e($company['bank'] ? ' · IBAN/NIB ' . $company['bank'] : '')}</div><div>{$e($hash ? $hash . ' · ' : '')}Processado por IDEIA Contabilidade</div></footer>
 </div>
+$script
 </body></html>
 HTML;
     }
@@ -219,6 +220,7 @@ HTML;
         $legal = Company::identityHtml($db);
         $bank = !$isSupplier && $db->meta('company_bank') ? '<p>Pagamento por transferência: IBAN/NIB ' . $e($db->meta('company_bank')) . '</p>' : '';
         $today = $dmy(date('Y-m-d'));
+        [$bar, $script] = [PrintPage::bar(), PrintPage::script()];
         return <<<HTML
 <!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><title>Extrato {$e($cu['name'])}</title>
@@ -245,7 +247,7 @@ HTML;
   .legal-id + footer { margin-top: 4px; }
   @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .bar { display: none; } }
 </style></head><body>
-<div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>
+{$bar}
 <div class="page">
   <header><div>$logoHtml<b>$company</b></div><div><h1>Extrato de conta corrente</h1><div style="text-align:right">{$dmy($from)} a {$dmy($to)}</div></div></header>
   <div class="box"><div><small>{$e($isSupplier ? 'FORNECEDOR' : 'CLIENTE')}</small><br><b>{$e($cu['name'])}</b><br>NIF {$e($cu['nif'] ?: '—')}<br>{$e(trim(($cu['address'] ?? '') . ' ' . ($cu['city'] ?? '')))}</div>
@@ -257,7 +259,7 @@ HTML;
   $bank
   $legal
   <footer>Extrato emitido em $today a partir da contabilidade (movimentos validados).{$e($isSupplier ? '' : ' Se já efetuou o pagamento, por favor ignore os valores em dívida.')} Processado por IDEIA Contabilidade.</footer>
-</div></body></html>
+</div>$script</body></html>
 HTML;
     }
 }

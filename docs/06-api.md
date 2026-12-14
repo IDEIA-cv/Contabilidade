@@ -275,6 +275,7 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `stats.top` | GET | `year`, `kind` (C/F), `limit` |
 | `stats.open` | GET | `year`, `kind` (C/F): saldos em aberto e antiguidade |
 | `stats.forecast` | GET | `year` |
+| `stats.payroll` | GET | `year`: estatísticas do Pessoal (custo, efetivo, função, absentismo, horas extra, quadro de pessoal), só processamentos lançados |
 | `stats.budget` | GET | `year`, `to?` |
 | `stats.budget_save` | POST | `year`, `account`, `months[12]` |
 | `stats.custom` | GET | `year`, `to?` |

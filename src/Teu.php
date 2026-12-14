@@ -69,7 +69,7 @@ final class Teu
             'certificate' => $cert !== '' ? mb_substr($cert, 0, 40) : null,
             'certificate_date' => $date('certificate_date', 'Data da certidão'),
             'constitution' => $date('constitution', 'Data de constituição'),
-            'start_reduction' => !empty($in['start_reduction']) && $in['start_reduction'] !== 'false' && $in['start_reduction'] !== '0' ? '1' : null,
+            'start_reduction' => Input::flag($in['start_reduction'] ?? null) ? '1' : null,
             'pos_from' => $date('pos_from', 'Adesão ao incentivo POS'),
         ];
         $warnings = [];

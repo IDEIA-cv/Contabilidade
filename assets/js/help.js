@@ -2,7 +2,7 @@
 // para que serve o ecrã, os passos habituais e os termos técnicos explicados em linguagem corrente.
 // O texto é estático (sem dados do utilizador), por isso não precisa de escape.
 
-const HELP = {
+export const HELP = {
   lancamentos: {
     title: 'Lançamentos',
     what: 'Lista todos os registos contabilísticos do exercício. Cada lançamento tem pelo menos duas linhas: o total a débito tem de ser igual ao total a crédito (partidas dobradas).',
@@ -299,7 +299,7 @@ const HELP = {
   },
   estatisticas: {
     title: 'Estatísticas',
-    what: 'Rácios financeiros, vendas por artigo e cliente, compras, prazos de pagamento, estrutura de gastos, orçamento, previsão do ano e um relatório de gestão para imprimir.',
+    what: 'Rácios financeiros, vendas por artigo e cliente, compras, prazos de pagamento, estrutura de gastos, orçamento, previsão do ano, pessoal (custo, efetivo, absentismo e horas extra) e um relatório de gestão para imprimir.',
     steps: [
       'Escolha o separador no topo. Os valores são do exercício escolhido no seletor do topo.',
       'Em Orçamento, carregue em "Orçamentar conta" para definir os valores por mês e comparar com o real.',
@@ -308,6 +308,7 @@ const HELP = {
     terms: [
       ['Liquidez geral', 'Ativo corrente ÷ passivo corrente. Acima de 1 a empresa tem com que pagar as dívidas de curto prazo.'],
       ['Prazo médio de recebimento', 'Dias que os clientes demoram, em média, a pagar as faturas.'],
+      ['Absentismo', 'Horas de ausência (sem contar férias) a dividir pelas horas de trabalho previstas nos meses processados.'],
     ],
   },
   avencas: {
@@ -348,11 +349,104 @@ const HELP = {
       ['Cópia encriptada', 'Ficheiro protegido com AES-256: sem a palavra-passe ninguém o consegue ler. Se a esquecer, a cópia não pode ser recuperada.'],
     ],
   },
+  empresas: {
+    title: 'Empresas',
+    what: 'Lista as empresas guardadas nesta pasta do programa. Cada empresa é um ficheiro próprio (.ideia) e os dados ficam no seu computador, sem nuvem.',
+    steps: [
+      'Clique numa empresa para a abrir. "Nova empresa" cria uma empresa vazia com o plano de contas SNCRF.',
+      '"Abrir cópia (.ideia)" recupera uma cópia de segurança ou traz uma empresa de outro computador.',
+      'Para levar o programa inteiro para outro computador, copie a pasta onde ele está.',
+    ],
+    terms: [
+      ['Ficheiro .ideia', 'O ficheiro com todos os dados de uma empresa: lançamentos, faturas, pessoal e anexos.'],
+    ],
+  },
+  notificacoes: {
+    title: 'Notificações',
+    what: 'Avisos do programa e da empresa aberta: prazos, cópias de segurança, atualizações e acontecimentos importantes. O número no sino mostra as que ainda não leu.',
+    steps: [
+      'Escolha o separador "Empresa" para os avisos da empresa aberta ou "Sistema" para os do programa.',
+      'Clique num aviso para ir ao ecrã onde se resolve. "Marcar todas como lidas" limpa o número do sino.',
+    ],
+    terms: [],
+  },
+  atualizacoes: {
+    title: 'Atualizações',
+    what: 'Mostra a versão instalada e se há uma versão nova. Antes de atualizar, o programa faz uma cópia de segurança de todas as empresas.',
+    steps: [
+      '"Verificar agora" procura uma versão nova (precisa de internet).',
+      '"Atualizar agora" instala já; "Atualizar quando fechar o programa" instala no fim do dia.',
+      'Se algo correr mal, "Voltar à versão anterior" repõe o programa como estava.',
+    ],
+    terms: [
+      ['Regras fiscais datadas', 'As taxas e tabelas (IVA, IRPS, INPS) mudam por lei; cada versão indica a data das regras que traz.'],
+    ],
+  },
+  socios: {
+    title: 'Sócios, capital e lucros',
+    what: 'Registo dos sócios e das quotas ou ações, do capital subscrito e realizado, e da aplicação do resultado do exercício (reserva legal, dividendos e resultados transitados).',
+    steps: [
+      'Registe cada sócio com o NIF e a quota. O sócio passa a existir também em Clientes e fornecedores, como parte relacionada.',
+      'Use "Subscrição", "Realização" ou "Incorporação de reservas" para lançar os movimentos de capital.',
+      'Depois de fechar o exercício, indique a reserva legal e os dividendos e clique em "Registar a aplicação e lançar".',
+    ],
+    terms: [
+      ['Reserva legal', 'Parte do lucro que a lei obriga a guardar na empresa (conta 551) até atingir o mínimo legal.'],
+      ['Capital por realizar', 'Capital que os sócios prometeram entrar mas ainda não pagaram (contas 261 e 262).'],
+      ['Dividendos', 'Lucro distribuído aos sócios (conta 264), na proporção das quotas ou ações.'],
+    ],
+  },
+  'prestacao-contas': {
+    title: 'Prestação de contas',
+    what: 'Prepara o pacote anual: relatório de gestão, Balanço, Demonstração dos resultados e Anexo, com a data e as assinaturas de quem responde pela empresa.',
+    steps: [
+      'Indique quem assina as contas (gerentes ou administradores) e a qualidade de cada um.',
+      'Preencha os textos do relatório e do Anexo. Os números vêm da contabilidade do exercício.',
+      'Clique em "Ver o pacote de contas" para imprimir ou guardar em PDF; "Ver a ata" prepara a ata da aprovação.',
+    ],
+    terms: [
+      ['Prazo', 'As contas aprovam-se nos 3 meses seguintes ao fim do exercício.'],
+    ],
+  },
+  atividade: {
+    title: 'Histórico de atividade',
+    what: 'Registo de quem fez o quê nesta empresa: lançamentos, faturas, alterações de dados, entradas no programa. Não pode ser apagado.',
+    steps: [
+      'Filtre por utilizador, por tipo de ação ou por datas; "Limpar filtros" volta a mostrar tudo.',
+      '"Excel" descarrega a lista filtrada.',
+    ],
+    terms: [],
+  },
+  calendario: {
+    title: 'Calendário e feriados',
+    what: 'Prazos fiscais e laborais dos próximos 45 dias (IVA, salários, INPS, IRPS, dividendos) e o que ficou por fazer. Em "Feriados" define os feriados oficiais e os dias de trabalho da empresa.',
+    steps: [
+      'Clique numa linha do calendário para ir ao ecrã onde a tarefa se resolve; quando fica feita desaparece.',
+      'Em Feriados, use "Preencher com os feriados nacionais sugeridos" e acrescente os feriados municipais.',
+      'Os dias de trabalho da empresa contam para as faltas e as férias do Pessoal.',
+    ],
+    terms: [
+      ['Prazo legal', 'Data-limite para pagar ou entregar uma declaração; se calhar num feriado ou fim de semana passa para o dia útil seguinte.'],
+    ],
+  },
+  cliente: {
+    title: 'Ficha do cliente ou fornecedor',
+    what: 'Conta corrente da entidade: documentos de venda ou compra, pagamentos e o saldo em dívida.',
+    steps: [
+      'No separador "Por pagar" veja as faturas em aberto e registe o recibo ou o pagamento.',
+      '"Enviar lembrete" prepara uma mensagem de cobrança com as faturas vencidas.',
+      'No separador "Extrato" escolha as datas e imprima ou exporte para Excel.',
+    ],
+    terms: [
+      ['Saldo', 'Diferença entre o que foi faturado e o que foi pago.'],
+    ],
+  },
 };
 
 /** Chave da ajuda para o ecrã atual (ex.: "relatorios/balanco"). */
 export function helpKey(section, params = []) {
   if (section === 'relatorios') return 'relatorios/' + (params[0] || 'balancete');
+  if (section === 'terceiro') return 'cliente';
   return section;
 }
 

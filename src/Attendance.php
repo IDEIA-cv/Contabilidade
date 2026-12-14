@@ -547,7 +547,7 @@ final class Attendance
             $out['warnings'][] = 'Há horas extra registadas sem acréscimo definido: preencha os acréscimos em Empresa e cópias → Parâmetros fiscais e carregue em "Atualizar taxas". Essas horas ainda não entraram.';
         }
         foreach (self::LEGAL_MIN as $key => $min) {
-            if ($groups && isset($labour[$key]) && $labour[$key] !== null && (int) $labour[$key] < $min) {
+            if ($groups && isset($labour[$key]) && (int) $labour[$key] < $min) {
                 $out['warnings'][] = 'O acréscimo "' . FiscalParams::DEFS[$key][0] . '" está abaixo do mínimo legal.';
             }
         }
@@ -652,7 +652,7 @@ final class Attendance
             if (!$k || empty($k['limit'])) {
                 continue;
             }
-            $amount = ($k['unit'] ?? 'uteis') === 'corridos'
+            $amount = $k['unit'] === 'corridos'
                 ? (int) round((strtotime($a['date_to'] . ' 12:00') - strtotime($a['date_from'] . ' 12:00')) / 86400) + 1
                 : (int) $a['workdays'];
             if (($k['scope'] ?? 'registo') === 'ano') {
@@ -667,7 +667,7 @@ final class Attendance
             $total = $p && $a['date_from'] === date('Y-m-d', strtotime($p['to'] . ' +1 day')) ? $p['total'] + $amount : $amount;
             $prev[$eid][$a['kind']] = ['to' => $a['date_to'], 'total' => $total];
             if ($total > $k['limit'] && $a['date_from'] >= $since) {
-                $unit = ($k['unit'] ?? 'uteis') === 'corridos' ? 'dias' : 'dias de trabalho';
+                $unit = $k['unit'] === 'corridos' ? 'dias' : 'dias de trabalho';
                 $add($eid, "{$k['label']} a " . date('d/m/Y', strtotime($a['date_from'])) . ": {$total} {$unit}, acima do limite de {$k['limit']} ({$k['article']}).");
             }
         }

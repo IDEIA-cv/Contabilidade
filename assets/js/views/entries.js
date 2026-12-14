@@ -27,7 +27,7 @@ async function list({ view, query }) {
         <label>Até<input type="date" name="to" value="${esc(f.to)}"></label>
       </div>
       <div id="pg-top"></div>
-      <div class="table-wrap" style="margin-top:12px"><table>
+      <div class="table-wrap mt-12"><table>
         <caption class="sr-only">Lista de lançamentos</caption>
         <thead><tr><th>Data</th><th>Diário / n.º</th><th>Documento</th><th>Descrição</th><th>Origem</th><th>Estado</th><th class="num">Total</th></tr></thead>
         <tbody id="rows"><tr><td colspan="7" class="loading">A carregar…</td></tr></tbody></table></div>
@@ -113,10 +113,10 @@ async function editor({ view, params, query }) {
     </div>
     <div class="card" id="att-card"><h2>Documentos anexos <span class="muted small">PDF, imagem, XML, Excel ou Word · até 10 MB</span></h2>
       <div id="att-list"></div>
-      <div class="toolbar no-print" style="margin-top:8px"><label class="btn">Anexar documento<input type="file" id="att-file" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.csv,.txt,.xlsx,.xls,.docx,.doc"></label>
+      <div class="toolbar no-print mt-8"><label class="btn">Anexar documento<input type="file" id="att-file" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.csv,.txt,.xlsx,.xls,.docx,.doc"></label>
         <span class="muted small">${readonly ? 'Pode acrescentar documentos a um lançamento validado, mas não retirá-los.' : 'Os documentos escolhidos antes de guardar são anexados quando gravar o lançamento.'}</span></div>
     </div>
-    <div class="toolbar no-print" style="justify-content:flex-end">
+    <div class="toolbar no-print justify-end">
       ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted" style="margin-right:auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger" data-admin>Estornar</button>'}<button data-print>Imprimir</button>`
         : `${id ? '<button id="delete" class="danger">Apagar rascunho</button>' : ''}<button id="save">Guardar rascunho</button><button class="primary" id="validate">Validar</button>`}
     </div>`;

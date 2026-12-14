@@ -3,10 +3,10 @@
 // ausência do tipo "Férias"; o saldo é sempre calculado (não se grava), com acertos para o saldo inicial e os dias pagos.
 import { api } from '../api.js';
 import { setCrumbs, cpath, state } from '../main.js';
-import { esc, money, fmtDate, toast, modal, confirmDialog, formData } from '../util.js';
+import { esc, money, fmtDate, toast, modal, confirmDialog, formData, bpText } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 
-const pct = (bp) => (Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + '%';
+const pct = bpText;
 const num = (v) => Number(v).toLocaleString('pt-PT', { maximumFractionDigits: 2 });
 const days = (v) => (Number(v) ? String(v) : '—');
 

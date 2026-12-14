@@ -504,7 +504,7 @@ final class Sales
 
             $lines = [];
             $settlements = [];
-            $isAdvance = in_array($type, ['FT', 'FR'], true) && !empty($d['is_advance']) && $d['is_advance'] !== 'false';
+            $isAdvance = in_array($type, ['FT', 'FR'], true) && Input::flag($d['is_advance'] ?? null);
             if ($id && !array_key_exists('is_advance', $d)) {
                 $isAdvance = (bool) $db->value('SELECT is_advance FROM sales_docs WHERE id = ?', [$id]);
             }
@@ -568,7 +568,7 @@ final class Sales
                 if ($w < 0 || $w > $total) {
                     throw new UserError('O valor retido pelo cliente não pode ser negativo nem maior do que o valor liquidado.');
                 }
-                $cash = ($d['cash_received'] ?? '') !== '' ? Money::toCents((string) $d['cash_received']) : (isset($d['cash_cents']) && $d['cash_cents'] !== null ? (int) $d['cash_cents'] : $total - $w);
+                $cash = ($d['cash_received'] ?? '') !== '' ? Money::toCents((string) $d['cash_received']) : (isset($d['cash_cents']) ? (int) $d['cash_cents'] : $total - $w);
                 if ($cash <= 0) {
                     throw new UserError('Indique o valor recebido.');
                 }
@@ -625,7 +625,7 @@ final class Sales
             foreach ($settlements as $s) {
                 $db->insert('sales_settlements', ['receipt_id' => $id] + $s);
             }
-            if (!empty($d['issue']) && $d['issue'] !== 'false') {
+            if (Input::flag($d['issue'] ?? null)) {
                 return self::issue($db, $id);
             }
             return self::get($db, $id);
@@ -805,7 +805,14 @@ final class Sales
     }
 
     /** Documentos emitidos neste pedido (para o envio automático à e-Fatura depois de gravados, Api::handle). */
-    public static array $issued = [];
+    private static array $issued = [];
+
+    /** Documentos emitidos desde a última chamada (e esquece-os): a API envia-os logo à e-Fatura. */
+    public static function takeIssued(): array
+    {
+        [$ids, self::$issued] = [self::$issued, []];
+        return $ids;
+    }
 
     /** Emite um rascunho: número seguinte da série, cadeia de hash e lançamento contabilístico. */
     public static function issue(Db $db, int $id): array
@@ -1312,7 +1319,7 @@ final class Sales
             $k = $d['third_party'] ?: 'cf';
             $by[$k] ??= ['third_party' => $d['third_party'], 'customer' => $d['customer'] ?: 'Consumidor final', 'nif' => $d['nif'], 'docs' => 0,
                 'open' => 0, 'a_vencer' => 0, 'd30' => 0, 'd60' => 0, 'd90' => 0, 'mais90' => 0, 'overdue' => 0, 'oldest_due' => null, 'max_days' => 0];
-            $r = &$by[$k];
+            $r = $by[$k];
             $v = (int) $d['open_cents'];
             $r['docs']++;
             $r['open'] += $v;
@@ -1323,7 +1330,7 @@ final class Sales
             $r['max_days'] = max($r['max_days'], $d['days_overdue']);
             $due = $d['due_date'] ?: $d['date'];
             $r['oldest_due'] = $r['oldest_due'] === null || $due < $r['oldest_due'] ? $due : $r['oldest_due'];
-            unset($r);
+            $by[$k] = $r;
         }
         $q = mb_strtolower(trim((string) ($f['q'] ?? '')));
         $rows = array_values(array_filter($by, static fn($r) => ($q === '' || str_contains(mb_strtolower($r['customer']), $q) || str_contains((string) $r['nif'], $q))

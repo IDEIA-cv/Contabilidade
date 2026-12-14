@@ -69,7 +69,7 @@ export function zip(files) {
   return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
-const xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); // eslint-disable-line no-control-regex -- caracteres de controlo não são XML válido
 
 function colName(i) {
   let s = '';
@@ -79,7 +79,7 @@ function colName(i) {
 
 /** "1 234,56" → 1234.56 ; "-50,00" → -50 ; "12,5%" → 0.125 ; texto não numérico → null */
 export function parseNumber(text) {
-  const t = text.replace(/[\s  ]/g, '');
+  const t = text.replace(/[\s\u00a0\u202f]/g, '');
   const m = t.match(/^(-|−)?(\d{1,3}(?:\.?\d{3})*|\d+)(?:,(\d+))?(%)?$/);
   if (!m) return null;
   let v = Number(m[2].replace(/\./g, '') + (m[3] ? '.' + m[3] : ''));

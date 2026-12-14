@@ -75,7 +75,7 @@ async function renderQueue(box, ov, ctx) {
             <td class="num">${money(r.total_cents)}</td>
             <td><span class="badge ${cls}">${esc(l)}</span>${late ? `<div class="small ${r.days > 7 ? 'neg' : 'muted'}">${r.days > 7 ? 'mais de 7 dias: fora do prazo de contingência' : 'em contingência (offline)'}</div>` : ''}</td>
             <td class="small">${esc(r.efatura_message || (r.iud ? '' : 'Sem IUD (emitido antes de ativar a e-Fatura)'))}</td>
-            <td style="white-space:nowrap">${r.iud ? `<button data-check="${r.id}">Verificar</button> <a class="btn" href="${api.href('efatura.xml', { id: r.id })}">XML</a>` : ''}</td></tr>`;
+            <td class="nowrap">${r.iud ? `<button data-check="${r.id}">Verificar</button> <a class="btn" href="${api.href('efatura.xml', { id: r.id })}">XML</a>` : ''}</td></tr>`;
         }).join('') || '<tr><td colspan="8" class="empty">Não há documentos com este filtro.</td></tr>'}</tbody></table></div>
       <div id="out"></div>
     </div>`;
@@ -134,24 +134,24 @@ function renderSettings(box, ov, ctx) {
     ${readinessHtml(ov)}
     <form class="card" id="cfg"><h2>Emissor</h2>
       <div class="form">
-        <label style="flex-direction:row;align-items:center;gap:8px" class="wide"><input type="checkbox" name="enabled" ${s.enabled === '1' ? 'checked' : ''}> Ativar a e-Fatura nesta empresa (os documentos fiscais passam a ter IUD e código QR)</label>
+        <label class="wide row-center"><input type="checkbox" name="enabled" ${s.enabled === '1' ? 'checked' : ''}> Ativar a e-Fatura nesta empresa (os documentos fiscais passam a ter IUD e código QR)</label>
         <label>Comunicar documentos a partir de<input type="date" name="since" value="${esc(s.since)}"><span class="small muted">data da adesão; os anteriores não são comunicados</span></label>
         <label>Repositório<select name="repo">${opt(ov.repositories, s.repo)}</select><span class="small muted">use Teste ou Homologação até a DNRE autorizar a produção</span></label>
         <label>LED (lógica de emissão)<input name="led" class="mono" inputmode="numeric" maxlength="5" value="${esc(s.led)}" placeholder="ex.: 1"><span class="small muted">registado na Plataforma Eletrónica</span></label>
         <label>Código do software<input name="software_code" class="mono" maxlength="10" value="${esc(s.software_code)}" placeholder="atribuído pela DNRE"><span class="small muted">até 10 letras ou algarismos</span></label>
         <label>NIF do transmissor<input name="transmitter_nif" class="mono" inputmode="numeric" maxlength="9" value="${esc(s.transmitter_nif)}" placeholder="vazio = NIF da empresa"><span class="small muted">só se outra entidade transmite por si (ex.: contabilista)</span></label>
         <label>Motivo de contingência por omissão<select name="contingency_reason">${opt(ov.contingency_reasons, s.contingency_reason)}</select><span class="small muted">usado quando um documento é enviado mais de 24 h depois de emitido</span></label>
-        <label style="flex-direction:row;align-items:center;gap:8px" class="wide"><input type="checkbox" name="auto_send" ${s.auto_send !== '0' ? 'checked' : ''}> Enviar cada documento à e-Fatura logo ao emitir (recomendado: a lei pede a autorização antes de entregar o documento ao cliente; sem ligação fica em contingência)</label>
+        <label class="wide row-center"><input type="checkbox" name="auto_send" ${s.auto_send !== '0' ? 'checked' : ''}> Enviar cada documento à e-Fatura logo ao emitir (recomendado: a lei pede a autorização antes de entregar o documento ao cliente; sem ligação fica em contingência)</label>
       </div>
       <h2 style="margin-top:20px">Ligação ao Middleware da e-Fatura</h2>
       <p class="small muted">O Middleware é a aplicação da DNRE instalada no seu computador. Assina os documentos com os certificados da Plataforma Eletrónica e envia-os à e-Fatura. Esta aplicação gera o XML, valida-o com o XSD oficial e entrega-o ao Middleware.</p>
       <div class="form">
         <label class="wide">Endereço do Middleware<input name="mw_url" class="mono" value="${esc(s.mw_url)}" placeholder="https://localhost:3443"></label>
         <label class="wide">Chave de transmissor (transmitter-key)<input name="mw_key" class="mono" type="password" autocomplete="off" value="" placeholder="${s.mw_key_set ? 'guardada (escreva para substituir)' : '64 caracteres, gerada no Middleware'}"></label>
-        <label style="flex-direction:row;align-items:center;gap:8px" class="wide"><input type="checkbox" name="mw_verify" ${s.mw_verify === '1' ? 'checked' : ''}> Verificar o certificado HTTPS do Middleware (desligue se o Middleware usa o certificado autoassinado de origem)</label>
-        ${s.mw_key_set ? '<label style="flex-direction:row;align-items:center;gap:8px" class="wide"><input type="checkbox" name="mw_key_clear"> Apagar a chave guardada</label>' : ''}
+        <label class="wide row-center"><input type="checkbox" name="mw_verify" ${s.mw_verify === '1' ? 'checked' : ''}> Verificar o certificado HTTPS do Middleware (desligue se o Middleware usa o certificado autoassinado de origem)</label>
+        ${s.mw_key_set ? '<label class="wide row-center"><input type="checkbox" name="mw_key_clear"> Apagar a chave guardada</label>' : ''}
       </div>
-      <div class="toolbar" style="margin-top:12px"><button class="primary" type="submit" data-admin>Guardar configuração</button><button type="button" id="test">Testar ligação ao Middleware</button></div>
+      <div class="toolbar mt-12"><button class="primary" type="submit" data-admin>Guardar configuração</button><button type="button" id="test">Testar ligação ao Middleware</button></div>
       <div id="test-out"></div>
     </form>
     <div class="card" id="comm"><h2>Comunicação à DNRE: estabelecimento e programa</h2>
@@ -243,10 +243,10 @@ function renderReceived(box) {
         A aplicação cria as faturas de fornecedores, despesas pagas e notas de crédito correspondentes, com o fornecedor (criado se não existir), as linhas e o IVA. Recibos e guias são ignorados.</p>
       <div class="form">
         <label class="wide">Ficheiro XML ou ZIP<input type="file" id="rec-file" accept=".xml,.zip"></label>
-        <label class="wide" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="rec-register"> Registar logo na contabilidade quando o fornecedor já tem uma conta de gastos habitual (os restantes ficam em rascunho para escolher a conta)</label>
+        <label class="wide row-center"><input type="checkbox" id="rec-register"> Registar logo na contabilidade quando o fornecedor já tem uma conta de gastos habitual (os restantes ficam em rascunho para escolher a conta)</label>
       </div>
-      <div class="toolbar" style="margin-top:10px"><button class="primary" id="rec-preview">Analisar ficheiro</button></div>
-      <div id="rec-out" style="margin-top:12px"></div></div>`;
+      <div class="toolbar mt-10"><button class="primary" id="rec-preview">Analisar ficheiro</button></div>
+      <div id="rec-out" class="mt-12"></div></div>`;
   const out = box.querySelector('#rec-out');
   box.querySelector('#rec-preview').onclick = async () => {
     const f = box.querySelector('#rec-file').files[0];
@@ -256,7 +256,7 @@ function renderReceived(box) {
       const p = await api.upload('efatura.received_preview', f);
       const c = p.counts;
       out.innerHTML = `<p><b>${c.novo}</b> a importar · ${c.duplicado} já existem · ${c.ignorado} ignorados · ${c.erro} com erro</p>${receivedTable(p.rows)}
-        <div class="toolbar" style="margin-top:10px"><button class="primary" id="rec-import" ${c.novo ? '' : 'disabled'}>Importar ${c.novo} documento(s)</button></div>`;
+        <div class="toolbar mt-10"><button class="primary" id="rec-import" ${c.novo ? '' : 'disabled'}>Importar ${c.novo} documento(s)</button></div>`;
       out.querySelector('#rec-import').onclick = async (e) => {
         e.target.disabled = true;
         try {

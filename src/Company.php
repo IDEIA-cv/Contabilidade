@@ -41,6 +41,101 @@ final class Company
         'supervision' => 'company_supervision',
     ];
 
+    /** Dados da empresa aberta para o browser (cabeçalho, documentos, dados legais). Faz a cópia automática do dia. */
+    public static function info(Db $db): array
+    {
+        Companies::autoBackup(basename($db->path, '.ideia'));
+        if (Regime::isRempe($db) && !Updates::locked()) {
+            Regime::ensureCodes($db); // empresas REMPE criadas antes da v0.17 ganham o código TEU
+        }
+        return [
+            'id' => basename($db->path, '.ideia'),
+            'name' => $db->meta('company_name'),
+            'nif' => $db->meta('company_nif'),
+            'address' => $db->meta('company_address'),
+            'city' => $db->meta('company_city'),
+            'regime' => Regime::at($db),
+            'regime_info' => Regime::info($db),
+            'integrity_locked' => Integrity::locked($db),
+            // caminho do ficheiro só no próprio computador (no servidor não se revelam pastas)
+            'path' => Server::exposeDetails() ? $db->path : null,
+            'allow_remote' => (bool) Config::get('allow_remote', false),
+            'years' => Ledger::fiscalYears($db),
+            'journals' => Ledger::journals($db),
+            'vat_codes' => Ledger::vatCodes($db),
+            'drafts' => (int) $db->value("SELECT COUNT(*) FROM entries WHERE status = 'rascunho'"),
+            'phone' => $db->meta('company_phone'),
+            'email' => $db->meta('company_email'),
+            'bank' => $db->meta('company_bank'),
+            'sales_footer' => $db->meta('sales_footer'),
+            'cash_defaults' => Sales::cashDefaults($db),
+            'cash_accounts' => Sales::treasuryAccounts($db),
+            'logo' => $db->meta('company_logo'),
+            'sales_drafts' => (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'rascunho'"),
+            // v0.16: dados legais e menções obrigatórias (art. 169.º do CSC, art. 15.º do Código Comercial)
+            'legal' => self::legal($db),
+            'legal_forms' => self::LEGAL_FORMS,
+            'identity' => self::identityText($db),
+            'legal_missing' => self::missing($db),
+            'firma_warnings' => self::firmaWarnings((string) $db->meta('company_name'), (string) ($db->meta('company_legal_form') ?? '')),
+            'annual_accounts' => self::annualAccounts($db),
+        ];
+    }
+
+    /** Grava os dados da empresa e os dados legais numa transação; devolve os avisos da firma e as menções em falta. */
+    public static function update(Db $db, array $in): array
+    {
+        $nif = preg_replace('/\D/', '', (string) ($in['nif'] ?? '')) ?? '';
+        if ($nif !== '' && strlen($nif) !== 9) {
+            throw new UserError('O NIF deve ter 9 dígitos.');
+        }
+        if (trim((string) ($in['name'] ?? '')) === '') {
+            throw new UserError('Indique o nome da empresa.');
+        }
+        $warnings = $db->transaction(static function () use ($db, $in, $nif): array {
+            foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city',
+                'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
+                if (isset($in[$k])) {
+                    $db->setMeta($meta, trim((string) $in[$k]));
+                }
+            }
+            foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
+                if (!isset($in[$k])) {
+                    continue;
+                }
+                $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
+                if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
+                    throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
+                }
+                $db->setMeta($meta, $acc !== '' ? $acc : null);
+            }
+            $db->setMeta('company_nif', $nif);
+            $warnings = self::saveLegal($db, $in);
+            $db->audit('empresa.alterada', []);
+            return $warnings;
+        });
+        return ['ok' => true, 'warnings' => $warnings, 'missing' => self::missing($db)];
+    }
+
+    /** Logótipo (PNG, JPG ou WEBP até 300 KB), guardado no ficheiro da empresa; null tira-o. */
+    public static function setLogo(Db $db, ?string $content, string $name): bool
+    {
+        if ($content === null) {
+            $db->setMeta('company_logo', null);
+            return true;
+        }
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($content) ?: '';
+        if (!in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            throw new UserError('O logótipo tem de ser uma imagem PNG, JPG ou WEBP.');
+        }
+        if (strlen($content) > 300 * 1024) {
+            throw new UserError('O logótipo tem de ter menos de 300 KB.');
+        }
+        $db->setMeta('company_logo', 'data:' . $mime . ';base64,' . base64_encode($content));
+        $db->audit('empresa.logotipo', ['file' => $name]);
+        return true;
+    }
+
     public static function isSociety(?string $form): bool
     {
         return in_array($form, ['lda', 'unipessoal', 'sa'], true);

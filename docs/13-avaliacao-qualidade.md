@@ -1,5 +1,78 @@
 # 13. Avaliação de qualidade
 
+## Projeto e módulos até 9,5 (v0.25.0, 12/12/2026)
+
+Pedido do responsável do projeto: avaliar o projeto por categorias e depois cada módulo, atribuir uma nota (0 a 10) e corrigir em iterações até todas as categorias e todos os módulos terem pelo menos 9,5.
+
+**Como foi avaliado.** Base: `develop` com a v0.24.1. Em cada iteração:
+
+- **Testes unitários** (`php tests/run.php`) com cobertura por ficheiro (`tests/quality/coverage.php`, pcov) e em PHP 8.0 e 8.4 na CI.
+- **Análise estática:** PHPStan nível 6 com a sintaxe de PHP 8.0 e ESLint 9 no JavaScript.
+- **Fuzz da API** (`tests/quality/api-fuzz.php`): as 279 ações × 6 tipos de dados maus × GET e POST (3 348 pedidos).
+- **Percurso de ecrãs** (`tests/quality/crawl.mjs`): 66 ecrãs (menu, formulários, fichas e detalhe) com axe-core (WCAG 2 A/AA, tema claro e escuro), transbordo a 390 px, erros na consola, respostas 5xx e ecrãs sem ajuda; o mesmo com uma empresa de nomes maliciosos (XSS).
+- **Casos-limite por módulo** (`tests/quality/edge-probe.php`): 81 casos em 13 módulos que têm de ser recusados com mensagem clara.
+- **Integridade da base de dados:** `PRAGMA integrity_check`, chaves estrangeiras, colunas de ligação sem índice; migração de 30 versões antigas (`tests/migracao.sh`) com o esquema final igual ao de um ficheiro novo.
+- **Desempenho:** `tools/bench.php` com 50 000 lançamentos.
+- **Testes no browser:** os 15 percursos e2e (fumo, avenças, qualidade, regras fiscais, Pessoal A/B1/B2/C, sociedades, sócios, prestação de contas, REMPE, cenários dos dois regimes, fatura eletrónica, acesso ao Pessoal).
+
+**Escala** (a mesma da v0.11.2): regras certas, nenhum erro interno, testes, facilidade de uso e acessibilidade. As validações que dependem de terceiros não baixam a nota e ficam na coluna "Validação externa". Ficam de fora os pontos que o responsável deixou para depois (N7, N8, H11, E1, textos do art. 65.º).
+
+### Categorias
+
+| Categoria | Antes | Depois | O que mudou |
+|---|---|---|---|
+| Arquitetura | 8,5 | 9,5 | Lógica da empresa saiu da API para `Company`; páginas para imprimir com `PrintPage` (um só script); `Input::flag` substitui 14 leituras diferentes de interruptores; documento emitido passa por `Sales::takeIssued()` em vez de uma variável pública; cada ecrã desenha numa caixa própria. Fica: a API é um único `switch` grande (por decisão de manter o projeto sem dependências) |
+| Segurança | 9,0 | 9,6 | Páginas para imprimir sem `onclick` nem script livre (a CSP passa a ter só o hash do script); listas e anos absurdos recusados (`Pedido com dados inválidos`, `Ano inválido`); caminho do ficheiro só visível em modo local; percurso XSS sem nada interpretado |
+| Integridade da base de dados | 8,5 | 9,7 | Esquema v24: a base de dados recusa alterar ou apagar lançamentos validados e documentos emitidos; 12 índices em chaves estrangeiras; proteções recriadas ao abrir; migração confere tabelas, colunas, índices e gatilhos com um ficheiro novo |
+| Testes | 9,0 | 9,6 | 295 → 302 testes; cobertura 86,1% → 89,6% (API 55,8% → 90,4%); CI com PHP 8.0 e 8.4, cobertura mínima 88%, percurso de ecrãs, XSS e fuzz |
+| Robustez (sem erros internos) | 8,5 | 9,7 | Fuzz: 1 erro 500 e 29 avisos do PHP → 0; 81 casos-limite sem resultado errado; ecrã lento já não tapa o seguinte; erro fatal por falta de memória registado também em PHP 8.0 |
+| Consistência do frontend | 9,0 | 9,5 | 108 estilos inline passaram a classes (192 → 84, os restantes são valores calculados); rótulos de IVA e percentagens pela mesma função; ajuda "?" em todos os ecrãs |
+| Acessibilidade | 9,0 | 9,7 | 66 ecrãs com axe sem violações (claro e escuro); tabelas com scroll acessíveis pelo teclado; cabeçalhos de ações com texto para leitores de ecrã; 0 transbordos a 390 px (também com nomes enormes) |
+| Código morto | 9,0 | 9,7 | Removidas 2 ações da API sem uso, funções e variáveis sem uso no PHP e no JavaScript (PHPStan e ESLint sem avisos) |
+| Análise estática | 8,5 | 9,8 | PHPStan nível 6: ~30 → 0 erros; ESLint: 5 → 0 erros |
+| Desempenho | 9,5 | 9,5 | Com 50 000 lançamentos tudo abaixo de 420 ms exceto o SAF-T (1,3 a 1,6 s para um XML de 69 MB, limitado pela escrita do XML) |
+| Documentação | 8,5 | 9,6 | Arquitetura com todas as classes, modelo de dados com a v24, API, estatísticas, testes com as ferramentas de qualidade, documentação técnica v0.25.0; guia técnico e guia do utilizador em PDF |
+| Portabilidade | 9,5 | 9,7 | O código usava `never` (PHP 8.1) apesar de declarar PHP 8.0: corrigido e testado na CI com PHP 8.0 |
+
+### Módulos
+
+| Módulo | Antes | Depois | Encontrado e corrigido | Validação externa |
+|---|---|---|---|---|
+| Lançamentos e diário | 9,3 | 9,7 | Validados protegidos na base de dados; diário transbordava a 390 px com nomes longos | Contabilista OPACC |
+| Plano de contas | 9,5 | 9,6 | — | |
+| Clientes e fornecedores | 8,8 | 9,6 | Terceiro sem tipo dava erro interno; ficha sem ajuda | |
+| Vendas | 9,3 | 9,6 | Emitidos protegidos na base de dados; impressão sem script livre | Homologação e-Fatura |
+| Avenças e lembretes | 9,5 | 9,6 | Carta de cobrança sem script livre | |
+| Compras | 9,5 | 9,6 | Rótulos de IVA uniformes | Ficheiros reais de fornecedores |
+| Fatura eletrónica | 8,9 | 9,6 | Motivo de contingência "Outro motivo" (0) ia como 4; 2 ações sem uso removidas | Homologação DNRE |
+| Reconciliação bancária | 9,2 | 9,6 | Transbordo a 390 px com nomes longos | Extratos reais dos bancos |
+| Imobilizado | 9,5 | 9,6 | — | |
+| Pessoal | 9,2 | 9,7 | Recibos, mapa anual e declaração sem script livre; interruptores lidos da mesma forma; estatísticas novas | Contabilista OPACC |
+| Relatórios | 9,3 | 9,6 | Pacote de contas sem script livre; diário a 390 px | |
+| IVA | 9,5 | 9,6 | — | |
+| TEU / REMPE | 9,5 | 9,6 | — | |
+| Sócios e prestação de contas | 9,0 | 9,6 | Sem ajuda; mensagem de quota negativa pouco clara | |
+| Importação e exportação | 9,4 | 9,6 | — | XSD do SAF-T da DNRE; ficheiros Primavera/PHC |
+| Exercícios e fecho do mês | 9,5 | 9,6 | — | |
+| Empresa e cópias | 9,0 | 9,6 | Tabela com cabeçalho vazio (acessibilidade); lógica na API; caminho exposto em servidor | |
+| Utilizadores e segurança | 9,5 | 9,6 | — | |
+| Painel e estatísticas | 9,0 | 9,7 | Região com scroll sem acesso pelo teclado; transbordo em Vendas a 390 px; faltavam as estatísticas do Pessoal | |
+| Notificações e atualizações | 8,9 | 9,5 | Sem ajuda; ações da API sem teste dentro do processo | Assinatura do pacote |
+| Envio de erros | 9,2 | 9,6 | Erro fatal por falta de memória perdia-se em PHP 8.0 | |
+| Portátil | 9,4 | 9,6 | Lançador com `never` (PHP 8.1) | Assinatura dos executáveis |
+| Calendário e feriados | 9,1 | 9,6 | Sem ajuda; dia da semana inválido com mensagem errada | |
+| Interface e navegação | 9,0 | 9,6 | Ecrã antigo podia tapar o novo ao mudar depressa; estilos inline | |
+
+### Estatísticas do Pessoal
+
+A área de Estatísticas não tinha nada do Pessoal (só a conta 63 dentro de "Estrutura de gastos"). Foi acrescentado o separador **Pessoal** (ver [Estatísticas](08-estatisticas.md#pessoal-statspayroll-ideiapayrollstats-v025)). A demonstração pode ser criada com `php tools/seed-demo.php <pasta> --pessoal` para ter 8 trabalhadores e 10 meses processados.
+
+### Limites conhecidos
+
+- `Updates.php` tem 47% das linhas cobertas pelos testes unitários: o resto (descarregar e trocar a versão) é testado no browser por `tests/e2e/update.mjs`.
+- A API continua num único ficheiro com um `switch` por ação.
+- `tests/e2e/payroll.mjs` precisa de uma empresa de demonstração acabada de criar (corre antes dos outros testes do Pessoal).
+
 ## Modo servidor (v0.12.0, 11/12/2026)
 
 Implementação do plano "Versão para servidor online" e revisão à procura de falhas. Verificado com Apache 2.4 + PHP 8.3 real

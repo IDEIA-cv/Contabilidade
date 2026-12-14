@@ -208,7 +208,7 @@ final class Recurring
             'frequency' => $freq, 'day' => min(31, max(1, $day)), 'next_date' => $next, 'end_date' => $end ?: null,
             'due_days' => $dueDays === '' ? null : (int) $dueDays, 'payment_method' => $method ?: null,
             'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
-            'active' => !isset($d['active']) || ($d['active'] && $d['active'] !== 'false' && $d['active'] !== '0') ? 1 : 0,
+            'active' => !isset($d['active']) || Input::flag($d['active']) ? 1 : 0,
         ];
         $row['total_cents'] = self::trial($db, $row, $clean);
         return $db->transaction(static function () use ($db, $id, $row) {
@@ -271,7 +271,7 @@ final class Recurring
             throw new UserError('As avenças geram-se com a data de hoje ou anterior (um documento fiscal não pode ter data futura).');
         }
         $ids = is_string($d['ids'] ?? null) ? array_filter(array_map('intval', explode(',', $d['ids']))) : array_map('intval', (array) ($d['ids'] ?? []));
-        $issue = !empty($d['issue']) && $d['issue'] !== 'false' && $d['issue'] !== '0';
+        $issue = Input::flag($d['issue'] ?? null);
         $where = 'active = 1 AND next_date <= ? AND (end_date IS NULL OR next_date <= end_date)';
         $params = [$date];
         if ($ids) {

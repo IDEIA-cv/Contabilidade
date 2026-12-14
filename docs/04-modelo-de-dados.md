@@ -98,7 +98,7 @@ Junta linhas, cabeçalho e tipo de diário **só dos lançamentos validados**. T
 ## Invariantes garantidas pelo código
 
 1. Lançamento validado: débito total = crédito total, pelo menos 2 linhas, todas as contas de movimento e ativas, data dentro de um exercício aberto e depois de `locked_until`.
-2. Lançamento validado nunca é alterado nem apagado: corrige-se com estorno.
+2. Lançamento validado nunca é alterado nem apagado: corrige-se com estorno. Desde a v24 a própria base de dados recusa-o (gatilhos `entries_validated_no_*`, `entry_lines_validated_no_*`), tal como alterar ou apagar um documento de venda emitido (`sales_issued_no_*`, `sales_lines_issued_no_*`).
 3. Numeração sequencial sem buracos por diário e exercício.
 4. Cadeia de hash contínua pela ordem `validated_seq`.
 5. Exercício fechado não aceita lançamentos.
@@ -115,7 +115,7 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 4. Se a alteração toca em dados protegidos pela cadeia de hash, veja [Alterar o cálculo do hash](05-regras-contabilisticas.md#integridade).
 5. Teste a migração a partir da versão anterior (ver os testes `migração vX→vY` em `tests/unit/`) e numa cópia de um ficheiro real antigo; acrescente a linha na tabela abaixo.
 
-`Db::SCHEMA_VERSION` (atualmente `19`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
+`Db::SCHEMA_VERSION` (atualmente `24`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
 |--------|-----------|
@@ -135,3 +135,4 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 | 14 | Pessoal: `payroll_items`, `employee_items`, `payroll_line_items`; `employees.irps_mode`; `payroll_runs.irps_table`, `inps_payment_entry_id`, `irps_payment_entry_id`; bases de incidência em `payroll_lines`. A migração converte os subsídios das fichas e os abonos dos rascunhos em abonos por tipo |
 | 15 | Avenças e lembretes de cobrança: `sales_recurring`, `sales_reminders`, `sales_docs.recurring_id` |
 | 23 | DL 79/2020 (fatura eletrónica): `efatura_files`, `integrity_incidents`, `sales_docs.credit_manifest`/`credit_manifest_at`, `purchase_docs.manifest_at`; a migração marca como "pendente" as NC com IVA já emitidas a clientes com NIF (ver [e-Fatura](15-efatura.md#regime-jurídico-da-fatura-eletrónica-dl-792020-v024)) |
+| 24 | Proteções na base de dados (v0.25): gatilhos que recusam alterar ou apagar lançamentos validados e as suas linhas, e documentos de venda emitidos e as suas linhas; 12 índices nas chaves estrangeiras (`ix_lines_party`, `ix_sales_entry`, `ix_purchases_entry`, …). Ficam em `Db::GUARDS_V24` e são recriados sempre que a empresa abre (um gatilho apagado fora do programa volta). `tests/migracao.php` confere que um ficheiro migrado fica com as mesmas tabelas, colunas, índices e gatilhos que um ficheiro novo |

@@ -63,7 +63,7 @@ export async function render({ view, query }) {
         <div><label class="check"><input type="checkbox" name="start_reduction" ${f.start_reduction ? 'checked' : ''}> Redução do início de atividade (art. 41.º, n.os 1 e 2)</label><span class="small muted">Só empresas constituídas depois de 27/08/2014, durante 2 anos a contar da constituição: micro −30%; pequena −30% no 1.º ano e −20% no 2.º.</span></div>
         <label>Adesão ao incentivo POS<input type="date" name="pos_from" value="${esc(f.pos_from)}"><span class="small muted">Durante 2 anos, o volume de negócios baixa 25% nos trimestres com mais de 80% recebido por cartão (art. 41.º, n.os 9 e 11). Em branco: não aderiu.</span></label>
       </div>
-      <div class="toolbar" style="margin-top:12px"><button class="primary" id="ficha-save" data-admin>Guardar dados do REMPE</button><a class="btn" href="#/${cpath('empresa')}">Regime e taxas (Empresa e cópias)</a></div></div>
+      <div class="toolbar mt-12"><button class="primary" id="ficha-save" data-admin>Guardar dados do REMPE</button><a class="btn" href="#/${cpath('empresa')}">Regime e taxas (Empresa e cópias)</a></div></div>
     <div class="alert info">Confirme os valores com a declaração no Portal da DNRE antes de submeter. A taxa, a isenção e as reduções vêm dos Parâmetros fiscais (regras com data, a confirmar pelo contabilista).</div>`;
 
   const reload = () => render({ view, query: { ano: year } });
