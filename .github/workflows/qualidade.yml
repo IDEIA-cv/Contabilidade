@@ -78,6 +78,8 @@ jobs:
         run: COMPANY=empresa-demonstracao-lda node tests/quality/crawl.mjs
       - name: Injeção de código (HTML em todos os textos)
         run: XSS=1 COMPANY=injecao node tests/quality/crawl.mjs
+      - name: Área de Ajuda (índice, pesquisa, F1, Ctrl+K, glossário, guia em PDF, telemóvel)
+        run: COMPANY=empresa-demonstracao-lda node tests/e2e/ajuda.mjs
       - name: Fuzz da API (todas as ações, 6 tipos de dados errados)
         run: php tests/quality/api-fuzz.php http://127.0.0.1:8765 empresa-demonstracao-lda /tmp/php.log
       - name: Registo de erros do PHP

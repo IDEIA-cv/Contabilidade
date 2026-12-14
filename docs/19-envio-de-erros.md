@@ -12,6 +12,7 @@ local e só saem quando há ligação.
 | Erros internos da API (HTTP 500), com a ação como contexto (`POST sales.save`) | `Api::handle()` |
 | Erros apanhados em `catch` onde a aplicação continua (cópia automática, carteira, e-Fatura, exportação ZIP, importação CSV) | `BugCatcher::notify($e)` (chega como `warning`/`info`) |
 | Erros do browser: `window.onerror`, promessas rejeitadas, falha ao carregar scripts, erros mostrados ao utilizador | `assets/js/bugcatcher.js` (script clássico, carregado antes dos módulos), `toast(err, 'bad')`, `window.IdeiaBug.notify(err)` |
+| Problema descrito pelo utilizador (Ajuda → Contacto, v0.28) | `bugs.feedback` → `BugCatcher::feedback()`: classe `ComunicadoPeloUtilizador`, `info`, texto ocultado com `scrub()` como as mensagens de erro; só com o envio ligado |
 | Fila local | `<pasta de dados>/erros/fila.jsonl` (máx. 200 eventos, 10 novos por pedido, repetidos ignorados) |
 | Envio | `bugs.flush`, chamado pelo browser 8 s depois de abrir, a cada 15 min e quando a ligação volta. Lotes de 50 para `POST {endpoint}/api/v1/events`, timeout de 3 s. Sem ligação ou com HTTP 401/429/5xx fica tudo na fila. |
 

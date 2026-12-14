@@ -455,16 +455,242 @@ export const HELP = {
       ['Saldo', 'Diferença entre o que foi faturado e o que foi pago.'],
     ],
   },
+  // v0.28: ecrãs do Pessoal com ajuda própria (antes mostravam a ajuda geral do Pessoal)
+  'pessoal/faltas': {
+    title: 'Faltas e horas extra',
+    what: 'Registe aqui as faltas (justificadas ou não, baixas, licenças) e as horas extra. Entram no processamento do mês com os descontos e acréscimos do Código Laboral.',
+    steps: [
+      'Escolha o trabalhador, o tipo de ausência e as datas. Para uma ausência de parte do dia indique as horas.',
+      'As horas extra registam-se por dia; os dias de descanso e os feriados têm acréscimo próprio.',
+      'Uma falta registada depois de lançar o processamento fica em aberto e entra no mês seguinte.',
+    ],
+    terms: [
+      ['Falta justificada', 'Ausência prevista na lei (doença, casamento, luto, provas escolares…). Pode ou não descontar na retribuição, conforme o tipo.'],
+      ['Valor-hora', 'Retribuição × 12 ÷ (52 × horas semanais). É a base do desconto das faltas e do pagamento das horas extra.'],
+    ],
+  },
+  'pessoal/ferias': {
+    title: 'Férias e 13.º mês',
+    what: 'Mostra o direito a férias de cada trabalhador, os dias gozados e o saldo, e propõe o 13.º mês em dezembro.',
+    steps: [
+      'Marque as férias pelo botão do ecrã ou no registo de faltas (tipo "Férias").',
+      'As férias contam em dias de trabalho da empresa: os dias de descanso e os feriados não se descontam.',
+      'Indique o saldo inicial de quem já trabalhava antes de usar o programa.',
+    ],
+    terms: [
+      ['Saldo de férias', 'Dias a que o trabalhador tem direito no ano, menos os já gozados.'],
+      ['13.º mês', 'Subsídio de Natal, pago em dezembro, proporcional à assiduidade do ano.'],
+    ],
+  },
+  'pessoal/mapa-anual': {
+    title: 'Mapa anual de remunerações',
+    what: 'Junta, por trabalhador, os rendimentos, os descontos e as retenções de todos os processamentos lançados do ano. Serve para a declaração anual e para conferir a contabilidade.',
+    steps: [
+      'Escolha o ano no topo. Só entram os processamentos lançados (não os rascunhos).',
+      'Confira a última tabela: os totais do mapa devem bater com as contas de salários, INPS e IRPS da contabilidade.',
+      'Exporte para Excel se precisar de copiar os valores para outro lado.',
+    ],
+    terms: [
+      ['Retenção na fonte', 'IRPS que a empresa desconta ao trabalhador e entrega às Finanças em nome dele.'],
+    ],
+  },
+  'pessoal/dpr': {
+    title: 'DPR em XML',
+    what: 'Prepara a Declaração Periódica de Rendimentos do mês a partir do processamento lançado: a folha de rosto e o anexo de salários, em XML, para carregar no portal das Finanças.',
+    steps: [
+      'Lance primeiro o processamento de salários do mês.',
+      'Escolha o mês. O ecrã mostra uma linha por trabalhador (e uma por cada subsídio com retenção autónoma) e o total.',
+      'Corrija o que aparecer em "Antes de exportar": NIF da empresa ou de um trabalhador inválido (a ligação abre a ficha), repartição de finanças em falta.',
+      'Carregue em "Exportar": o programa valida os ficheiros e guarda-os no histórico. Carregue o ZIP no portal.',
+      'Se já entregou o mês e precisa de corrigir, exporte outra vez como substituição.',
+    ],
+    terms: [
+      ['DPR', 'Declaração mensal das remunerações pagas e do IRPS retido, entregue às Finanças até ao dia 15 do mês seguinte.'],
+      ['Retenção autónoma', 'Subsídio de Natal, prémio e subsídio de férias pagos no mesmo mês têm o IRPS calculado em separado e linha própria na DPR.'],
+      ['Substituição', 'Nova entrega do mesmo mês, que substitui a anterior quando é preciso corrigir.'],
+    ],
+  },
+  'pessoal/simulador': {
+    title: 'Simulador de custo',
+    what: 'Calcula quanto custa contratar alguém, a partir do salário líquido que a pessoa vai receber ou do ilíquido. Usa o mesmo cálculo do processamento e não grava nada.',
+    steps: [
+      'Escolha se parte do líquido ou do ilíquido e escreva o valor.',
+      'Veja o INPS do trabalhador e da empresa, o IRPS retido e o custo total por mês e por ano (com 13.º mês).',
+    ],
+    terms: [
+      ['Ilíquido', 'Salário antes dos descontos (também se diz "bruto").'],
+      ['Líquido', 'O que o trabalhador recebe depois do INPS e do IRPS.'],
+    ],
+  },
+  'pessoal/importar': {
+    title: 'Importar trabalhadores',
+    what: 'Traz os trabalhadores e os saldos de férias de uma folha de Excel ou CSV, por exemplo exportada de outro programa.',
+    steps: [
+      'Descarregue o modelo, preencha uma linha por trabalhador e escolha o ficheiro.',
+      'Veja primeiro o que vai acontecer a cada linha. Só grava se não houver erros, e grava tudo de uma vez.',
+    ],
+    terms: [],
+  },
+  // temas gerais (sem ecrã próprio): aparecem só na área de Ajuda
+  comecar: {
+    title: 'Começar a usar o programa',
+    what: 'O IDEIA Contabilidade é um programa de contabilidade, faturação e salários para empresas de Cabo Verde. Funciona no seu computador, sem internet e sem instalação: os dados de cada empresa ficam num único ficheiro .ideia, que pode copiar para outro computador.',
+    steps: [
+      'No Windows, faça duplo clique em "Abrir IDEIA.bat". No Mac, em "Abrir IDEIA.command" (na primeira vez: botão direito → Abrir).',
+      'O programa abre no browser. Deixe a janela preta aberta enquanto trabalha e feche-a no fim do dia.',
+      'Na lista de empresas, crie uma nova empresa ou use "Abrir cópia (.ideia)" para abrir uma empresa que lhe enviaram.',
+      'Numa empresa nova, siga o assistente de arranque: dados da empresa, regime, séries de faturação, trabalhadores e saldos iniciais.',
+      'Use o menu à esquerda para ir às áreas do programa. Ao lado de cada título há um botão "?" com a ajuda desse ecrã.',
+    ],
+    terms: [
+      ['Ficheiro .ideia', 'Ficheiro com todos os dados de uma empresa. É a cópia de segurança que deve guardar fora do computador.'],
+      ['Exercício', 'Ano contabilístico com que está a trabalhar. Escolhe-se no topo do ecrã.'],
+    ],
+  },
+  'ecra-de-trabalho': {
+    title: 'O ecrã de trabalho',
+    what: 'Depois de abrir uma empresa, o ecrã tem sempre as mesmas partes.',
+    steps: [
+      'Menu lateral, à esquerda, com as áreas do programa (Vendas, Compras, Contabilidade, Pessoal…). Cada área abre os seus submenus.',
+      'No topo: o nome da empresa, o exercício (ano), os avisos de rascunhos, a pesquisa, o sino das notificações e o seu menu de conta.',
+      'Por baixo do topo, os separadores da área onde está, para mudar de ecrã sem voltar ao menu.',
+      'Ao lado de cada título há um botão "?" que abre a ajuda desse ecrã.',
+      'No rodapé do menu escolhe o tema: claro, escuro ou automático.',
+    ],
+    terms: [
+      ['Rascunho', 'Documento ou lançamento ainda por confirmar. O aviso no topo mostra quantos há.'],
+    ],
+  },
+  pesquisa: {
+    title: 'Pesquisar em todo o programa',
+    what: 'O botão "Pesquisar" no topo (ou Ctrl+K no Windows, ⌘K no Mac) procura na empresa aberta: documentos de venda e de compra, clientes e fornecedores, artigos, trabalhadores, contas, ecrãs do programa e textos desta ajuda.',
+    steps: [
+      'Prima Ctrl+K (⌘K no Mac) ou clique em "Pesquisar" no topo.',
+      'Escreva parte de um número de documento, de um nome, de um NIF, de um ecrã (ex.: "balancete") ou de uma dúvida (ex.: "estorno").',
+      'Escolha o resultado com as setas e Enter, ou com o rato. Esc fecha a pesquisa.',
+      'Um valor (ex.: 115 000) procura documentos com esse total.',
+    ],
+    terms: [],
+  },
+  'varias-empresas': {
+    title: 'Trabalhar com várias empresas',
+    what: 'Cada empresa é um ficheiro próprio. Pode ter na mesma instalação empresas de regimes diferentes e mudar entre elas a qualquer momento.',
+    steps: [
+      'Use o seletor de empresa no topo do menu para passar de uma empresa para outra; "Todas as empresas" volta à lista.',
+      'Cada empresa guarda o seu exercício, os seus parâmetros fiscais, as suas séries e os seus documentos.',
+      'Pode abrir duas empresas em dois separadores do browser ao mesmo tempo.',
+      'No modo servidor, os utilizadores e os perfis valem para todas as empresas da instalação.',
+    ],
+    terms: [
+      ['REMPE', 'Regime das micro e pequenas empresas: faturas sem IVA, paga o TEU por trimestre.'],
+      ['Contabilidade organizada', 'Regime normal: faturas com IVA, IVA das compras dedutível, apuramento do IVA e IRPC.'],
+      ['Mudança de regime', 'Faz-se em Empresa e cópias, com uma data: os documentos antes dessa data ficam como estavam.'],
+    ],
+  },
+  copias: {
+    title: 'Cópias de segurança',
+    what: 'Os dados de cada empresa estão num ficheiro .ideia na pasta de dados. Se o computador avariar ou for roubado, só a cópia guardada noutro sítio salva o trabalho.',
+    steps: [
+      'Em Empresa e cópias, use "Descarregar cópia (.ideia)" e guarde o ficheiro numa pen USB, num disco externo ou no email.',
+      'Faça uma cópia pelo menos uma vez por semana e sempre antes de fechar o ano ou de atualizar o programa.',
+      'Para recuperar, na lista de empresas use "Abrir cópia (.ideia)" e escolha o ficheiro.',
+    ],
+    terms: [
+      ['Pasta de dados', 'Pasta "dados" ao lado da pasta do programa, onde ficam os ficheiros das empresas.'],
+    ],
+  },
 };
+
+/**
+ * Índice da área de Ajuda (v0.28): os temas por área do programa, pela ordem do menu. Cada tema é [chave da ajuda, ecrã]
+ * (o ecrã é o caminho dentro da empresa, ou null para os temas gerais e os que abrem sem empresa: "#/…").
+ */
+export const HELP_INDEX = [
+  { key: 'comecar', label: 'Primeiros passos', topics: [['comecar', null], ['ecra-de-trabalho', null], ['arranque', 'arranque'], ['empresas', '#/'], ['pesquisa', null], ['varias-empresas', null], ['copias', 'empresa']] },
+  { key: 'painel', label: 'Painel e calendário', topics: [['painel', 'painel'], ['calendario', 'calendario'], ['notificacoes', 'notificacoes']] },
+  { key: 'vendas', label: 'Vendas', topics: [['vendas', 'vendas'], ['dividas', 'dividas'], ['avencas', 'avencas'], ['artigos', 'artigos'], ['cliente', 'terceiros']] },
+  { key: 'compras', label: 'Compras', topics: [['compras', 'compras'], ['dividas-fornecedores', 'dividas-fornecedores'], ['pagamentos', 'pagamentos']] },
+  { key: 'efatura', label: 'Fatura eletrónica', topics: [['efatura', 'efatura']] },
+  { key: 'contabilidade', label: 'Contabilidade', topics: [['lancamentos', 'lancamentos'], ['lancamento', 'lancamento/novo'], ['contas', 'contas'], ['terceiros', 'terceiros'], ['reconciliacao', 'reconciliacao'], ['imobilizado', 'imobilizado'], ['socios', 'socios']] },
+  { key: 'pessoal', label: 'Pessoal', topics: [['pessoal', 'pessoal'], ['pessoal/faltas', 'pessoal/faltas'], ['pessoal/ferias', 'pessoal/ferias'], ['pessoal/mapa-anual', 'pessoal/mapa-anual'], ['pessoal/dpr', 'pessoal/dpr'], ['pessoal/simulador', 'pessoal/simulador'], ['pessoal/importar', 'pessoal/importar']] },
+  { key: 'relatorios', label: 'Relatórios e impostos', topics: [['relatorios/balancete', 'relatorios/balancete'], ['relatorios/razao', 'relatorios/razao'], ['relatorios/diario', 'relatorios/diario'], ['relatorios/balanco', 'relatorios/balanco'], ['relatorios/dr', 'relatorios/dr'], ['iva', 'iva'], ['teu', 'teu']] },
+  { key: 'estatisticas', label: 'Estatísticas', topics: [['estatisticas', 'estatisticas']] },
+  { key: 'dados', label: 'Dados e configuração', topics: [['importar', 'importar'], ['exercicios', 'exercicios'], ['fecho-mes', 'fecho-mes'], ['prestacao-contas', 'prestacao-contas'], ['empresa', 'empresa'], ['atividade', 'atividade'], ['atualizacoes', '#/atualizacoes']] },
+];
+
+/** Área do índice onde está um tema (para "Outros temas de …"). */
+export function helpGroup(key) { return HELP_INDEX.find((g) => g.topics.some(([k]) => k === key)) || null; }
+/** Ecrã de um tema: caminho dentro da empresa, "#/…" para os que abrem sem empresa, ou null. */
+export function helpScreen(key) {
+  for (const g of HELP_INDEX) for (const [k, s] of g.topics) if (k === key) return s;
+  return null;
+}
+
+/** Texto sem acentos e em minúsculas, para comparar pesquisas ("lancamento" encontra "Lançamento"). */
+export const normText = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+
+/** Todos os termos explicados na ajuda, por ordem alfabética, cada um com o tema onde aparece (repetidos ficam uma vez). */
+export function glossary() {
+  const seen = new Map();
+  for (const [key, h] of Object.entries(HELP)) {
+    for (const [term, def] of h.terms) {
+      const n = normText(term);
+      if (!seen.has(n)) seen.set(n, { term, def, key, title: h.title });
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.term.localeCompare(b.term, 'pt'));
+}
+
+/**
+ * Procura nos textos da ajuda. Todas as palavras têm de aparecer no tema; o título conta mais do que os termos, e estes
+ * mais do que o resto. Devolve [{ key, title, snippet, score }] do mais ao menos relevante.
+ */
+export function searchHelp(q, limit = 20) {
+  const words = normText(q).split(' ').filter((w) => w.length >= 2);
+  if (!words.length) return [];
+  const out = [];
+  for (const [key, h] of Object.entries(HELP)) {
+    const title = normText(h.title);
+    const terms = h.terms.map(([t, d]) => [normText(t), normText(d), t, d]);
+    const body = [h.what, ...h.steps].map((t) => [normText(t), t]);
+    const all = [title, ...terms.flatMap(([t, d]) => [t, d]), ...body.map(([n]) => n)].join(' ');
+    if (!words.every((w) => all.includes(w))) continue;
+    let score = 0;
+    for (const w of words) {
+      if (title.includes(w)) score += 10;
+      if (terms.some(([t]) => t.includes(w))) score += 5;
+      if (terms.some(([, d]) => d.includes(w))) score += 2;
+      score += body.filter(([n]) => n.includes(w)).length;
+    }
+    // frase que mostra porque o tema apareceu: o termo que corresponde, ou a primeira frase com a palavra
+    const hits = (t) => words.filter((w) => t.includes(w)).length;
+    const best = (list, f) => list.reduce((a, x) => (hits(f(x)) > (a ? hits(f(a)) : 0) ? x : a), null);
+    const term = best(terms, ([t, d]) => t + ' ' + d);
+    const line = best(body, ([n]) => n);
+    const snippet = term ? `${term[2]}: ${term[3]}` : line ? line[1] : h.what;
+    out.push({ key, title: h.title, snippet, score });
+  }
+  return out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'pt')).slice(0, limit);
+}
 
 /** Chave da ajuda para o ecrã atual (ex.: "relatorios/balanco"). */
 export function helpKey(section, params = []) {
   if (section === 'relatorios') return 'relatorios/' + (params[0] || 'balancete');
+  if (section === 'pessoal' && Object.prototype.hasOwnProperty.call(HELP, 'pessoal/' + params[0])) return 'pessoal/' + params[0];
   if (section === 'terceiro') return 'cliente';
   return section;
 }
 
 export function hasHelp(key) { return Object.prototype.hasOwnProperty.call(HELP, key); }
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** Endereço da área de Ajuda (dentro da empresa aberta, para o menu continuar o mesmo), com um tema opcional. */
+export function helpHref(key = '') {
+  const c = (typeof location !== 'undefined' ? location.hash : '').match(/^#\/c\/([^/?]+)/);
+  const topic = key ? '/' + key.split('/').map(encodeURIComponent).join('/') : '';
+  return (c ? `#/c/${c[1]}/ajuda` : '#/ajuda') + topic;
+}
 
 /** Acrescenta o botão "?" ao primeiro título do ecrã e o painel de ajuda (fechado). */
 export function attachHelp(view, key) {
@@ -489,7 +715,8 @@ export function attachHelp(view, key) {
   panel.innerHTML = `<div class="help-head"><h2>Ajuda · ${h.title}</h2><button type="button" class="icon-btn help-close" aria-label="Fechar a ajuda">✕</button></div>
     <p>${h.what}</p>
     ${h.steps.length ? `<h3>Como fazer</h3><ol>${h.steps.map((s) => `<li>${s}</li>`).join('')}</ol>` : ''}
-    ${h.terms.length ? `<h3>Termos</h3><dl>${h.terms.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>` : ''}`;
+    ${h.terms.length ? `<h3>Termos</h3><dl>${h.terms.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>` : ''}
+    <p class="help-more small"><a href="${helpHref(key)}">Ver toda a ajuda</a> · ${isMac ? '⌘K' : 'Ctrl+K'} pesquisa também na ajuda</p>`;
   view.querySelector('.page-head').after(panel);
   const set = (open) => {
     panel.hidden = !open;
