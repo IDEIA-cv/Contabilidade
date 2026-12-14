@@ -56,6 +56,16 @@ final class Updates
         return $d;
     }
 
+    /**
+     * Pasta do programa que a atualização troca. Nos testes (linha de comandos) pode ser uma pasta descartável
+     * (IDEIA_UPDATE_ROOT), para exercitar a troca, a cópia por cima e o voltar atrás sem tocar no programa verdadeiro.
+     */
+    private static function root(): string
+    {
+        $test = PHP_SAPI === 'cli' ? Config::env('IDEIA_UPDATE_ROOT') : null;
+        return $test !== null && $test !== '' ? rtrim($test, '/\\') : IDEIA_ROOT;
+    }
+
     private static function lockFile(): string
     {
         return Companies::dataDir() . '/.atualizacao.lock';
@@ -336,13 +346,13 @@ final class Updates
             $p = rtrim(str_replace('\\', '/', realpath($p) ?: $p), '/') . '/';
             return PHP_OS_FAMILY === 'Windows' ? strtolower($p) : $p;
         };
-        if (is_dir(IDEIA_ROOT . '/.git') && $forced === null) {
+        if (is_dir(self::root() . '/.git') && $forced === null) {
             return ['id' => 'git', 'ok' => false, 'reason' => 'Esta instalação é uma cópia do repositório (git): atualize com git pull.'];
         }
-        if (str_starts_with($norm(Companies::dataDir()), $norm(IDEIA_ROOT))) {
+        if (str_starts_with($norm(Companies::dataDir()), $norm(self::root()))) {
             return ['id' => 'dados-dentro', 'ok' => false, 'reason' => 'A pasta de dados está dentro da pasta do programa: a atualização automática podia apagá-la. Mova os dados para fora (IDEIA_DATA_DIR) ou atualize à mão.'];
         }
-        if ($forced === 'pasta' || ($forced === null && basename(IDEIA_ROOT) === 'app' && Config::env('IDEIA_LAUNCHER') === '1')) {
+        if ($forced === 'pasta' || ($forced === null && basename(self::root()) === 'app' && Config::env('IDEIA_LAUNCHER') === '1')) {
             return ['id' => 'pasta', 'ok' => true, 'reason' => null];
         }
         return ['id' => 'no-local', 'ok' => true, 'reason' => null];
@@ -531,13 +541,13 @@ final class Updates
         if (!is_writable($data)) {
             $problems[] = 'A pasta de dados não tem permissão de escrita.';
         }
-        if ($strategy['id'] === 'pasta' && !is_writable(dirname(IDEIA_ROOT))) {
+        if ($strategy['id'] === 'pasta' && !is_writable(dirname(self::root()))) {
             $problems[] = 'A pasta do programa não tem permissão de escrita (copie-a para Documentos, por exemplo).';
         }
-        if ($strategy['id'] === 'no-local' && !is_writable(IDEIA_ROOT)) {
+        if ($strategy['id'] === 'no-local' && !is_writable(self::root())) {
             $problems[] = 'A pasta do programa não tem permissão de escrita para o PHP.';
         }
-        $need = 2 * (self::dirSize(IDEIA_ROOT) + self::dirSize($data, ['backups', 'atualizacao'])) + (int) ($m['download']['tamanho'] ?? 0);
+        $need = 2 * (self::dirSize(self::root()) + self::dirSize($data, ['backups', 'atualizacao'])) + (int) ($m['download']['tamanho'] ?? 0);
         $free = @disk_free_space($data);
         if ($free !== false && $free < $need) {
             $problems[] = sprintf('Espaço livre insuficiente: são precisos %.0f MB e há %.0f MB.', $need / 1048576, $free / 1048576);
@@ -605,7 +615,7 @@ final class Updates
             self::consistentCopy($sys, $dir . '/notificacoes.sqlite');
             $sums['notificacoes.sqlite'] = hash_file('sha256', $dir . '/notificacoes.sqlite');
         }
-        foreach ([Companies::dataDir() . '/acesso.json', Companies::dataDir() . '/termos.json', IDEIA_ROOT . '/config.php'] as $f) {
+        foreach ([Companies::dataDir() . '/acesso.json', Companies::dataDir() . '/termos.json', self::root() . '/config.php'] as $f) {
             if (is_file($f)) {
                 if (!@copy($f, $dir . '/' . basename($f))) {
                     throw new UserError('Não foi possível copiar ' . basename($f) . ' antes de atualizar.');
@@ -636,7 +646,10 @@ final class Updates
             // espera que terminem as gravações em curso (as novas já são recusadas pelo bloqueio)
             $pdo->exec('BEGIN EXCLUSIVE');
             $pdo->exec('COMMIT');
-        } catch (\PDOException) {
+        } catch (\PDOException $e) {
+            if (str_contains($e->getMessage(), 'not a database') || str_contains($e->getMessage(), 'malformed')) {
+                throw new UserError(basename($file) . ' não é uma base de dados válida (ficheiro estragado). Retire-o da pasta de dados ou reponha uma cópia antes de atualizar.');
+            }
             throw new UserError('Há uma gravação demorada em ' . basename($file) . ' que não terminou em 30 segundos. Tente de novo daqui a pouco.');
         }
         for ($try = 0; $try < 3; $try++) {
@@ -771,8 +784,8 @@ final class Updates
         self::setLock(['etapa' => 'aplicar']);
         $old = self::dir() . '/anterior-' . preg_replace('/[^\w.-]/', '', $p['de']);
         self::removeTree($old);
-        self::copyTree(IDEIA_ROOT, $old, ['config.php', 'data', '.git']);
-        self::copyTree($p['app'], IDEIA_ROOT, ['config.php', 'data']);
+        self::copyTree(self::root(), $old, ['config.php', 'data', '.git']);
+        self::copyTree($p['app'], self::root(), ['config.php', 'data']);
         self::setLock(['etapa' => 'aplicada', 'anterior' => $old]);
     }
 
@@ -825,7 +838,7 @@ final class Updates
                 self::writeJson($dir . '/pendente.json', $p);
             }
             self::setLock(['etapa' => 'trocar', 'backup' => $p['backup'] ?? null]);
-            $root = IDEIA_ROOT;
+            $root = self::root();
             $old = dirname($root) . '/app.anterior-' . preg_replace('/[^\w.-]/', '', (string) $p['de']);
             self::removeTree($old);
             if (!self::renameDir($root, $old)) {
@@ -1014,7 +1027,7 @@ final class Updates
         }
         try {
             self::restoreData((string) $lock['backup'], (string) ($lock['de'] ?? IDEIA_VERSION));
-            $root = IDEIA_ROOT;
+            $root = self::root();
             $failed = dirname($root) . '/app.revertida-' . preg_replace('/[^\w.-]/', '', (string) ($lock['de'] ?? IDEIA_VERSION));
             self::removeTree($failed);
             if (!self::renameDir($root, $failed) || !self::renameDir($prev, $root)) {
@@ -1063,7 +1076,7 @@ final class Updates
     private static function restoreInPlace(string $prev): void
     {
         if (is_dir($prev)) {
-            self::copyTree($prev, IDEIA_ROOT, ['config.php', 'data']);
+            self::copyTree($prev, self::root(), ['config.php', 'data']);
         }
     }
 
@@ -1072,7 +1085,7 @@ final class Updates
     {
         $h = self::readJson(self::dir() . '/historico.json')['items'] ?? [];
         $keep = array_filter(array_map(static fn($x) => $x['anterior'] ?? null, array_slice($h, -1)));
-        foreach (array_merge(glob(dirname(IDEIA_ROOT) . '/app.anterior-*', GLOB_ONLYDIR) ?: [], glob(dirname(IDEIA_ROOT) . '/app.revertida-*', GLOB_ONLYDIR) ?: [],
+        foreach (array_merge(glob(dirname(self::root()) . '/app.anterior-*', GLOB_ONLYDIR) ?: [], glob(dirname(self::root()) . '/app.revertida-*', GLOB_ONLYDIR) ?: [],
             glob(self::dir() . '/anterior-*', GLOB_ONLYDIR) ?: []) as $d) {
             if (!in_array($d, $keep, true)) {
                 self::removeTree($d);

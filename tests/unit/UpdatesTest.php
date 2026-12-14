@@ -7,45 +7,6 @@ use Ideia\Notifications;
 use Ideia\Sales;
 use Ideia\Updates;
 
-/** Par de chaves de teste (a pública é aceite só através de IDEIA_TEST_UPDATE_KEY). */
-function updTestKeys(): array
-{
-    static $k = null;
-    if ($k === null) {
-        $dir = sys_get_temp_dir() . '/ideia-upd-keys-' . getmypid();
-        @mkdir($dir, 0700, true);
-        [$priv, $public] = testEcKeyPair();
-        file_put_contents($dir . '/pub.pem', $public);
-        $k = [$priv, $dir . '/pub.pem'];
-    }
-    return $k;
-}
-
-/** Escreve um manifesto assinado num ficheiro e aponta a aplicação para ele. */
-function updManifest(array $data, ?string $priv = null): string
-{
-    [$p, $pub] = updTestKeys();
-    putenv('IDEIA_TEST_UPDATE_KEY=' . $pub);
-    $file = sys_get_temp_dir() . '/ideia-manifesto-' . getmypid() . '.json';
-    file_put_contents($file, Updates::sign($data + ['nivel' => 'normal'], $priv ?? $p));
-    putenv('IDEIA_UPDATE_URL=' . $file);
-    @unlink(Companies::dataDir() . '/atualizacao.json');
-    return $file;
-}
-
-function updReset(): void
-{
-    foreach (['IDEIA_TEST_UPDATE_KEY', 'IDEIA_UPDATE_URL', 'IDEIA_TODAY', 'IDEIA_UPDATE_CHANNEL', 'IDEIA_UPDATE_STRATEGY', 'IDEIA_UPDATE_CHECK'] as $k) {
-        putenv($k);
-    }
-    $d = Companies::dataDir();
-    @unlink($d . '/atualizacao.json');
-    @unlink($d . '/.atualizacao.lock');
-    @unlink($d . '/atualizacao-opcoes.json');
-    Updates::removeTree($d . '/atualizacao');
-    Auth::actAs(null);
-}
-
 return [
     'manifesto: assinatura válida aceite, assinatura errada ou alterada recusada' => function () {
         updReset();
