@@ -229,4 +229,27 @@ return [
         array_map('unlink', glob("$dir/*") ?: []);
         @rmdir($dir);
     },
+    'erros: problema descrito na Ajuda vai para a fila com o texto ocultado e tenta enviar logo (v0.28)' => function () {
+        bugClean();
+        Config::override(['bugcatcher_key' => 'chave-de-teste', 'bugcatcher_endpoint' => 'https://bug.exemplo/']);
+        $sent = [];
+        BugCatcher::useTransport(function ($url, $json, $headers) use (&$sent) { $sent[] = json_decode($json, true)['events']; return [0, '']; });
+        $r = BugCatcher::feedback("Ao emitir a fatura do cliente 'Loja Sal' (NIF 254123456, ana@loja.cv) o total ficou 1.250,00 e não 1.500", '#/c/:empresa/ajuda/contacto');
+        same(1, $r['pending'], 'sem internet fica na fila');
+        same(1, count($sent), 'tentou enviar logo');
+        $ev = bugQueue()[0];
+        same('ComunicadoPeloUtilizador', $ev['exception']['class']);
+        same('info', $ev['severity']);
+        same(true, $ev['handled']);
+        same('ajuda', $ev['metadata']['ideia']['origem']);
+        $json = json_encode($ev, JSON_UNESCAPED_UNICODE);
+        foreach (['Loja Sal', '254123456', 'ana@loja.cv', '1.250,00', '1.500'] as $secret) {
+            check(!str_contains($json, $secret), "não pode sair: {$secret}");
+        }
+        check(str_contains($ev['exception']['message'], 'Ao emitir a fatura'), $ev['exception']['message']);
+        throws(fn() => BugCatcher::feedback('erro'), 'numa frase');
+        BugCatcher::setEnabled(false);
+        throws(fn() => BugCatcher::feedback('A fatura não imprime no Safari.'), 'desligado');
+        bugClean();
+    },
 ];

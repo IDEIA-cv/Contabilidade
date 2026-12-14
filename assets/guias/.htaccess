@@ -1,0 +1,11 @@
+# Guias em PDF da área de Ajuda: a lista branca da raiz só deixa passar .css, .js, .svg e imagens; aqui também .pdf.
+<IfModule mod_authz_core.c>
+    <FilesMatch "^[A-Za-z0-9-]+\.pdf$">
+        Require all granted
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "^[A-Za-z0-9-]+\.pdf$">
+        Allow from all
+    </FilesMatch>
+</IfModule>

@@ -521,6 +521,25 @@ final class BugCatcher
         return self::flush();
     }
 
+    /**
+     * Problema descrito pelo utilizador na área de Ajuda (v0.28). Vai para a mesma fila dos erros, com as mesmas regras:
+     * números com 4+ algarismos, e-mails, textos entre aspas e caminhos são ocultados antes de guardar. Tenta enviar logo;
+     * sem internet fica na fila e segue com o próximo envio.
+     */
+    public static function feedback(string $text, string $route = ''): array
+    {
+        if (!self::enabled()) {
+            throw new UserError('O envio de erros está desligado nesta instalação. O administrador pode ligá-lo em Empresa e cópias → Envio de erros.');
+        }
+        $text = trim(preg_replace('/[ \t]+/u', ' ', $text) ?? '');
+        if (mb_strlen($text) < 10) {
+            throw new UserError('Descreva o problema numa frase, pelo menos.');
+        }
+        self::record('ComunicadoPeloUtilizador', $text, null, 0, [], 'info', true, 'userFeedback',
+            ['ideia' => ['origem' => 'ajuda']], [], [], 'Ajuda ' . self::scrub(mb_substr($route, 0, 200)));
+        return self::flush();
+    }
+
     /** @return array{int,string} código HTTP (0 = sem ligação) e corpo */
     private static function post(string $url, string $json, string $key): array
     {
