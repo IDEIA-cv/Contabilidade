@@ -93,4 +93,59 @@ return [
         same((int) round(12000000 * 0.3333 / 12 * 6), $a['depreciation'], 'seis meses a 33,33%');
         same(1, $a['pending']);
     },
+    'painel: vendas do mês vs mês anterior e ano anterior, dívidas vencidas por antiguidade, orçamentos e prazos médios' => function () {
+        [$db, $cli, $prod, $serv] = salesSetup();
+        $fm = Sales::save($db, ['type' => 'FT', 'date' => '2025-03-03', 'due_date' => '2025-03-31', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '10']]]);
+        Sales::save($db, ['type' => 'FT', 'date' => '2025-04-02', 'due_date' => '2025-05-02', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '20']]]);
+        $cli2 = (int) Ledger::saveThirdParty($db, ['name' => 'Cliente Mindelo', 'nif' => '200000088', 'kind' => 'C', 'account' => '211'])['id'];
+        Sales::save($db, ['type' => 'FT', 'date' => '2025-04-20', 'due_date' => '2025-04-20', 'third_party' => $cli2, 'issue' => true, 'lines' => [['item_id' => $serv['id'], 'qty' => '1']]]);
+
+        // mês completo: abril (850 × 20 + 2 000) contra março (850 × 10)
+        $p = BusinessStats::panel($db, 2025, 4, '2025-12-31');
+        $m = $p['month_sales'];
+        same(false, $m['partial']);
+        same(1700000 + 200000, $m['value']);
+        same(3, $m['previous_month']['month']);
+        same(850000, $m['previous_month']['value']);
+        same(round((1900000 - 850000) / 850000 * 100, 1), $m['previous_month']['change']);
+        // mês em curso: só os mesmos dias (1 a 5) dos meses comparados
+        $m = BusinessStats::panel($db, 2025, 4, '2025-04-05')['month_sales'];
+        same(true, $m['partial']);
+        same(5, $m['until_day']);
+        same(1700000, $m['value']);
+        same(850000, $m['previous_month']['value'], 'a fatura de 3 de março entra');
+        // janeiro compara com dezembro do ano anterior
+        same(12, BusinessStats::panel($db, 2025, 1, '2025-12-31')['month_sales']['previous_month']['month']);
+
+        // dívidas vencidas a 15 de maio: março (45 dias) em 31-60, abril (13 dias) em 1-30, a de 20/4 (25 dias) em 1-30
+        $totalMar = (int) Sales::get($db, (int) $fm['id'])['total_cents'];
+        $o = BusinessStats::panel($db, 2025, 5, '2025-05-15')['overdue'];
+        $b = array_column($o['buckets'], 'value', 'key');
+        same($totalMar, $b['d60']);
+        same(0, $b['mais90']);
+        same($o['total'], array_sum($b));
+        same(2, $o['customers'], 'dois clientes');
+        same('Cliente Praia', $o['top'][0]['name'], 'o maior devedor primeiro');
+        same(45, $o['top'][0]['max_days']);
+
+        // orçamentos: um convertido, um caducado, um em aberto; a taxa conta só os decididos
+        $or1 = Sales::save($db, ['type' => 'OR', 'date' => '2025-04-01', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '1']]]);
+        $ft = Sales::derive($db, (int) $or1['id'], 'FT');
+        Sales::save($db, ['id' => $ft['id'], 'date' => '2025-04-25', 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '1']]]);
+        Sales::save($db, ['type' => 'OR', 'date' => '2025-04-01', 'due_date' => '2025-04-30', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '3']]]);
+        Sales::save($db, ['type' => 'OR', 'date' => '2025-05-01', 'due_date' => '2025-06-30', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '2']]]);
+        $q = BusinessStats::panel($db, 2025, 5, '2025-05-15')['quotes'];
+        same(3, $q['issued']['count']);
+        same(1, $q['converted']['count']);
+        same(1, $q['expired']['count']);
+        same(1, $q['open']['count']);
+        same(50.0, $q['rate_count']);
+        same(25.0, $q['rate_value'], '1 em 4 unidades do mesmo artigo');
+
+        // prazos médios: recibo 20 dias depois da fatura de março
+        Sales::pay($db, (int) $fm['id'], ['date' => '2025-03-23', 'amount_cents' => $totalMar, 'payment_method' => 'NU']);
+        $t = BusinessStats::panel($db, 2025, 5, '2025-05-15')['terms'];
+        check($t['receivable']['avg_days'] !== null && $t['receivable']['avg_days'] <= 20, 'PMR ponderado (fatura de março 20 dias; faturas em aberto não conta)');
+        same(null, $t['receivable']['previous_avg_days']);
+    },
 ];

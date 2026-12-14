@@ -22,6 +22,7 @@ final class StatsRoutes
             'stats.purchases' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => BusinessStats::purchases($db, $req->year(), $req->from, $req->to)],
             'stats.terms' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => BusinessStats::terms($db, $req->year(), $req->from, $req->to)],
             'stats.top' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Stats::topParties($db, $req->year(), ($in['kind'] ?? 'C') === 'F' ? 'F' : 'C', Request::int($in, 'limit', 10))],
+            'stats.panel' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => BusinessStats::panel($db, $req->year(), isset($in['to']) ? $req->to : Stats::lastMonth($db, $req->year()))],
             'stats.debts' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Stats::debts($db, $req->year())],
             'stats.open' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Stats::openBalances($db, $req->year(), ($in['kind'] ?? 'C') === 'F' ? 'F' : 'C')],
             'stats.forecast' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Stats::forecast($db, $req->year())],
