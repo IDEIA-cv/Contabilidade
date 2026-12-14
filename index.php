@@ -27,6 +27,8 @@ $server = Server::isServer();
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IDEIA Contabilidade</title>
   <link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/css/app.css?v=<?= $v ?>">
   <script src="assets/js/bugcatcher.js?v=<?= $v ?>"></script>
   <script src="assets/js/theme.js?v=<?= $v ?>"></script>
@@ -35,8 +37,8 @@ $server = Server::isServer();
   <div class="app">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#/">
-        <img src="assets/img/icon.svg" alt="" width="28" height="28">
-        <span>IDEIA <b>Contabilidade</b></span>
+        <img src="assets/img/icon.svg" alt="" width="32" height="32">
+        <span><b>IDEIA</b> Contabilidade</span>
       </a>
       <div class="company-switch" id="company-switch"></div>
       <nav id="nav"></nav>
