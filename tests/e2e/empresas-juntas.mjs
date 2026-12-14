@@ -57,7 +57,95 @@ async function switchTo(id, p = page) {
 const navText = (p = page) => p.locator('#nav').innerText();
 const optionValues = (sel, p = page) => p.$$eval(`${sel} option`, (os) => os.map((o) => o.value).filter(Boolean));
 
+// ------------------------------------------------------------------------------------------------ C-15/C-16 modo servidor
+// SERVER_BASE: instalação em modo servidor (IDEIA_MODE=servidor). Se ainda não tiver acessos, cria o primeiro contabilista
+// com SETUP_CODE; senão entra com ADMIN_USER/ADMIN_PW. Cria as duas empresas se faltarem (com SERVER_ONLY=1 corre só esta
+// parte, como no CI, depois de server.mjs). Dois utilizadores ao mesmo tempo: o contabilista na empresa A e um
+// colaborador sem acesso ao Pessoal na B.
+async function serverScenarios() {
+  const SB = process.env.SERVER_BASE;
+  const adminUser = process.env.ADMIN_USER || 'chefe';
+  const adminPw = process.env.ADMIN_PW || 'segredo-forte-1';
+  current = 'C-15';
+  const opts = { viewport: { width: 1360, height: 900 }, ignoreHTTPSErrors: true };
+  const cx1 = await browser.newContext(opts);
+  const cx2 = await browser.newContext(opts);
+  const p1 = await cx1.newPage(); const p2 = await cx2.newPage();
+  watch(p1, ' (contabilista)'); watch(p2, ' (colaborador)');
+  await p1.goto(`${SB}/`); await p2.goto(`${SB}/`);
+  const st = (await apiOn(p1, 'auth.status')).data;
+  if (!st?.enabled) {
+    await must(apiOn(p1, 'auth.setup', {}, { username: adminUser, name: 'Contabilista', password: adminPw, code: process.env.SETUP_CODE || '' }), 'primeiro contabilista');
+  }
+  await must(apiOn(p1, 'auth.login', {}, { username: adminUser, password: adminPw }), 'entrar como contabilista');
+  const tm = (await apiOn(p1, 'terms.status')).data;
+  if (tm && !tm.accepted) await apiOn(p1, 'terms.accept', {}, { version: tm.version, name: 'Teste', role: 'Contabilista' });
+  let sl = (await apiOn(p1, 'companies.list')).data;
+  const sfind = (re) => sl.find((x) => re.test(x.name));
+  for (const [n, nif, reg] of [['Loja Morabeza', '512345670', 'rempe'], ['Atlântico Comércio', '523456781', 'contabilidade_organizada']]) {
+    if (!sfind(new RegExp('^' + n))) {
+      await must(apiOn(p1, 'companies.create', {}, { name: n, nif, year: 2026, regime: reg, rempe_category: reg === 'rempe' ? 'micro' : undefined }), `criar ${n} no servidor`);
+      sl = (await apiOn(p1, 'companies.list')).data;
+    }
+  }
+  const cA = sfind(/^Loja Morabeza/).id;
+  const cB = sfind(/^Atlântico Comércio/).id;
+  for (const c of [cA, cB]) {
+    const pend = (await apiOn(p1, 'fiscal.rules', { c })).data?.pending || [];
+    for (const r of pend) await apiOn(p1, 'fiscal.rule_decide', { c }, { id: r.id, accept: true });
+    if (!(await apiOn(p1, 'thirdparties.list', { c })).data.some((x) => x.type !== 'fornecedor')) {
+      await apiOn(p1, 'thirdparties.save', { c }, { name: 'Cliente Servidor', nif: '123456789', kind: 'C' });
+    }
+  }
+  await apiOn(p1, 'auth.user_save', {}, { username: 'rita', name: 'Rita', role: 'colaborador', password: 'colab-12345', payroll: '0' });
+  await must(apiOn(p2, 'auth.login', {}, { username: 'rita', password: 'colab-12345' }), 'entrar como colaborador');
+  // depois de entrar, recarrega (a página aberta antes ainda mostrava o pedido de palavra-passe)
+  await p1.goto(`${SB}/?r=1#/c/${cA}/painel`); await p1.waitForSelector('#company-select');
+  await p2.goto(`${SB}/?r=1#/c/${cB}/painel`); await p2.waitForSelector('#company-select');
+  await p1.waitForLoadState('networkidle'); await p2.waitForLoadState('networkidle');
+  await p1.click('#nav [data-group="relatorios"][aria-expanded="false"]').catch(() => {});
+  await p2.click('#nav [data-group="relatorios"][aria-expanded="false"]').catch(() => {});
+  expect((await navText(p1)).includes('Apuramento do TEU'), 'contabilista em A: menu com o TEU');
+  expect(!(await navText(p2)).includes('Apuramento do TEU'), 'colaborador em B ao mesmo tempo: menu sem o TEU');
+  expect(!(await navText(p2)).includes('Pessoal'), 'colaborador sem acesso: sem o Pessoal');
+  const n0 = { A: (await apiOn(p1, 'sales.list', { c: cA, year: 2026 })).data.total, B: (await apiOn(p1, 'sales.list', { c: cB, year: 2026 })).data.total };
+  const pa = (await apiOn(p1, 'thirdparties.list', { c: cA })).data.find((x) => x.type !== 'fornecedor')?.id;
+  const pb = (await apiOn(p2, 'thirdparties.list', { c: cB })).data.find((x) => x.type !== 'fornecedor')?.id;
+  const ln = (vat) => [{ description: 'Teste servidor', qty: 1, price: 2000, vat_code: vat }];
+  const [r1, r2] = await Promise.all([
+    p1.evaluate(async (b) => (await import('./assets/js/api.js')).api.post('sales.save', b).then(() => true, (e) => e.message), { type: 'FT', date: '2026-12-02', third_party: pa, lines: ln('TEU') }),
+    p2.evaluate(async (b) => (await import('./assets/js/api.js')).api.post('sales.save', b).then(() => true, (e) => e.message), { type: 'FT', date: '2026-12-02', third_party: pb, lines: ln('NOR') }),
+  ]);
+  expect(r1 === true && r2 === true, 'os dois gravam ao mesmo tempo, cada um na sua empresa', `${r1} / ${r2}`);
+  const n1 = { A: (await apiOn(p1, 'sales.list', { c: cA, year: 2026 })).data.total, B: (await apiOn(p1, 'sales.list', { c: cB, year: 2026 })).data.total };
+  expect(n1.A === n0.A + 1 && n1.B === n0.B + 1, 'um documento a mais em cada empresa', JSON.stringify({ n0, n1 }));
+  // o colaborador troca para A: continua sem Pessoal e sem a seleção/contas de B
+  current = 'C-16';
+  await switchTo(cA, p2);
+  await p2.click('#nav [data-group="relatorios"][aria-expanded="false"]').catch(() => {});
+  expect((await navText(p2)).includes('Apuramento do TEU') && !(await navText(p2)).includes('Pessoal'), 'colaborador troca para A: vê o TEU, continua sem o Pessoal');
+  const deny = await apiOn(p2, 'payroll.simulate', { c: cA, base: 50000 });
+  expect(deny.ok === false, 'colaborador: Pessoal recusado também em A', deny.error);
+  const wrongTeu = await apiOn(p1, 'teu.post', { c: cB }, { year: 2026, quarter: 1 });
+  expect(wrongTeu.ok === false, 'lançar TEU na empresa B (fora do REMPE) é recusado', wrongTeu.error);
+  await shot('C-16-colaborador-A', p2);
+  await cx1.close(); await cx2.close();
+}
+
+async function finish() {
+  current = 'fim';
+  await browser.close();
+  const nFail = results.filter((r) => r[0] === 'FALHA').length;
+  console.log(`\n${results.length - nFail} verificações certas, ${nFail} falhas, ${errors.length} erros no browser.`);
+  if (errors.length) console.log(errors.join('\n'));
+  if (nFail || errors.length) process.exit(1);
+  console.log('Empresas juntas no browser: tudo certo.');
+  process.exit(0);
+}
+
 // ------------------------------------------------------------------------------------------------ preparação
+if (process.env.SERVER_ONLY) { await serverScenarios(); await finish(); }
+
 current = 'P';
 await page.goto(`${BASE}/`);
 const terms = (await api('terms.status')).data;
@@ -259,62 +347,62 @@ await switchTo(cB);
 const yB = await page.$eval('#year-select', (s) => s.value);
 expect(yA && yB, `exercício de cada empresa (${yA} / ${yB})`);
 
-// ------------------------------------------------------------------------------------------------ C-15/C-16 modo servidor
-// SERVER_BASE: a mesma pasta de dados (cópia) servida com IDEIA_MODE=servidor e IDEIA_SETUP_CODE=SETUP_CODE.
-// Dois utilizadores ao mesmo tempo: o contabilista na empresa A e um colaborador sem acesso ao Pessoal na B.
-if (process.env.SERVER_BASE) {
-  const SB = process.env.SERVER_BASE;
-  current = 'C-15';
-  const cx1 = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-  const cx2 = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-  const p1 = await cx1.newPage(); const p2 = await cx2.newPage();
-  watch(p1, ' (contabilista)'); watch(p2, ' (colaborador)');
-  await p1.goto(`${SB}/`); await p2.goto(`${SB}/`);
-  const st = (await apiOn(p1, 'auth.status')).data;
-  if (!st?.enabled) {
-    await must(apiOn(p1, 'auth.setup', {}, { username: 'chefe', name: 'Chefe', password: 'segredo-forte-1', code: process.env.SETUP_CODE || '' }), 'primeiro contabilista');
-  }
-  await must(apiOn(p1, 'auth.login', {}, { username: 'chefe', password: 'segredo-forte-1' }), 'entrar como contabilista');
-  await apiOn(p1, 'auth.user_save', {}, { username: 'rita', name: 'Rita', role: 'colaborador', password: 'colab-12345', payroll: '0' });
-  await must(apiOn(p2, 'auth.login', {}, { username: 'rita', password: 'colab-12345' }), 'entrar como colaborador');
-  // depois de entrar, recarrega (a página aberta antes ainda mostrava o pedido de palavra-passe)
-  await p1.goto(`${SB}/?r=1#/c/${cA}/painel`); await p1.waitForSelector('#company-select');
-  await p2.goto(`${SB}/?r=1#/c/${cB}/painel`); await p2.waitForSelector('#company-select');
-  await p1.waitForLoadState('networkidle'); await p2.waitForLoadState('networkidle');
-  await p1.click('#nav [data-group="relatorios"][aria-expanded="false"]').catch(() => {});
-  await p2.click('#nav [data-group="relatorios"][aria-expanded="false"]').catch(() => {});
-  expect((await navText(p1)).includes('Apuramento do TEU'), 'contabilista em A: menu com o TEU');
-  expect(!(await navText(p2)).includes('Apuramento do TEU'), 'colaborador em B ao mesmo tempo: menu sem o TEU');
-  expect(!(await navText(p2)).includes('Pessoal'), 'colaborador sem acesso: sem o Pessoal');
-  const n0 = { A: (await apiOn(p1, 'sales.list', { c: cA, year: 2026 })).data.total, B: (await apiOn(p1, 'sales.list', { c: cB, year: 2026 })).data.total };
-  const pa = (await apiOn(p1, 'thirdparties.list', { c: cA })).data.find((x) => x.type !== 'fornecedor')?.id;
-  const pb = (await apiOn(p2, 'thirdparties.list', { c: cB })).data.find((x) => x.type !== 'fornecedor')?.id;
-  const ln = (vat) => [{ description: 'Teste servidor', qty: 1, price: 2000, vat_code: vat }];
-  const [r1, r2] = await Promise.all([
-    p1.evaluate(async (b) => (await import('./assets/js/api.js')).api.post('sales.save', b).then(() => true, (e) => e.message), { type: 'FT', date: '2026-12-02', third_party: pa, lines: ln('TEU') }),
-    p2.evaluate(async (b) => (await import('./assets/js/api.js')).api.post('sales.save', b).then(() => true, (e) => e.message), { type: 'FT', date: '2026-12-02', third_party: pb, lines: ln('NOR') }),
-  ]);
-  expect(r1 === true && r2 === true, 'os dois gravam ao mesmo tempo, cada um na sua empresa', `${r1} / ${r2}`);
-  const n1 = { A: (await apiOn(p1, 'sales.list', { c: cA, year: 2026 })).data.total, B: (await apiOn(p1, 'sales.list', { c: cB, year: 2026 })).data.total };
-  expect(n1.A === n0.A + 1 && n1.B === n0.B + 1, 'um documento a mais em cada empresa', JSON.stringify({ n0, n1 }));
-  // o colaborador troca para A: continua sem Pessoal e sem a seleção/contas de B
-  current = 'C-16';
-  await switchTo(cA, p2);
-  await p2.click('#nav [data-group="relatorios"][aria-expanded="false"]').catch(() => {});
-  expect((await navText(p2)).includes('Apuramento do TEU') && !(await navText(p2)).includes('Pessoal'), 'colaborador troca para A: vê o TEU, continua sem o Pessoal');
-  const deny = await apiOn(p2, 'payroll.simulate', { c: cA, base: 50000 });
-  expect(deny.ok === false, 'colaborador: Pessoal recusado também em A', deny.error);
-  const wrongTeu = await apiOn(p1, 'teu.post', { c: cB }, { year: 2026, quarter: 1 });
-  expect(wrongTeu.ok === false, 'lançar TEU na empresa B (fora do REMPE) é recusado', wrongTeu.error);
-  await shot('C-16-colaborador-A', p2);
-  await cx1.close(); await cx2.close();
-}
+// ------------------------------------------------------------------------------------------------ C-17 assistente de arranque REMPE
+// empresa REMPE nova pelo diálogo, com a empresa B aberta antes; a meio do assistente troca para B e volta
+current = 'C-17';
+await page.goto(`${BASE}/?r=${Date.now()}#/c/${cB}/painel`);
+await page.waitForSelector('.content h1');
+await page.selectOption('#company-select', ''); // "Todas as empresas"
+await page.waitForSelector('#create');
+await page.click('#create');
+const nameR = `Quiosque REMPE ${Date.now() % 100000}`;
+await page.fill('.modal [name=name]', nameR);
+await page.fill('.modal [name=nif]', '255555556');
+await page.selectOption('.modal [name=regime]', 'rempe');
+if (await page.isVisible('.modal [name=rempe_category]')) await page.selectOption('.modal [name=rempe_category]', 'micro');
+await page.click('.modal button.primary');
+await page.waitForURL(/#\/c\/[^/]+\/arranque/, { timeout: 15000 });
+await page.waitForSelector('#wz-step');
+const cR = page.url().match(/#\/c\/([^/]+)\//)[1];
+const wzNext = async (to) => { await page.click('#wz-next'); await page.waitForSelector(`#wz-step[data-step="${to}"]`, { timeout: 15000 }); };
+await page.fill('[name=address]', 'Mercado do Plateau');
+await page.fill('[name=city]', 'Praia');
+await wzNext('regime');
+const regTxt = await page.innerText('#wz-step');
+expect(/REMPE/.test(regTxt) && /Tributo Especial Unificado/.test(regTxt), 'passo do regime: REMPE e TEU em vez do IVA');
+await page.check('[name=employees][value=sim]');
+await wzNext('fiscal');
+const fields = await page.$$eval('#wz-step [name]', (els) => els.map((e) => e.name));
+expect(fields.includes('teu_rate_bp') && !fields.includes('irpc_rate_bp'), 'parâmetros: taxa do TEU, sem IRPC', fields.join(','));
+await page.click('#wz-fill');
+await shot('C-17-arranque-parametros');
+// troca para B a meio do assistente e volta: B continua com IRPC e sem o TEU
+await switchTo(cB);
+await page.click('#nav [data-group="relatorios"][aria-expanded="false"]').catch(() => {});
+expect(!(await navText()).includes('Apuramento do TEU'), 'a meio do assistente, B continua sem o TEU');
+await nav(`c/${cR}/arranque`, '#wz-step');
+await page.click('[data-goto="2"]').catch(() => {});
+await page.waitForSelector('#wz-step[data-step="fiscal"]');
+await page.click('#wz-fill');
+await wzNext('inicio');
+const stR = (await api('onboarding.status', { c: cR })).data;
+expect(stR.done.fiscal, 'parâmetros do REMPE gravados (sem exigir o INPS da entidade)');
+await page.check('[name=start][value=novo]');
+await wzNext('faturacao');
+expect((await page.innerText('#wz-step')).includes('Preço sem imposto'), 'faturação: "preço sem imposto"');
+await page.fill('#wz-form [name=name]', 'Sumo natural');
+await page.fill('#wz-form [name=price]', '150');
+await wzNext('fim');
+const itR = (await api('items.list', { c: cR })).data;
+expect(itR[0]?.vat_code === 'TEU', 'artigo criado com o código TEU', itR[0]?.vat_code);
+await page.click('#wz-finish');
+await page.waitForURL(/vendas\/novo/, { timeout: 15000 });
+await page.waitForSelector('select[name=vat_code]');
+expect((await page.$eval('select[name=vat_code]', (s) => s.value)) === 'TEU', 'primeira fatura com TEU');
+const itB = (await api('items.list', { c: cB })).data;
+expect(!itB.some((x) => x.name === 'Sumo natural'), 'o artigo novo não aparece em B');
+
+if (process.env.SERVER_BASE) await serverScenarios();
 
 // ------------------------------------------------------------------------------------------------ fim
-current = 'fim';
-await browser.close();
-const nFail = results.filter((r) => r[0] === 'FALHA').length;
-console.log(`\n${results.length - nFail} verificações certas, ${nFail} falhas, ${errors.length} erros no browser.`);
-if (errors.length) console.log(errors.join('\n'));
-if (nFail || errors.length) process.exit(1);
-console.log('Empresas juntas no browser: tudo certo.');
+await finish();

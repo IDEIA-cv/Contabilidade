@@ -7,7 +7,8 @@
     "Ao trocar de empresa no seletor, as contas de caixa e banco das vendas, as contas e códigos de IVA das compras e as contas do imobilizado passam a ser sempre os da empresa aberta",
     "A seleção de documentos para exportar em ZIP deixa de passar de uma empresa para a outra",
     "Uma conta nova no plano de contas aparece logo nas vendas, compras e imobilizado, sem recarregar",
-    "Avisos no ecrã do TEU (empresa fora do REMPE) e no apuramento do IVA (empresa no REMPE); a declaração e os dados do TEU só se gravam em empresas que estiveram no REMPE"
+    "Avisos no ecrã do TEU (empresa fora do REMPE) e no apuramento do IVA (empresa no REMPE); a declaração e os dados do TEU só se gravam em empresas que estiveram no REMPE",
+    "DPR de empresas no REMPE com aviso do regime; no assistente de arranque, o INPS da entidade deixa de ser obrigatório no REMPE"
   ],
   "minima_correta": {},
   "etapas_dias": 0

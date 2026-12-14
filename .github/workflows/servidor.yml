@@ -113,6 +113,7 @@ jobs:
           node tests/e2e/dpr.mjs
           node tests/e2e/pesquisa.mjs
           PHP_AS="sudo -u www-data php" node tests/e2e/fatura-eletronica.mjs
+          node tests/e2e/fatura-eletronica-rempe.mjs
 
       - name: Atualização dentro da aplicação (pacote portátil, lançador, cópias, bloqueio, voltar atrás)
         run: node tests/e2e/update.mjs
@@ -123,6 +124,8 @@ jobs:
           curl -sk "https://$IP:8443/api.php?action=auth.status" >/dev/null   # cria o código de instalação
           CODE=$(sudo cat /var/www/ideia-dados/codigo-instalacao.txt)
           NODE_TLS_REJECT_UNAUTHORIZED=0 BASE="https://$IP:8443" HTTP_BASE="http://$IP:8081" CODE="$CODE" node tests/e2e/server.mjs
+          # empresa REMPE e empresa em contabilidade organizada com dois utilizadores ao mesmo tempo (contabilista e colaborador)
+          SERVER_ONLY=1 SERVER_BASE="https://$IP:8443" ADMIN_USER=contabilista ADMIN_PW=segredo-forte-9 node tests/e2e/empresas-juntas.mjs
 
       - name: Registo de erros do Apache
         if: failure()

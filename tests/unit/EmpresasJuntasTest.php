@@ -13,6 +13,7 @@ use Ideia\Dpr;
 use Ideia\Integrity;
 use Ideia\FiscalParams;
 use Ideia\Ledger;
+use Ideia\Onboarding;
 use Ideia\Payroll;
 use Ideia\Purchases;
 use Ideia\Regime;
@@ -161,5 +162,87 @@ return [
         Integrity::guard('sales.save', $dbB, 'POST'); // não lança
         $ok = Sales::save($dbB, ['type' => 'FT', 'date' => '2026-02-02', 'third_party' => $cliB, 'issue' => true, 'lines' => $line]);
         same('emitido', $ok['status']);
+    },
+
+    'C-U8 DPR de uma empresa no REMPE: IRPS e INPS do trabalhador, XML válido e aviso sobre a micro' => function () {
+        [[$a, $dbA], [$b, $dbB]] = juntasSetup();
+        foreach ([$dbA, $dbB] as $db) {
+            $db->setMeta('company_tax_office', '223');
+            Payroll::saveEmployee($db, ['name' => 'Sónia Duarte', 'nif' => '123456789', 'inps_number' => '1001', 'base' => '60 000']);
+            $r = Payroll::create($db, 2026, 3);
+            Payroll::post($db, (int) $r['id']);
+        }
+        $pa = Dpr::preview($dbA, 2026, 3, '2026-04-10');
+        $pb = Dpr::preview($dbB, 2026, 3, '2026-04-10');
+        same([], $pa['errors']);
+        same($pb['lines'][0]['ir_teu'], $pa['lines'][0]['ir_teu'], 'IRPS igual nas duas');
+        same($pb['lines'][0]['inps'], $pa['lines'][0]['inps'], 'INPS do trabalhador igual (8,5%)');
+        same(5100, $pa['lines'][0]['inps']);
+        check((bool) array_filter($pa['warnings'], fn($w) => str_contains($w, 'REMPE (micro)')), 'aviso da micro no REMPE');
+        check(!array_filter($pb['warnings'], fn($w) => str_contains($w, 'REMPE')), 'sem aviso em B');
+        same(0, (int) $dbA->value("SELECT COALESCE(SUM(inps_employer_cents),0) FROM payroll_lines"), 'A sem INPS da entidade');
+        check((int) $dbB->value("SELECT COALESCE(SUM(inps_employer_cents),0) FROM payroll_lines") > 0, 'B com INPS da entidade');
+        $x = Dpr::export($dbA, 2026, 3, [], '2026-04-10');
+        same(true, $x['validated'], 'DPR de A válida pelo XSD');
+        // pequena empresa: aviso sem a parte da micro
+        Regime::change($dbA, ['regime' => 'rempe', 'from' => '2026-04-01', 'category' => 'pequena', 'confirm' => true]);
+        $r = Payroll::create($dbA, 2026, 4);
+        Payroll::post($dbA, (int) $r['id']);
+        $w = implode(' ', Dpr::preview($dbA, 2026, 4, '2026-05-10')['warnings']);
+        check(str_contains($w, 'INPS da entidade está incluído no TEU') && !str_contains($w, 'micro'), $w);
+    },
+
+    'C-U9 mudança de regime a meio do trimestre (16/05): IVA, TEU, salários e DPR de cada parte' => function () {
+        [, [$b, $dbB, $cliB, $supB]] = juntasSetup();
+        $dbB->setMeta('company_tax_office', '223');
+        $line = static fn(string $vat = '') => [array_filter(['description' => 'Serviço', 'qty' => '1', 'price' => '10 000,00', 'vat_code' => $vat])];
+        Sales::save($dbB, ['type' => 'FT', 'date' => '2026-05-10', 'third_party' => $cliB, 'issue' => true, 'lines' => $line()]);
+        Purchases::save($dbB, ['type' => 'FC', 'date' => '2026-05-12', 'third_party' => $supB, 'supplier_doc' => 'FT 1', 'register' => true,
+            'lines' => [['description' => 'Mercadoria', 'qty' => '1', 'price' => '2 000,00', 'account' => '311']]]);
+        Regime::change($dbB, ['regime' => 'rempe', 'from' => '2026-05-16', 'category' => 'pequena', 'confirm' => true]);
+        // depois de 16/05: IVA recusado, TEU por omissão
+        $d = Sales::save($dbB, ['type' => 'FT', 'date' => '2026-05-20', 'third_party' => $cliB, 'lines' => $line('NOR')]);
+        throws(fn() => Sales::issue($dbB, (int) $d['id']), 'REMPE');
+        $teuDoc = Sales::save($dbB, ['type' => 'FT', 'date' => '2026-05-20', 'third_party' => $cliB, 'issue' => true, 'lines' => $line()]);
+        same('TEU', $teuDoc['lines'][0]['vat_code']);
+        // compra depois de 16/05: IVA para o gasto
+        $fc = Purchases::save($dbB, ['type' => 'FC', 'date' => '2026-05-25', 'third_party' => $supB, 'supplier_doc' => 'FT 2', 'register' => true,
+            'lines' => [['description' => 'Mercadoria', 'qty' => '1', 'price' => '2 000,00', 'account' => '311']]]);
+        same(0, (int) $dbB->value("SELECT COUNT(*) FROM entry_lines WHERE entry_id = ? AND account LIKE '2432%'", [$fc['entry_id']]));
+        // IVA de maio: só a parte antes do REMPE (1 500 liquidado, 300 dedutível)
+        $v = Vat::settlement($dbB, 2026, 5, 5);
+        same(150000, $v['liquidado']);
+        same(30000, $v['dedutivel']);
+        // TEU do 2.º trimestre: só as vendas a partir de 16/05
+        $q = Teu::quarter($dbB, 2026, 2);
+        check($q['rempe'], 'trimestre com dias no REMPE');
+        same(1000000, (int) $q['turnover'], 'só a fatura de 20/05');
+        // prazos: IVA de maio (ainda tem dias fora do REMPE) e TEU do trimestre
+        same('contabilidade_organizada', Regime::at($dbB, '2026-05-15'));
+        // salários de maio: a taxa da entidade é a do último dia do mês (REMPE: 0); abril continua com 16%
+        Payroll::saveEmployee($dbB, ['name' => 'Pedro Lima', 'nif' => '123456789', 'inps_number' => '1', 'base' => '50 000']);
+        $apr = Payroll::create($dbB, 2026, 4);
+        $may = Payroll::create($dbB, 2026, 5);
+        same(1600, (int) $apr['inps_employer_bp']);
+        same(0, (int) $may['inps_employer_bp']);
+        Payroll::post($dbB, (int) $may['id']);
+        $p = Dpr::preview($dbB, 2026, 5, '2026-06-10');
+        same([], $p['errors']);
+        same(4250, $p['lines'][0]['inps'], 'DPR de maio com o INPS do trabalhador');
+    },
+
+    'C-U10 assistente de arranque: parâmetros de cada regime (no REMPE o INPS da entidade não é obrigatório)' => function () {
+        [[$a, $dbA], [$b, $dbB]] = juntasSetup();
+        foreach ([$dbA, $dbB] as $db) {
+            Onboarding::save($db, ['employees' => 'sim']);
+        }
+        $req = static fn(Db $db) => array_column(Onboarding::status($db)['fiscal'], 'required', 'key');
+        $ra = $req($dbA);
+        $rb = $req($dbB);
+        check(isset($ra['teu_rate_bp']) && !isset($ra['irpc_rate_bp']), 'A: TEU e não IRPC');
+        check(isset($rb['irpc_rate_bp']) && !isset($rb['teu_rate_bp']), 'B: IRPC e não TEU');
+        same(false, $ra['inps_employer_bp'], 'A: INPS da entidade à mostra, não obrigatório');
+        same(true, $rb['inps_employer_bp'], 'B: INPS da entidade obrigatório');
+        same(true, $ra['inps_employee_bp']);
     },
 ];
