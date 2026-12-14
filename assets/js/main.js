@@ -28,7 +28,8 @@ import * as socios from './views/socios.js';
 import * as contas from './views/contas.js';
 import * as fechoMes from './views/month-close.js';
 import * as arranque from './views/onboarding.js';
-import { attachHelp, helpKey } from './help.js';
+import * as ajuda from './views/help.js';
+import { attachHelp, helpKey, hasHelp, helpHref, searchHelp } from './help.js';
 import { initNotifications, hideBell, refreshBell, ensureTerms } from './notifications.js';
 import { initSearch, renderSearchButton } from './search.js';
 
@@ -44,6 +45,7 @@ const ICONS = {
   relatorios: '<path d="M14 2H6v20h12V6z"/><path d="M14 2v4h4M9 18v-4M12 18v-7M15 18v-2"/>',
   estatisticas: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
   pessoal: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/>',
+  ajuda: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4.1"/><path d="M12 17.6v.1"/>',
   dados: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
 };
 const NAV = [
@@ -56,6 +58,7 @@ const NAV = [
   { key: 'relatorios', label: 'Relatórios', items: [['relatorios/balancete', 'Balancete'], ['relatorios/razao', 'Extrato de conta'], ['relatorios/diario', 'Diário'], ['relatorios/balanco', 'Balanço'], ['relatorios/dr', 'Demonstração dos resultados'], ['iva', 'Apuramento do IVA'], ['teu', 'Apuramento do TEU']] },
   { key: 'estatisticas', label: 'Estatísticas', items: [['estatisticas/racios', 'Rácios financeiros'], ['estatisticas/vendas', 'Vendas e artigos'], ['estatisticas/compras', 'Compras'], ['estatisticas/prazos', 'Prazos de pagamento'], ['estatisticas/gastos', 'Estrutura de gastos'], ['estatisticas/terceiros', 'Clientes e fornecedores'], ['estatisticas/orcamento', 'Orçamento'], ['estatisticas/previsao', 'Previsão'], ['estatisticas/indicadores', 'Indicadores próprios'], ['estatisticas/pessoal', 'Pessoal'], ['estatisticas/relatorio', 'Relatório de atividade']] },
   { key: 'dados', label: 'Dados e configuração', items: [['importar', 'Importar e exportar'], ['exercicios', 'Exercícios e fecho'], ['fecho-mes', 'Fecho do mês'], ['prestacao-contas', 'Prestação de contas'], ['iva/codigos', 'Códigos de IVA'], ['empresa', 'Empresa e cópias'], ['atividade', 'Histórico de atividade']] },
+  { key: 'ajuda', label: 'Ajuda', href: 'ajuda' },
 ];
 /** Entradas de menu visíveis: o TEU só aparece a empresas que estão ou estiveram no REMPE. */
 const everRempe = () => (state.info?.regime_info?.history || []).some((h) => h.regime === 'rempe');
@@ -82,10 +85,10 @@ function navActive(p, cur, full) {
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
   relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario, teu, socios, 'prestacao-contas': contas, 'fecho-mes': fechoMes, arranque,
-  notificacoes, atualizacoes,
+  notificacoes, atualizacoes, ajuda,
 };
-/** Ecrãs que também abrem sem empresa (a partir do sino ou da faixa de atualização). */
-const GLOBAL_ROUTES = { notificacoes, atualizacoes };
+/** Ecrãs que também abrem sem empresa (a partir do sino, da faixa de atualização ou da Ajuda). */
+const GLOBAL_ROUTES = { notificacoes, atualizacoes, ajuda };
 
 export function go(path) {
   const hash = '#/' + path.replace(/^#?\/?/, '');
@@ -131,7 +134,9 @@ function renderChrome(route = '') {
   const right = document.getElementById('topbar-right');
   if (!state.company) {
     renderCtxNav(null);
-    nav.innerHTML = '<a href="#/" class="active">Empresas</a>';
+    const help = parseHash().parts[0] === 'ajuda';
+    nav.innerHTML = `<a href="#/" class="${help ? '' : 'active'}">Empresas</a>
+      <a href="#/ajuda" class="nav-top ${help ? 'active' : ''}" ${help ? 'aria-current="page"' : ''}>${icon('ajuda')}<span>Ajuda</span></a>`;
     sw.innerHTML = '';
     right.innerHTML = '';
     renderSearchButton();
@@ -233,6 +238,8 @@ async function route_() {
   helpObserver.disconnect();
   helpObserver.observe(view, { childList: true });
   document.getElementById('sidebar').classList.remove('open');
+  // ecrã de onde se foi para a Ajuda: segue com "Comunicar um problema" (sem o identificador da empresa)
+  if (!/^(c\/[^/]+\/)?ajuda(\/|$)/.test(parts.join('/'))) { try { sessionStorage.setItem('ideia.help.from', location.hash); } catch { /* sem armazenamento */ } }
   try {
     if (parts[0] !== 'c' || !parts[1]) {
       state.company = null; state.info = null; api.company = null;
@@ -422,6 +429,13 @@ new MutationObserver(markScrollRegions).observe(document.body, { childList: true
 window.addEventListener('resize', markScrollRegions);
 
 window.addEventListener('hashchange', route_);
+// F1 abre a Ajuda no tema do ecrã aberto (ou o índice); dentro da Ajuda não faz nada
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'F1' || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('locked')) return;
+  e.preventDefault();
+  if (/^#\/(c\/[^/]+\/)?ajuda(\/|$|\?)/.test(location.hash)) return;
+  location.hash = helpHref(currentHelp && hasHelp(currentHelp) ? currentHelp : '');
+});
 document.getElementById('menu-btn').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 // (o registo para o IdeiaBugCatcher é feito por assets/js/bugcatcher.js)
 window.addEventListener('unhandledrejection', (e) => { if (!e.reason?.auth) toast(e.reason?.message || String(e.reason), 'bad'); });
@@ -451,6 +465,8 @@ const EXTRA_SCREENS = [['calendario', 'Calendário fiscal', 'Painel'], ['notific
   ['vendas/novo?type=FT', 'Nova fatura', 'Vendas'], ['lancamento/novo', 'Novo lançamento', 'Contabilidade'], ['calendario/feriados', 'Feriados e dias de trabalho', 'Calendário']];
 initSearch({
   state, go, cpath,
+  // textos da Ajuda: abrem o tema na área de Ajuda da empresa aberta
+  help: (q) => searchHelp(q, 4).map((x) => ({ href: 'ajuda/' + x.key, label: x.title, sub: x.snippet })),
   screens: () => {
     const noPayroll = state.auth?.user && !state.auth.user.payroll;
     return [...NAV.filter((g) => !(noPayroll && g.key === 'pessoal')).flatMap((g) => (g.items ? visible(g.items).map(([p, l]) => [p, l, g.label]) : [[g.href, g.label, '']])),

@@ -347,6 +347,66 @@ tr.deduction td { background: var(--warn-soft); }
 .help-panel dl { margin: 0; display: grid; gap: 6px; }
 .help-panel dt { font-weight: 600; }
 .help-panel dd { margin: 0 0 0 12px; color: var(--muted); }
+.help-panel .help-more { margin: 12px 0 0; color: var(--muted); }
+
+/* Área de Ajuda (v0.28) */
+.help-back { display: inline-block; font-size: 14px; margin-bottom: 4px; }
+.help-search-label { display: block; font-weight: 600; font-size: 16px; margin-bottom: 6px; }
+.help-search input[type=search] { width: 100%; font-size: 16px; padding: 10px 12px; }
+.help-search .small { margin: 6px 0 0; }
+.help-hits { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.help-hits li { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
+.help-hits li:hover { border-color: var(--primary); }
+.help-hits p { margin: 4px 0 0; color: var(--muted); }
+.help-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.help-tile { display: flex; flex-direction: column; gap: 4px; margin: 0; color: var(--text); border-left: 4px solid var(--primary); }
+.help-tile:hover { text-decoration: none; border-color: var(--primary); }
+.help-tile b { color: var(--primary); font-size: 15px; }
+.help-tile span { color: var(--muted); font-size: 14px; }
+.help-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.help-index .card { margin: 0; }
+.help-group h2 { font-size: 16px; margin: 0 0 8px; }
+.help-group ul, .help-related ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.help-foot { margin-top: 16px; }
+.help-topic { max-width: 820px; }
+.help-topic .help-what { font-size: 16px; line-height: 1.55; }
+.help-topic h2, .help-topic h4 { font-size: 15px; margin: 18px 0 8px; }
+.help-topic h3 { margin: 0 0 8px; }
+.help-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.help-steps li { counter-increment: s; position: relative; padding-left: 34px; line-height: 1.5; }
+.help-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: var(--primary-ink);
+  font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.help-terms { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 8px 16px; margin: 0; }
+.help-terms dt { font-weight: 600; }
+.help-terms dd { margin: 0; color: var(--muted); }
+.help-related { max-width: 820px; }
+.help-related h2 { font-size: 15px; margin: 0 0 8px; }
+.help-letters { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.help-letters a { min-width: 30px; padding: 4px 8px; text-align: center; border: 1px solid var(--border); border-radius: 6px; }
+.help-glossary h2 { font-size: 18px; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--border); scroll-margin-top: 80px; }
+.help-glossary section:first-child h2 { margin-top: 0; }
+.help-glossary dl { margin: 0; display: grid; gap: 10px; }
+.help-glossary dt { font-weight: 600; }
+.help-glossary dd { margin: 2px 0 0; color: var(--muted); }
+.help-glossary .gl-item[hidden], .help-glossary section[hidden] { display: none; }
+.help-contact { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+.help-contact .card { margin: 0; }
+.help-contact h2 { font-size: 16px; margin: 0 0 8px; }
+.help-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; }
+.help-facts dt { color: var(--muted); }
+.help-facts dd { margin: 0; overflow-wrap: anywhere; }
+.help-report { grid-column: 1 / -1; }
+.help-report form { max-width: 760px; }
+.help-report textarea { width: 100%; }
+.help-print-area { font-size: 20px; margin: 24px 0 8px; }
+@media (max-width: 640px) { .help-terms { grid-template-columns: 1fr; gap: 2px; } .help-terms dd { margin-bottom: 8px; } }
+@media print {
+  .help-topic, .help-related { max-width: none; }
+  .help-print-group { break-before: page; }
+  .help-print-group:first-of-type { break-before: auto; }
+  .help-topic { break-inside: avoid; margin-bottom: 12px; }
+  .help-steps li::before { background: none; color: #000; border: 1px solid #000; }
+}
 
 /* ---------------------------------------------------------------- avatar e menu da conta (canto superior direito) */
 .topbar-bell { display: flex; align-items: center; }

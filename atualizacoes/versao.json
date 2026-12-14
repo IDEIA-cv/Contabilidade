@@ -1,14 +1,16 @@
 {
-  "versao": "0.27.1",
+  "versao": "0.28.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Empresas no REMPE e em contabilidade organizada abertas ao mesmo tempo: cada ecrã usa só os dados da empresa aberta.",
+  "resumo": "Nova área de Ajuda no menu: todos os temas num só sítio, com pesquisa, glossário, guia em PDF e envio de um problema.",
   "novidades": [
-    "Ao trocar de empresa no seletor, as contas de caixa e banco das vendas, as contas e códigos de IVA das compras e as contas do imobilizado passam a ser sempre os da empresa aberta",
-    "A seleção de documentos para exportar em ZIP deixa de passar de uma empresa para a outra",
-    "Uma conta nova no plano de contas aparece logo nas vendas, compras e imobilizado, sem recarregar",
-    "Avisos no ecrã do TEU (empresa fora do REMPE) e no apuramento do IVA (empresa no REMPE); a declaração e os dados do TEU só se gravam em empresas que estiveram no REMPE",
-    "DPR de empresas no REMPE com aviso do regime; no assistente de arranque, o INPS da entidade deixa de ser obrigatório no REMPE"
+    "Entrada \"Ajuda\" no menu lateral (também sem empresa aberta) e no menu da sua conta; F1 abre a ajuda do ecrã onde está",
+    "Índice de todos os temas por área do programa, com pesquisa sem acentos e \"Ir para o ecrã\"",
+    "Primeiros passos, cópias de segurança, pesquisa e várias empresas explicados; ajuda própria nos ecrãs de faltas, férias, mapa anual, DPR, simulador e importação do Pessoal",
+    "Glossário com os termos da contabilidade em linguagem corrente, e a ajuda toda pronta a imprimir",
+    "Guia do utilizador em PDF incluído no programa, para ler sem internet",
+    "A pesquisa (Ctrl+K) procura também nos textos da ajuda",
+    "\"Comunicar um problema\": descreva o que aconteceu e a mensagem segue pelo envio de erros, com os números e e-mails ocultados"
   ],
   "minima_correta": {},
   "etapas_dias": 0

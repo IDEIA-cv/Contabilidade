@@ -48,6 +48,7 @@ final class SystemRoutes
                 return true;
             }],
             'bugs.flush' => [Route::GLOBAL | Route::PUBLIC_LOCAL, static fn(Request $req, ?Db $db, array $in): mixed => BugCatcher::flush()],
+            'bugs.feedback' => [Route::GLOBAL | Route::READONLY_OK, static fn(Request $req, ?Db $db, array $in): mixed => BugCatcher::feedback((string) ($in['message'] ?? ''), (string) ($in['route'] ?? ''))],
             'bugs.status' => [Route::READ | Route::GLOBAL, static fn(Request $req, ?Db $db, array $in): mixed => BugCatcher::status()],
             'bugs.save' => [Route::ADMIN | Route::GLOBAL, static fn(Request $req, ?Db $db, array $in): mixed => BugCatcher::setEnabled(Input::flag($in['enabled'] ?? null))],
             'bugs.test' => [Route::ADMIN | Route::GLOBAL, static fn(Request $req, ?Db $db, array $in): mixed => BugCatcher::test()],

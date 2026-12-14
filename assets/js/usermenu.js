@@ -3,6 +3,7 @@
 // O lugar à esquerda do avatar (#topbar-bell) fica reservado ao sino das notificações.
 import { api } from './api.js';
 import { esc, modal, toast, formData } from './util.js';
+import { helpHref } from './help.js';
 
 const ICON_PERSON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg>';
 
@@ -50,6 +51,7 @@ export function renderUserMenu(a, hooks) {
         ${u ? '<button type="button" data-act="account">A minha conta</button><button type="button" data-act="activity">A minha atividade</button>' : ''}
         ${isAdmin ? `<button type="button" data-act="access">${u ? 'Utilizadores e acessos' : 'Ativar utilizadores e palavra-passe'}</button>` : ''}
         ${u && isAdmin ? '<button type="button" data-act="log">Registo de acessos</button>' : ''}
+        <button type="button" data-act="help">Ajuda</button>
         <button type="button" data-act="updates">Atualizações</button>
         ${a.enabled ? '<button type="button" id="logout" data-act="logout" class="danger-text">Sair</button>' : ''}
       </div>
@@ -87,6 +89,7 @@ export function renderUserMenu(a, hooks) {
       if (act === 'access') return accessDialog(hooks);
       if (act === 'log') return accessDialog(hooks, true);
       if (act === 'updates') { location.hash = '#/atualizacoes'; return; }
+      if (act === 'help') { location.hash = helpHref(); return; }
       if (act === 'activity') {
         const c = location.hash.match(/^#\/c\/([^/?]+)/);
         if (c) { location.hash = `#/c/${c[1]}/atividade?mine=1`; return; }

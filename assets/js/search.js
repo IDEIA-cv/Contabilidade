@@ -1,12 +1,12 @@
 // Pesquisa global (v0.26): botão na barra do topo e Ctrl+K (⌘K no Mac). Procura na empresa aberta (search.global) e
-// nos ecrãs do menu. Teclado: ↑ ↓ escolhem, Enter abre, Esc fecha. Padrão "combobox" com lista (WAI-ARIA).
+// nos ecrãs do menu e (v0.28) nos textos da Ajuda. Teclado: ↑ ↓ escolhem, Enter abre, Esc fecha. Padrão "combobox" com lista (WAI-ARIA).
 import { api } from './api.js';
 import { esc, modal, debounce } from './util.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-let ctx = null; // { state, go, cpath, screens: () => [[path, label, section]] }
+let ctx = null; // { state, go, cpath, screens: () => [[path, label, section]], help: (q) => [{ href, label, sub }] }
 let open = null;
 
 /** Liga a pesquisa: botão em #topbar-search (só com uma empresa aberta) e o atalho de teclado. */
@@ -39,7 +39,7 @@ function openSearch() {
     title: 'Pesquisar',
     body: `<div class="gs">
       <input id="gs-input" type="search" role="combobox" aria-expanded="false" aria-controls="gs-list" aria-autocomplete="list" autocomplete="off"
-        aria-label="Pesquisar na empresa" placeholder="Clientes, faturas, artigos, contas, lançamentos, ecrãs…">
+        aria-label="Pesquisar na empresa" placeholder="Clientes, faturas, artigos, contas, ecrãs, ajuda…">
       <div id="gs-list" role="listbox" aria-label="Resultados"></div>
       <p class="gs-status small muted" id="gs-status" role="status" aria-live="polite"></p>
       <p class="gs-foot small muted"><kbd>↑</kbd> <kbd>↓</kbd> escolher · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> fechar · Um valor (ex.: 115 000) procura documentos com esse total.</p></div>`,
@@ -96,12 +96,15 @@ function openSearch() {
       return;
     }
     const local = screens(q);
-    draw(local.length ? [{ label: 'Ecrãs', items: local }] : [], q);
+    // a ajuda fica no fim: os dados da empresa vêm primeiro
+    const help = (ctx.help?.(q) || []).map((x) => ({ ...x, sub: x.sub.length > 90 ? x.sub.slice(0, 88).trimEnd() + '…' : x.sub }));
+    const helpGroup = help.length ? [{ label: 'Ajuda', items: help }] : [];
+    draw([...(local.length ? [{ label: 'Ecrãs', items: local }] : []), ...helpGroup], q);
     status.textContent = 'A pesquisar…';
     try {
       const r = await api.get('search.global', { q });
       if (my !== seq || !el.isConnected) return;
-      const groups = [...(local.length ? [{ label: 'Ecrãs', items: local }] : []), ...r.groups];
+      const groups = [...(local.length ? [{ label: 'Ecrãs', items: local }] : []), ...r.groups, ...helpGroup];
       draw(groups, q);
       const total = groups.reduce((s, g) => s + g.items.length, 0);
       status.textContent = total ? `${total} resultado${total === 1 ? '' : 's'}.` : `Nada encontrado para "${q}".`;

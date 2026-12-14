@@ -92,7 +92,7 @@ location ~ /\.                     { return 404; }
 location ~ ^/(data|src|database|tests|tools|docs|resources)(/|$) { return 404; }
 location = /index.php { include fastcgi_params; fastcgi_param SCRIPT_FILENAME $document_root/index.php; fastcgi_param IDEIA_MODE servidor; fastcgi_param IDEIA_DATA_DIR /srv/ideia-dados; fastcgi_pass unix:/run/php/php8.3-fpm.sock; }
 location = /api.php   { include fastcgi_params; fastcgi_param SCRIPT_FILENAME $document_root/api.php;   fastcgi_param IDEIA_MODE servidor; fastcgi_param IDEIA_DATA_DIR /srv/ideia-dados; fastcgi_pass unix:/run/php/php8.3-fpm.sock; }
-location ~ ^/assets/.+\.(css|js|svg)$ { try_files $uri =404; }
+location ~ ^/assets/.+\.(css|js|svg|png|pdf)$ { try_files $uri =404; }
 location / { return 404; }
 location = / { rewrite ^ /index.php last; }   # não use try_files aqui: serviria o código do index.php
 ```
