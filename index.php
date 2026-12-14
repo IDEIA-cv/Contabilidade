@@ -47,6 +47,7 @@ $server = Server::isServer();
       <header class="topbar">
         <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">☰</button>
         <div class="crumbs" id="crumbs"></div>
+        <div class="topbar-search" id="topbar-search"></div>
         <div class="topbar-right" id="topbar-right"></div>
         <!-- lugar reservado ao sino das notificações (à esquerda do avatar) -->
         <div class="topbar-bell" id="topbar-bell" hidden></div>

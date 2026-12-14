@@ -2,8 +2,9 @@
 
 Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF), que funciona **no seu computador** (PC ou Mac), sem cloud. Cada empresa é um único ficheiro `.ideia` que se copia para outro computador.
 
-## Funcionalidades (v0.25)
+## Funcionalidades (v0.26)
 
+- **Assistente de arranque** para empresas novas (dados, regime, parâmetros fiscais, saldos de abertura, faturação) e **pesquisa global** na barra do topo (Ctrl+K)
 - **Vendas**: artigos (produtos e serviços), faturas, faturas-recibo, orçamentos, pró-formas, guias de entrega e de transporte, notas de crédito e de débito, recibos — numeração automática por tipo e série, impressão A4/PDF, lançamento contabilístico automático (a comunicação e-Fatura à DNRE será ligada quando houver credenciais)
 - **Documentos relacionados**: nota de crédito e recibo a partir da lista, associar documentos (ex.: orçamento ↔ fatura), duplicar para outro tipo com associação
 - **Exportar documentos em ZIP** (vendas e compras), escolhidos à mão ou pelos filtros; tema claro, escuro ou automático
@@ -64,7 +65,7 @@ Em cada push corre a CI de qualidade (`.github/workflows/qualidade.yml`: PHPStan
 
 ## Estado
 
-Versão 0.25, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
+Versão 0.26, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
 
 ## Ramos
 

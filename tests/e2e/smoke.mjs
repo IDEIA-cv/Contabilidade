@@ -60,8 +60,8 @@ const name = 'Teste E2E ' + Date.now();
 await page.fill('.modal [name=name]', name);
 await page.fill('.modal [name=nif]', '123456789');
 await page.click('.modal button.primary');
-await page.waitForSelector('.kpi');
-await page.goto(page.url().replace('/painel', '/lancamento/novo'));
+await page.waitForSelector('#wz-step'); // empresa nova: abre o assistente de arranque
+await page.goto(page.url().replace('/arranque', '/lancamento/novo'));
 await page.waitForSelector('#lines tr');
 await page.fill('#head [name=description]', 'Realização de capital (teste)');
 const rows = await page.$$('#lines tr');

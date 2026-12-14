@@ -40,7 +40,7 @@ O conteúdo vem de [`atualizacoes/versao.json`](../atualizacoes/LEIA-ME.md) (ní
 
 **Chaves.** Gerar uma vez, num computador da IDEIA: `php tools/atualizacoes/gerar-chave.php ideia-2026 <pasta segura>` (e de novo para `ideia-2026-reserva`). Fazer commit das públicas; a privada principal vai para o segredo `IDEIA_UPDATE_SIGNING_KEY` do ambiente **assinatura** do GitHub (Settings → Environments, com aprovação manual obrigatória) e fica guardada offline. O job `manifesto` do `portatil.yml` só corre depois dessa aprovação.
 
-Verificação: no máximo uma vez por dia (`updates.check`, cache em `<dados>/atualizacao.json`), sem enviar dados das empresas. `IDEIA_UPDATE_CHECK=0` desliga; o administrador também a pode desligar na vista Atualizações. Variáveis para testes: `IDEIA_UPDATE_URL`, `IDEIA_UPDATE_CHANNEL`, `IDEIA_TEST_UPDATE_KEY` (ficheiro com uma chave pública de teste), `IDEIA_TODAY`, `IDEIA_UPDATE_STRATEGY`.
+Verificação: no máximo uma vez por dia (`updates.check`, cache em `<dados>/atualizacao.json`), sem enviar dados das empresas. `IDEIA_UPDATE_CHECK=0` desliga; o administrador também a pode desligar na vista Atualizações. Variáveis para testes: `IDEIA_UPDATE_URL`, `IDEIA_UPDATE_CHANNEL`, `IDEIA_TEST_UPDATE_KEY` (ficheiro com uma chave pública de teste), `IDEIA_TODAY`, `IDEIA_UPDATE_STRATEGY`, `IDEIA_UPDATE_ROOT` (só na linha de comandos: pasta do programa a atualizar nos testes).
 
 ### Níveis
 
@@ -80,6 +80,6 @@ Uma atualização interrompida (computador desligou a meio) é detetada pela ida
 
 ## Testes
 
-- Unitários: `tests/unit/UpdatesTest.php`, `tests/unit/NotificationsTest.php`, `tests/unit/FiscalRulesTest.php` (regras com data, v0.14).
+- Unitários: `tests/unit/UpdatesTest.php`, `tests/unit/NotificationsTest.php`, `tests/unit/FiscalRulesTest.php` (regras com data, v0.14) e `tests/unit/UpdatesFluxoTest.php` (v0.26): o atualizador inteiro numa instalação descartável apontada por `IDEIA_UPDATE_ROOT` (aceite só na linha de comandos) e numa pasta de dados própria — cópia por cima, primeiro arranque e autoteste, voltar atrás, interrompida, pacote portátil com o lançador (ao fechar, troca de `app/`, reverter) e recusas.
 - Migração a partir de versões antigas: `tests/migracao.sh 10` cria a empresa de demonstração com o código de cada uma das últimas 10 versões do histórico e abre-a com a versão atual (`tests/migracao.php`): linhas por tabela iguais, esquema atual, cópia `antes-esquema`, `integrity_check` e cadeias. Corre em cada PR.
 - No browser: `node tests/e2e/update.mjs` monta um pacote portátil da versão atual e uma versão +1 assinada com uma chave de teste, e confirma no browser: aviso no sino, bloqueio pela e-Fatura pendente, atualizar, ecrã de espera, recarregar na versão nova, dados iguais (impressão digital das tabelas), cópia `antes-de` conferida, pasta anterior guardada, escritas recusadas com bloqueio, voltar atrás. Corre no Linux (`servidor.yml`, em cada PR) e no Windows (`portatil.yml`).

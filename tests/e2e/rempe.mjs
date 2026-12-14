@@ -44,7 +44,7 @@ if (!(await page.isVisible('.modal [name=rempe_category]'))) fail('categoria do 
 await page.selectOption('.modal [name=rempe_category]', 'micro');
 await page.screenshot({ path: `${OUT}rempe-01-nova-empresa.png` });
 await page.click('.modal button.primary');
-await page.waitForURL(/#\/c\/[^/]+\/painel/, { timeout: 15000 });
+await page.waitForURL(/#\/c\/[^/]+\/arranque/, { timeout: 15000 }); // empresa nova: assistente de arranque
 const id = page.url().match(/#\/c\/([^/]+)\//)[1];
 const c = `c/${id}`;
 const info = (await api('company.info', { c: id })).data;

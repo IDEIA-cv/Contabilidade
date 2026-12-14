@@ -108,6 +108,8 @@ jobs:
           node tests/e2e/prestacao-contas.mjs
           node tests/e2e/rempe.mjs
           node tests/e2e/cenarios-dois-regimes.mjs
+          node tests/e2e/arranque.mjs
+          node tests/e2e/pesquisa.mjs
           PHP_AS="sudo -u www-data php" node tests/e2e/fatura-eletronica.mjs
 
       - name: Atualização dentro da aplicação (pacote portátil, lançador, cópias, bloqueio, voltar atrás)

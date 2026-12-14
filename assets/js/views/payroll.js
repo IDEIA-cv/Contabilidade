@@ -108,7 +108,7 @@ function itemsEditor(container, types, items) {
     .filter((x) => x.item_id || x.amount.trim());
 }
 
-async function renderHome({ view }) {
+async function renderHome({ view, query = {} }) {
   setCrumbs('Pessoal');
   const [emps, runs, fp, types, obligations, setup] = await Promise.all([api.get('payroll.employees'), api.get('payroll.runs', { year: state.year }), api.get('fiscal.params'),
     api.get('payroll.items'), api.get('payroll.obligations', { year: state.year }), api.get('payroll.setup')]);
@@ -199,6 +199,9 @@ async function renderHome({ view }) {
   };
   view.querySelector('#new-emp').onclick = () => empForm();
   view.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => empForm(emps.find((x) => String(x.id) === b.dataset.edit)); });
+  // vindo da pesquisa global (#pessoal?trabalhador=ID): abre a ficha
+  const fromSearch = query.trabalhador && emps.find((x) => String(x.id) === String(query.trabalhador));
+  if (fromSearch) empForm(fromSearch);
 
   const itemForm = (t = {}) => modal({
     title: t.id ? t.name : 'Novo tipo de abono',

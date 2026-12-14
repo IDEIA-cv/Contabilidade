@@ -14,7 +14,9 @@ use Ideia\ExternalBackup;
 use Ideia\Input;
 use Ideia\Integrity;
 use Ideia\Ledger;
+use Ideia\Onboarding;
 use Ideia\Regime;
+use Ideia\Search;
 use Ideia\Stats;
 use Ideia\System;
 
@@ -33,6 +35,12 @@ final class CompanyRoutes
                 return Companies::restore($tmp, $name, (string) ($in['password'] ?? ''));
             }],
             'portfolio' => [Route::READ | Route::GLOBAL, static fn(Request $req, ?Db $db, array $in): mixed => Stats::portfolio()],
+            // pesquisa global (v0.26): os trabalhadores só aparecem a quem tem acesso ao Pessoal
+            'search.global' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Search::run($db, (string) ($in['q'] ?? ''), Request::int($in, 'limit', 6))],
+            // assistente de arranque (v0.26)
+            'onboarding.status' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Onboarding::status($db)],
+            'onboarding.save' => [Route::ADMIN, static fn(Request $req, ?Db $db, array $in): mixed => Onboarding::save($db, $in)],
+            'onboarding.opening' => [Route::ADMIN, static fn(Request $req, ?Db $db, array $in): mixed => Onboarding::opening($db, $in)],
             'company.info' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Company::info($db)],
             'company.update' => [Route::ADMIN, static fn(Request $req, ?Db $db, array $in): mixed => Company::update($db, $in)],
             'regime.change' => [Route::ADMIN, static fn(Request $req, ?Db $db, array $in): mixed => Regime::change($db, $in)],

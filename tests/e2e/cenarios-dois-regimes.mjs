@@ -62,7 +62,7 @@ async function createCompany(name, nif, regime, category) {
   if (category) await page.selectOption('.modal [name=rempe_category]', category);
   await shot(`P-${regime}-nova-empresa`, false);
   await page.click('.modal button.primary');
-  await page.waitForURL(/#\/c\/[^/]+\/painel/, { timeout: 15000 });
+  await page.waitForURL(/#\/c\/[^/]+\/arranque/, { timeout: 15000 }); // empresa nova: assistente de arranque
   return page.url().match(/#\/c\/([^/]+)\//)[1];
 }
 const confirmRules = async (id) => {

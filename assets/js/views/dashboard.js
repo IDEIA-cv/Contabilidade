@@ -27,7 +27,7 @@ const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: '
 export async function render({ view }) {
   setCrumbs('Painel');
   const y = state.year;
-  const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold, cal, fp] = await Promise.all([
+  const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold, cal, fp, ob] = await Promise.all([
     api.get('stats.dashboard', { year: y }),
     api.get('stats.costs', { year: y }),
     api.get('stats.top', { year: y, kind: 'C', limit: 5 }),
@@ -41,7 +41,9 @@ export async function render({ view }) {
     api.get('stats.sales', { year: y }),
     api.get('calendar.upcoming', { days: 45 }).catch(() => ({ items: [] })),
     api.get('fiscal.params').catch(() => null),
+    api.get('onboarding.status').catch(() => null),
   ]);
+
   // primeiros passos para quem começa a faturar: dados da empresa, artigos, primeira fatura
   const steps = [
     [Boolean(info.nif && info.address), 'Complete os dados da empresa (NIF, morada, telefone, logótipo)', 'empresa'],
@@ -61,7 +63,7 @@ export async function render({ view }) {
     <div class="page-head"><div><h1>Painel ${y}</h1><p class="muted">Acumulado de janeiro a ${MONTHS[d.to - 1].toLowerCase()}${d.has_previous ? `, comparado com o mesmo período de ${y - 1}` : ''}.</p></div>
       <div class="toolbar"><a class="btn primary" href="#/${cpath('vendas/novo?type=FT')}">Nova fatura</a><a class="btn" href="#/${cpath('vendas/novo?type=OR')}">Novo orçamento</a><a class="btn" href="#/${cpath('lancamento/novo')}">Novo lançamento</a></div></div>
     ${noticeDismissed() ? '' : sharedNotice(Boolean(info.allow_remote))}
-    ${pending.length ? `<div class="card"><h2>Primeiros passos</h2><ol class="steps">${steps.map(([done, label, href]) => `<li class="${done ? 'done' : ''}">${done ? '✓ ' : ''}<a href="#/${cpath(href)}">${esc(label)}</a></li>`).join('')}</ol></div>` : ''}
+    ${pending.length || (ob && !ob.finished && (ob.later || ob.auto_open)) ? `<div class="card"><h2>Primeiros passos</h2>${ob && !ob.finished ? `<p><a class="btn" data-admin href="#/${cpath('arranque')}">Abrir o assistente de arranque</a> <span class="small muted">dados da empresa, regime, parâmetros fiscais, saldos de abertura e faturação, passo a passo</span></p>` : ''}<ol class="steps">${steps.map(([done, label, href]) => `<li class="${done ? 'done' : ''}">${done ? '✓ ' : ''}<a href="#/${cpath(href)}">${esc(label)}</a></li>`).join('')}</ol></div>` : ''}
     ${late.length ? `<div class="alert warn" id="cal-late"><b>Prazos ultrapassados</b><ul class="cal-list">${late.map(calItem).join('')}</ul>${calLink}</div>` : ''}
     ${soon.length || undated.length ? `<div class="alert info" id="cal-soon">${soon.length ? `<b>Nos próximos 10 dias</b><ul class="cal-list">${soon.map(calItem).join('')}</ul>` : ''}${undated.length ? `<b>Por fazer (prazo a confirmar)</b><ul class="cal-list">${undated.map(calItem).join('')}</ul>` : ''}${calLink}</div>` : ''}
     ${sales.open ? `<div class="alert ${sales.overdue ? 'warn' : 'info'}">Tem ${money(sales.open)} por receber de clientes${sales.overdue ? `, dos quais <b>${money(sales.overdue)} vencidos</b>` : ''}. <a href="#/${cpath('dividas')}">Ver dívidas de clientes</a></div>` : ''}
