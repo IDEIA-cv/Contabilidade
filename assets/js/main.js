@@ -71,6 +71,7 @@ const visible = (items) => items.filter(([p]) => (p !== 'teu' || everRempe()) &&
 const PAYROLL_SUBS = ['faltas', 'ferias', 'mapa-anual', 'dpr', 'simulador', 'importar'];
 const icon = (k) => `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const openGroups = () => { try { return JSON.parse(localStorage.getItem('ideia.nav') || '[]'); } catch { return []; } };
+const chevAll = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const saveGroups = (g) => { try { localStorage.setItem('ideia.nav', JSON.stringify(g)); } catch { /* sem armazenamento */ } };
 /** A ligação corresponde ao ecrã atual? (com ?query: tem de coincidir exatamente) */
 function navActive(p, cur, full) {
@@ -172,8 +173,25 @@ function renderChrome(route = '') {
     };
   });
   const opts = state.companies.map((c) => `<option value="${esc(c.id)}" ${c.id === state.company ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
-  sw.innerHTML = `<select aria-label="Empresa" id="company-select">${opts}<option value="">— Todas as empresas —</option></select>`;
+  sw.innerHTML = `<select aria-label="Empresa" id="company-select">${opts}<option value="">— Todas as empresas —</option></select>
+    <div class="nav-all" role="group" aria-label="Secções do menu">
+      <button type="button" data-nav-all="1" aria-controls="nav" title="Abrir todas as secções do menu">${chevAll('M7 9l5 5 5-5')}Expandir tudo</button>
+      <button type="button" data-nav-all="0" aria-controls="nav" title="Fechar todas as secções do menu">${chevAll('M7 15l5-5 5 5')}Recolher tudo</button>
+    </div>`;
   sw.querySelector('select').onchange = (e) => { e.target.value ? go(`c/${e.target.value}/painel`) : go(''); };
+  // abrir/fechar todas as secções de uma vez; o estado fica guardado como quando se abre uma a uma
+  sw.querySelectorAll('[data-nav-all]').forEach((b) => {
+    b.onclick = () => {
+      const open = b.dataset.navAll === '1';
+      const keys = [];
+      nav.querySelectorAll('[data-group]').forEach((t) => {
+        t.setAttribute('aria-expanded', String(open));
+        t.nextElementSibling.hidden = !open;
+        keys.push(t.dataset.group);
+      });
+      saveGroups(open ? keys : []);
+    };
+  });
   if (state.info) {
     right.innerHTML = `<label class="small muted" style="display:flex;align-items:center;gap:6px"><span class="year-label">Exercício</span>
         <select id="year-select">${state.info.years.map((y) => `<option ${Number(y.year) === state.year ? 'selected' : ''}>${y.year}</option>`).join('')}</select></label>

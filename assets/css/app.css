@@ -69,6 +69,12 @@ p { margin: 0 0 10px; }
 .company-switch { padding: 0 12px 10px; }
 .company-switch select { width: 100%; background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.15); }
 .company-switch option { color: #000; }
+.nav-all { display: flex; gap: 6px; margin-top: 8px; }
+.nav-all button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 30px; padding: 4px 3px;
+  background: rgba(255,255,255,.04); color: var(--sidebar-ink); border: 1px solid rgba(255,255,255,.15); border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; }
+.nav-all button:hover { background: rgba(255,255,255,.1); color: #fff; }
+.nav-all button:focus-visible { outline: 2px solid #5aa9f0; outline-offset: 1px; }
+.nav-all svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #nav { flex: 1; padding: 4px 8px 16px; }
 #nav .group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #7f93a8; margin: 14px 8px 4px; }
 #nav a { display: block; color: var(--sidebar-ink); padding: 7px 10px; border-radius: 7px; }
