@@ -283,8 +283,21 @@ final class Payroll
         foreach ($rows as &$e) {
             $e['items'] = $items[(int) $e['id']] ?? [];
             $e['warnings'] = (int) $e['active'] ? self::warnings($e, $min === null ? null : (int) $min) : [];
+            if ((int) $e['active'] && ($dup = self::sameNif($db, $e))) {
+                $e['warnings'][] = $dup;
+            }
         }
         return $rows;
+    }
+
+    /** v0.27: aviso quando outro trabalhador ativo tem o mesmo NIF (normalmente um erro de digitação). */
+    public static function sameNif(Db $db, array $e): ?string
+    {
+        if (empty($e['nif'])) {
+            return null;
+        }
+        $names = array_column($db->all('SELECT name FROM employees WHERE nif = ? AND id <> ? AND active = 1 ORDER BY name', [(string) $e['nif'], (int) ($e['id'] ?? 0)]), 'name');
+        return $names ? 'O NIF ' . $e['nif'] . ' é igual ao de ' . implode(', ', $names) . ': confirme-o.' : null;
     }
 
     /** Abonos fixos de todos os trabalhadores, agrupados por trabalhador. */
@@ -355,6 +368,8 @@ final class Payroll
         }
         if (empty($e['nif'])) {
             $w[] = 'Falta o NIF.';
+        } elseif (!Dpr::validNif((string) $e['nif'])) {
+            $w[] = 'NIF inválido: o primeiro algarismo tem de ser de 1 a 5 (a DPR recusa-o).';
         }
         if (empty($e['inps_number'])) {
             $w[] = 'Falta o n.º de INPS.';
@@ -503,6 +518,9 @@ final class Payroll
             $min = FiscalParams::get($db, 'min_wage_cents');
             $e['items'] = self::employeeItems($db, (int) $id)[(int) $id] ?? [];
             $e['warnings'] = self::warnings($e, $min === null ? null : (int) $min);
+            if ((int) $e['active'] && ($dup = self::sameNif($db, $e))) {
+                $e['warnings'][] = $dup;
+            }
             return $e;
         });
     }

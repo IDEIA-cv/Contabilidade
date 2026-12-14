@@ -103,6 +103,8 @@ return [
         $p = Dpr::preview($db, 2025, 5, '2025-06-10');
         same(1, count($p['errors']));
         check(str_contains($p['errors'][0], 'Sem NIF'), 'lista quem não tem NIF');
+        same('Sem NIF', $p['missing_nif'][0]['name'], 'com o id para abrir a ficha');
+        same((int) $db->value("SELECT id FROM employees WHERE name = 'Sem NIF'"), $p['missing_nif'][0]['id']);
         throws(fn() => Dpr::export($db, 2025, 5, [], '2025-06-10'), 'NIF válido');
         throws(fn() => Dpr::preview($db, 2014, 12), 'desde janeiro de 2015');
         same(false, Dpr::validNif('623456789'), 'primeiro algarismo de 1 a 5');
@@ -212,5 +214,19 @@ return [
         check((bool) array_filter($p['warnings'], fn($w) => str_contains($w, 'anexo de fornecedores')), 'fornecedores');
         check((bool) array_filter($p['warnings'], fn($w) => str_contains($w, 'prestações')), 'férias pagas em dois meses');
         same([], Dpr::preview($db, 2025, 6, '2025-07-05')['warnings'], 'em junho nada a avisar');
+    },
+    'ficha: NIF inválido para a DPR e NIF repetido avisados (não bloqueiam)' => function () {
+        $db = dprSetup();
+        $e = Payroll::saveEmployee($db, ['name' => 'Nif Seis', 'nif' => '623456789', 'inps_number' => '1', 'role' => 'X', 'base' => '30 000']);
+        check((bool) array_filter($e['warnings'], fn($w) => str_contains($w, 'NIF inválido')), 'primeiro algarismo 6 avisado');
+        Payroll::saveEmployee($db, ['name' => 'Ana Lopes', 'nif' => '123456789', 'inps_number' => '2', 'role' => 'X', 'base' => '30 000']);
+        $b = Payroll::saveEmployee($db, ['name' => 'Beto Lopes', 'nif' => '123456789', 'inps_number' => '3', 'role' => 'X', 'base' => '30 000']);
+        check((bool) array_filter($b['warnings'], fn($w) => str_contains($w, 'igual ao de Ana Lopes')), 'NIF repetido ao guardar');
+        $list = array_column(Payroll::employees($db), 'warnings', 'name');
+        check((bool) array_filter($list['Ana Lopes'], fn($w) => str_contains($w, 'igual ao de Beto Lopes')), 'e na lista, nos dois');
+        Payroll::saveEmployee($db, ['id' => $b['id'], 'name' => 'Beto Lopes', 'nif' => '123456789', 'base' => '30 000', 'active' => '0']);
+        $list = array_column(Payroll::employees($db), 'warnings', 'name');
+        check(!array_filter($list['Ana Lopes'], fn($w) => str_contains($w, 'igual ao de')), 'inativos não contam');
+        same([], array_values(array_filter($list['Ana Lopes'], fn($w) => str_contains($w, 'NIF'))), 'NIF válido sem avisos');
     },
 ];

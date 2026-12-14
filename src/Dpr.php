@@ -72,12 +72,13 @@ final class Dpr
         }
         $run = $db->one('SELECT * FROM payroll_runs WHERE year = ? AND month = ?', [$year, $month]);
         $lines = [];
+        $missingNif = [];
         if (!$run) {
             $errors[] = sprintf('Não há processamento de salários de %02d/%d.', $month, $year);
         } elseif ($run['status'] !== 'lancado') {
             $errors[] = sprintf('O processamento de %02d/%d ainda está em rascunho: lance-o antes de exportar a DPR.', $month, $year);
         } else {
-            [$lines, $lineErrors, $lineWarnings] = self::salaryLines($db, $run);
+            [$lines, $lineErrors, $lineWarnings, $missingNif] = self::salaryLines($db, $run);
             $errors = array_merge($errors, $lineErrors);
             $warnings = array_merge($warnings, $lineWarnings);
         }
@@ -108,6 +109,7 @@ final class Dpr
             'run_id' => $run ? (int) $run['id'] : null,
             'lines' => $lines, 'totals' => $totals, 'g1' => $totals['ir_teu'], 'total' => $totals['ir_teu'],
             'errors' => $errors, 'warnings' => $warnings,
+            'missing_nif' => $missingNif, // [{id, name}] para abrir a ficha de cada um
             'due_date' => $due, 'period_end' => $periodEnd,
             'suggested_dec' => $history ? 4 : ($today > $due ? 2 : 1),
             'issued_on' => $today > $periodEnd ? $today : date('Y-m-d', strtotime($periodEnd . ' +1 day')),
@@ -117,7 +119,7 @@ final class Dpr
 
     /**
      * Linhas do anexo de salários de um processamento lançado (valores em escudos).
-     * @return array{0: list<array<string,mixed>>, 1: list<string>, 2: list<string>}
+     * @return array{0: list<array<string,mixed>>, 1: list<string>, 2: list<string>, 3: list<array{id:int,name:string}>}
      */
     private static function salaryLines(Db $db, array $run): array
     {
@@ -136,7 +138,7 @@ final class Dpr
             $items = $db->all('SELECT item_id, name, amount_cents, inps, irps, irps_separate FROM payroll_line_items WHERE line_id = ? ORDER BY id', [(int) $l['id']]);
             $groups = self::separateGroups($l, $items, $run);
             if (!self::validNif($l['nif'])) {
-                $noNif[] = $l['name'];
+                $noNif[] = ['id' => (int) $l['employee_id'], 'name' => (string) $l['name']];
             }
             $other = (int) $db->value('SELECT COALESCE(SUM(amount_cents), 0) FROM payroll_deductions WHERE line_id = ? AND kind IN (' . implode(',', array_fill(0, count(Payroll::DPR_OTHER_DEDUCTIONS), '?')) . ')',
                 [(int) $l['id'], ...Payroll::DPR_OTHER_DEDUCTIONS]);
@@ -187,12 +189,12 @@ final class Dpr
             }
         }
         if ($noNif) {
-            $errors[] = 'Trabalhadores sem NIF válido (9 algarismos, o primeiro de 1 a 5): ' . implode(', ', $noNif) . '. Corrija-o na ficha em Pessoal → Trabalhadores.';
+            $errors[] = 'Trabalhadores sem NIF válido (9 algarismos, o primeiro de 1 a 5): ' . implode(', ', array_column($noNif, 'name')) . '. Corrija-o na ficha em Pessoal → Trabalhadores.';
         }
         if ($noPeriod) {
             $errors[] = 'Abonos com retenção autónoma sem linha da DPR (Natal 13, prémio 14 ou férias 15): ' . implode(', ', array_keys($noPeriod)) . '. Indique-a em Pessoal → Tipos de abono.';
         }
-        return [$out, $errors, $warnings];
+        return [$out, $errors, $warnings, $noNif];
     }
 
     /**

@@ -25,7 +25,8 @@ export async function render({ view, query = {} }) {
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a>
         <label class="inline">Mês <select id="m">${MONTHS_FULL.map((n, i) => `<option value="${i + 1}" ${i + 1 === month ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="inline">Ano <input id="y" class="num" style="width:6em" value="${year}"></label></div></div>
-    ${p.errors.length ? `<div class="alert warn" id="dpr-errors"><b>Ainda não pode exportar:</b><br>${p.errors.map(esc).join('<br>')}</div>` : ''}
+    ${p.errors.length ? `<div class="alert warn" id="dpr-errors"><b>Ainda não pode exportar:</b><br>${p.errors.map(esc).join('<br>')}
+      ${p.missing_nif?.length ? `<div class="mt-6" id="dpr-nif">Corrigir o NIF: ${p.missing_nif.map((e) => `<a href="#/${cpath('pessoal')}?trabalhador=${e.id}">${esc(e.name)}</a>`).join(' · ')}</div>` : ''}</div>` : ''}
     ${p.warnings.length ? `<div class="alert warn" id="dpr-warnings">${p.warnings.map(esc).join('<br>')}</div>` : ''}
     <div class="grid cols-2">
       <div class="card"><h2>Folha de rosto</h2>
