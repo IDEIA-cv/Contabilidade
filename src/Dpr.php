@@ -263,7 +263,8 @@ final class Dpr
         $id = $db->transaction(static function () use ($db, $p, $dec, $issued, $notes, $xmlSal, $xmlMod): int {
             $id = $db->insert('dpr_declarations', ['year' => $p['year'], 'month' => $p['month'], 'dec' => $dec, 'issued_on' => $issued,
                 'tax_office' => $p['company']['tax_office'], 'g1' => $p['g1'], 'total' => $p['total'], 'lines' => count($p['lines']),
-                'notes' => $notes ?: null, 'xml_mod' => $xmlMod, 'xml_sal' => $xmlSal, 'created_by' => Auth::author()]);
+                'notes' => $notes ?: null, 'xml_mod' => $xmlMod, 'xml_sal' => $xmlSal,
+                'created_at' => date('Y-m-d H:i:s'), 'created_by' => Auth::author()]); // hora de Cabo Verde (bootstrap), não a UTC do SQLite
             $db->audit('pessoal.dpr_exportada', ['id' => $id, 'periodo' => sprintf('%02d/%d', $p['month'], $p['year']), 'dec' => $dec, 'g1' => $p['g1']]);
             return $id;
         });

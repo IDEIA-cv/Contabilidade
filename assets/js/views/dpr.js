@@ -56,7 +56,7 @@ export async function render({ view, query = {} }) {
       <p class="small muted">Base = vencimento menos faltas; acessórios = abonos que contam para o IRPS (horas extra, subsídios); isentos = abonos fora do IRPS; tributável = base + acessórios; outras retenções = quotas sindicais, seguros e penhoras. Nas linhas 13, 14 e 15 a retenção é a do próprio subsídio (art. 70.º do CIRPS).</p></div>
     <div class="card"><h2>Exportações deste mês</h2><div class="table-wrap"><table id="dpr-history">
       <thead><tr><th>Data de emissão</th><th>Tipo</th><th class="num">G1</th><th class="num">Linhas</th><th>Exportada</th><th>Por</th><th><span class="sr-only">Ficheiros</span></th></tr></thead>
-      <tbody>${p.history.map((h) => `<tr><td>${fmtDate(h.issued_on)}</td><td>${DEC[h.dec] || h.dec}</td><td class="num">${int(h.g1)}</td><td class="num">${h.lines}</td><td>${esc(h.created_at)}</td><td>${esc(h.created_by || '')}</td>
+      <tbody>${p.history.map((h) => `<tr><td>${fmtDate(h.issued_on)}</td><td>${DEC[h.dec] || h.dec}</td><td class="num">${int(h.g1)}</td><td class="num">${h.lines}</td><td class="nowrap">${fmtDate(h.created_at)} ${esc(String(h.created_at).slice(11, 16))}</td><td>${esc(h.created_by || '')}</td>
         <td class="nowrap"><a href="${api.href('payroll.dpr_file', { id: h.id })}">zip</a> · <a href="${api.href('payroll.dpr_file', { id: h.id, file: 'mod' })}">folha de rosto</a> · <a href="${api.href('payroll.dpr_file', { id: h.id, file: 'sal' })}">anexo de salários</a></td></tr>`).join('')
         || '<tr><td colspan="7" class="empty">Ainda não exportou a DPR deste mês.</td></tr>'}</tbody></table></div></div>`;
 
