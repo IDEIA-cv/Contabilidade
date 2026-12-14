@@ -76,7 +76,7 @@ return [
         same(['111', '121', '51'], array_column($s['opening']['lines'], 'account'));
         $id = $s['opening']['id'];
         $e = $db->one('SELECT journal, source, total_cents FROM entries WHERE id = ?', [$id]);
-        same(['journal' => 'ABE', 'source' => 'abertura', 'total_cents' => 50000000], $e);
+        same(['journal' => 'ABE', 'source' => 'abertura', 'total_cents' => 50000000], ['journal' => $e['journal'], 'source' => $e['source'], 'total_cents' => (int) $e['total_cents']], 'PHP 8.0 devolve inteiros como texto');
         // gravar de novo substitui o mesmo rascunho
         $s = Onboarding::opening($db, $base + ['lines' => [['account' => '121', 'debit' => '600 000'], ['account' => '51', 'credit' => '500 000'], ['account' => '56', 'credit' => '100 000']]]);
         same($id, $s['opening']['id']);
