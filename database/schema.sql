@@ -443,7 +443,8 @@ CREATE TABLE IF NOT EXISTS employees (
     notes         TEXT,
     contract_type TEXT NOT NULL DEFAULT 'sem_termo',  -- v18: sem_termo | termo | outro
     contract_end  TEXT,                               -- v18: fim do contrato a termo
-    weekly_hours  INTEGER                             -- v18: horas semanais (vazio = tempo inteiro, 44 h)
+    weekly_hours  INTEGER,                            -- v18: horas semanais (vazio = tempo inteiro, 44 h)
+    dpr_type      TEXT NOT NULL DEFAULT 'A.1'         -- v25: tipologia na DPR (A.1 dependente, A.2 pensionista, A.3 isento, A.4 não residente, A.5 especial)
 );
 CREATE TABLE IF NOT EXISTS payroll_runs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -489,6 +490,7 @@ CREATE TABLE IF NOT EXISTS payroll_lines (
     absence_manual_cents INTEGER NOT NULL DEFAULT 0,  -- v20: faltas indicadas em valor (as registadas somam-se)
     hourly_cents  INTEGER,                            -- v20: valor-hora usado (art. 210.º)
     absence_detail TEXT,                              -- v20: JSON das faltas descontadas (para o recibo)
+    separate_detail TEXT,                             -- v25: JSON da retenção autónoma por tipo de abono [{item_id, amount_cents, irps_cents, inps_cents}]
     UNIQUE (run_id, employee_id)
 );
 
@@ -504,7 +506,8 @@ CREATE TABLE IF NOT EXISTS payroll_items (
     sort          INTEGER NOT NULL DEFAULT 0,
     prorate       INTEGER NOT NULL DEFAULT 1,         -- v18: proporcional aos dias na admissão e na saída
     min_base_bp   INTEGER,                            -- v18: mínimo legal em % da base (isenção de horário 20%, nocturno 25%)
-    hourly        INTEGER NOT NULL DEFAULT 1          -- v20: conta para a retribuição do valor-hora (abonos regulares, art. 199.º)
+    hourly        INTEGER NOT NULL DEFAULT 1,         -- v20: conta para a retribuição do valor-hora (abonos regulares, art. 199.º)
+    dpr_period    TEXT                                -- v25: linha própria na DPR (13 Natal, 14 prémio de produtividade, 15 férias)
 );
 CREATE TABLE IF NOT EXISTS employee_items (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -781,3 +784,23 @@ CREATE TABLE IF NOT EXISTS integrity_incidents (
     resolved_at     TEXT,
     resolved_by     TEXT
 );
+
+-- v25: Declaração Periódica de Rendimentos (DPR) exportada em XML para o Porton di Nos Ilha (especificação DCI V07).
+-- Cada exportação fica guardada tal como foi gerada (os ficheiros entregues e os totais).
+CREATE TABLE IF NOT EXISTS dpr_declarations (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    year            INTEGER NOT NULL,
+    month           INTEGER NOT NULL,
+    dec             INTEGER NOT NULL,                  -- 1 no prazo, 2 fora do prazo, 4 substituição
+    issued_on       TEXT NOT NULL,                     -- data de emissão (dt_emissao)
+    tax_office      TEXT NOT NULL,                     -- código da repartição de finanças (cd_af)
+    g1              INTEGER NOT NULL DEFAULT 0,        -- retenções da categoria A (escudos)
+    total           INTEGER NOT NULL DEFAULT 0,        -- total a pagar (escudos)
+    lines           INTEGER NOT NULL DEFAULT 0,
+    notes           TEXT,
+    xml_mod         TEXT NOT NULL,
+    xml_sal         TEXT NOT NULL,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by      TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_dpr_period ON dpr_declarations(year, month);

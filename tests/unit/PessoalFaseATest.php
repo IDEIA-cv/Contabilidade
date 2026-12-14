@@ -103,7 +103,7 @@ return [
         throws(fn() => Payroll::saveEmployee($db, ['name' => 'X', 'base' => '1', 'weekly_hours' => '70']), 'Horas semanais');
         throws(fn() => Payroll::saveEmployee($db, ['name' => 'X', 'base' => '1', 'contract_type' => 'xpto']), 'Tipo de contrato');
         // contrato a termo
-        $w = fn(array $e) => Payroll::warnings($e + ['base_cents' => 2000000, 'nif' => '1', 'inps_number' => '1', 'role' => 'x'], null, [], null, '2025-06-01');
+        $w = fn(array $e) => Payroll::warnings($e + ['base_cents' => 2000000, 'nif' => '123456789', 'inps_number' => '1', 'role' => 'x'], null, [], null, '2025-06-01');
         check(str_contains(implode(' ', $w(['contract_type' => 'termo'])), 'sem data de fim'));
         check(str_contains(implode(' ', $w(['contract_type' => 'termo', 'contract_end' => '2025-06-20'])), 'termina a 20/06/2025'));
         same([], $w(['contract_type' => 'termo', 'contract_end' => '2025-09-20']), 'mais de 30 dias: sem aviso');

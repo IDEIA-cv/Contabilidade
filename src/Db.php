@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 24;
+    public const SCHEMA_VERSION = 25;
 
     /**
      * v24: proteções na própria base de dados (revisão de qualidade v0.25). Lançamentos validados e documentos de venda
@@ -359,6 +359,21 @@ SQL;
         if ($v < 24) {
             // v24: lançamentos validados e documentos emitidos protegidos na base de dados; índices das chaves estrangeiras
             // (criados em ensureIndexes(), que corre sempre: uma proteção tirada fora do programa volta ao abrir)
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 25) {
+            // v25: DPR em XML: tipologia do trabalhador, linha DPR dos abonos de retenção autónoma (Natal 13, prémio 14,
+            // férias 15), retenção autónoma guardada por tipo de abono e registo das declarações exportadas.
+            foreach (['employees' => ['dpr_type' => "TEXT NOT NULL DEFAULT 'A.1'"], 'payroll_items' => ['dpr_period' => 'TEXT'], 'payroll_lines' => ['separate_detail' => 'TEXT']] as $table => $cols) {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($cols as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            }
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+            Dpr::migrateV25($this);
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

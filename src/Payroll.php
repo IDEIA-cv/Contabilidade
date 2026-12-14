@@ -49,6 +49,9 @@ final class Payroll
         'FERC' => ['prorate' => 0, 'hourly' => 0],
     ];
 
+    /** v25: linha da DPR dos abonos criados pela aplicação com retenção autónoma. */
+    public const ITEM_DPR = ['NAT' => '13', 'PREM' => '14', 'FER' => '15'];
+
     /** Artigo do Código Laboral de cada mínimo legal, para os avisos. */
     public const ITEM_MIN_ARTICLE = ['ISEN' => 'art. 158.º', 'NOCT' => 'art. 169.º'];
 
@@ -59,8 +62,26 @@ final class Payroll
         'multa' => 'Multa disciplinar',
         'servico' => 'Refeição, habitação ou serviço pedido pelo trabalhador',
         'adiantamento' => 'Adiantamento por conta do salário',
+        // v25: retenções a favor de terceiros que a DPR declara na coluna "Outras retenções"
+        'sindicato' => 'Quota sindical',
+        'seguro' => 'Seguro pago pelo trabalhador',
         'outro' => 'Outro desconto autorizado pelo trabalhador',
     ];
+
+    /** v25: descontos que entram na coluna "outros" do anexo de salários da DPR (retenções entregues a terceiros). */
+    public const DPR_OTHER_DEDUCTIONS = ['judicial', 'sindicato', 'seguro'];
+
+    /** v25: tipologias da categoria A na DPR. */
+    public const DPR_TYPES = [
+        'A.1' => 'Trabalhador dependente',
+        'A.2' => 'Pensionista',
+        'A.3' => 'Trabalhador isento',
+        'A.4' => 'Não residente',
+        'A.5' => 'Retenções especiais',
+    ];
+
+    /** v25: períodos especiais do anexo de salários (retenção autónoma em linha própria). */
+    public const DPR_PERIODS = ['13' => 'Subsídio de Natal', '14' => 'Prémio de produtividade', '15' => 'Subsídio de férias'];
 
     /** Descontos que, somados, não podem passar 1/3 da retribuição base (art. 203.º). */
     public const DEDUCTION_CAPPED = ['judicial', 'indemnizacao', 'multa'];
@@ -92,6 +113,9 @@ final class Payroll
                 if (isset($d['hourly']) && in_array('hourly', array_column($db->all('PRAGMA table_info(payroll_items)'), 'name'), true)) {
                     $db->run('UPDATE payroll_items SET hourly = ? WHERE code = ?', [$d['hourly'], $code]);
                 }
+            }
+            if (isset(self::ITEM_DPR[$code]) && in_array('dpr_period', array_column($db->all('PRAGMA table_info(payroll_items)'), 'name'), true)) {
+                $db->run('UPDATE payroll_items SET dpr_period = ? WHERE code = ?', [self::ITEM_DPR[$code], $code]);
             }
         }
     }
@@ -192,11 +216,17 @@ final class Payroll
         if ($row['irps_separate'] && !$row['irps']) {
             $row['irps_separate'] = 0; // a retenção autónoma só faz sentido se o abono contar para o IRPS
         }
+        // v25: linha própria na DPR (13 Natal, 14 prémio, 15 férias), só para abonos com retenção autónoma
+        $dpr = array_key_exists('dpr_period', $d) ? (trim((string) $d['dpr_period']) ?: null) : ($old['dpr_period'] ?? null);
+        if ($dpr !== null && !isset(self::DPR_PERIODS[$dpr])) {
+            throw new UserError('Linha da DPR inválida: escolha Natal (13), prémio de produtividade (14) ou férias (15).');
+        }
+        $row['dpr_period'] = $row['irps_separate'] ? $dpr : null;
         if ($id) {
             if (!$db->value('SELECT 1 FROM payroll_items WHERE id = ?', [$id])) {
                 throw new UserError('Abono não encontrado.');
             }
-            $db->run('UPDATE payroll_items SET name = ?, inps = ?, irps = ?, irps_separate = ?, active = ?, prorate = ?, min_base_bp = ?, hourly = ? WHERE id = ?', [...array_values($row), $id]);
+            $db->run('UPDATE payroll_items SET name = ?, inps = ?, irps = ?, irps_separate = ?, active = ?, prorate = ?, min_base_bp = ?, hourly = ?, dpr_period = ? WHERE id = ?', [...array_values($row), $id]);
         } else {
             $id = $db->insert('payroll_items', $row + ['code' => 'U' . bin2hex(random_bytes(3)), 'sort' => 100]);
         }
@@ -253,8 +283,21 @@ final class Payroll
         foreach ($rows as &$e) {
             $e['items'] = $items[(int) $e['id']] ?? [];
             $e['warnings'] = (int) $e['active'] ? self::warnings($e, $min === null ? null : (int) $min) : [];
+            if ((int) $e['active'] && ($dup = self::sameNif($db, $e))) {
+                $e['warnings'][] = $dup;
+            }
         }
         return $rows;
+    }
+
+    /** v0.27: aviso quando outro trabalhador ativo tem o mesmo NIF (normalmente um erro de digitação). */
+    public static function sameNif(Db $db, array $e): ?string
+    {
+        if (empty($e['nif'])) {
+            return null;
+        }
+        $names = array_column($db->all('SELECT name FROM employees WHERE nif = ? AND id <> ? AND active = 1 ORDER BY name', [(string) $e['nif'], (int) ($e['id'] ?? 0)]), 'name');
+        return $names ? 'O NIF ' . $e['nif'] . ' é igual ao de ' . implode(', ', $names) . ': confirme-o.' : null;
     }
 
     /** Abonos fixos de todos os trabalhadores, agrupados por trabalhador. */
@@ -325,6 +368,8 @@ final class Payroll
         }
         if (empty($e['nif'])) {
             $w[] = 'Falta o NIF.';
+        } elseif (!Dpr::validNif((string) $e['nif'])) {
+            $w[] = 'NIF inválido: o primeiro algarismo tem de ser de 1 a 5 (a DPR recusa-o).';
         }
         if (empty($e['inps_number'])) {
             $w[] = 'Falta o n.º de INPS.';
@@ -434,6 +479,11 @@ final class Payroll
             }
             $hours = $raw === '' || (int) $raw === self::FULL_TIME_HOURS ? null : (int) $raw;
         }
+        // v25: tipologia na DPR (ausente = fica como estava; A.1 por omissão)
+        $dprType = (string) (($d['dpr_type'] ?? '') ?: ($old['dpr_type'] ?? 'A.1'));
+        if (!isset(self::DPR_TYPES[$dprType])) {
+            throw new UserError('Tipologia da DPR inválida (A.1 a A.5).');
+        }
         $email = trim((string) ($d['email'] ?? ''));
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new UserError('O email do trabalhador não parece válido.');
@@ -446,7 +496,7 @@ final class Payroll
             'irps_mode' => $mode, 'irps_bp' => $mode === 'taxa' ? $irps : 0,
             'start_date' => ($d['start_date'] ?? '') ?: null, 'end_date' => ($d['end_date'] ?? '') ?: null,
             'iban' => $iban, 'email' => $email ?: null, 'active' => $flag('active', 1), 'notes' => trim((string) ($d['notes'] ?? '')) ?: null,
-            'contract_type' => $ctype, 'contract_end' => $cend, 'weekly_hours' => $hours,
+            'contract_type' => $ctype, 'contract_end' => $cend, 'weekly_hours' => $hours, 'dpr_type' => $dprType,
         ];
         return $db->transaction(static function () use ($db, $id, $row, $items) {
             if ($id) {
@@ -468,6 +518,9 @@ final class Payroll
             $min = FiscalParams::get($db, 'min_wage_cents');
             $e['items'] = self::employeeItems($db, (int) $id)[(int) $id] ?? [];
             $e['warnings'] = self::warnings($e, $min === null ? null : (int) $min);
+            if ((int) $e['active'] && ($dup = self::sameNif($db, $e))) {
+                $e['warnings'][] = $dup;
+            }
             return $e;
         });
     }
@@ -620,7 +673,7 @@ final class Payroll
      * - Base de INPS = base − faltas + abonos que contam para o INPS.
      * - Base de IRPS do mês = base − faltas + abonos que contam para o IRPS sem retenção autónoma; base autónoma = os restantes abonos com IRPS.
      * - IRPS: tabela (fórmula aplicada a cada base em separado) ou taxa fixa da ficha (sobre as duas bases); irps_cents não nulo = indicado à mão.
-     * @param list<array{amount_cents:int,inps:int,irps:int,irps_separate:int}> $items
+     * @param list<array{item_id?:?int,amount_cents:int,inps:int,irps:int,irps_separate:int}> $items
      */
     public static function compute(array $l, array $items, array $e, array $run): array
     {
@@ -638,16 +691,47 @@ final class Payroll
         $erBp = (int) $run['inps_employer_bp'];
         $inpsEmp = intdiv($inpsBase * $empBp + 5000, 10000);
         $inpsEr = intdiv($inpsBase * $erBp + 5000, 10000);
-        if ($l['irps_cents'] !== null) {
-            $irps = (int) $l['irps_cents'];
-        } elseif (($e['irps_mode'] ?? 'taxa') === 'tabela') {
-            $table = $run['irps_table'] ?? null;
-            if (!is_array($table) || empty($table['brackets'])) {
-                throw new UserError('Este processamento não tem tabela de retenção de IRPS. Defina-a em Empresa e cópias → Parâmetros fiscais e carregue em "Atualizar taxas".');
+        // v25: retenção autónoma por tipo de abono (art. 70.º, n.os 9 e 10, do CIRPS; FAQ da DPR v6): Natal, prémio e férias
+        // têm cada um a sua fórmula, sobre o valor total desse abono, e linha própria na DPR. Antes somavam-se numa só base.
+        $groups = [];
+        foreach ($items as $it) {
+            if ((int) $it['irps'] && (int) $it['irps_separate'] && (int) $it['amount_cents'] > 0) {
+                $k = (int) ($it['item_id'] ?? 0);
+                $groups[$k] ??= ['item_id' => $k ?: null, 'amount_cents' => 0, 'irps_cents' => 0, 'inps_cents' => 0, 'inps_base_cents' => 0];
+                $groups[$k]['amount_cents'] += (int) $it['amount_cents'];
+                $groups[$k]['inps_base_cents'] += (int) $it['inps'] ? (int) $it['amount_cents'] : 0;
             }
-            $irps = FiscalParams::irpsWithholding($table, $irpsBase) + FiscalParams::irpsWithholding($table, $sepBase);
-        } else {
-            $irps = intdiv(($irpsBase + $sepBase) * (int) $e['irps_bp'] + 5000, 10000);
+        }
+        $mode = ($e['irps_mode'] ?? 'taxa') === 'tabela' ? 'tabela' : 'taxa';
+        $table = $run['irps_table'] ?? null;
+        if ($mode === 'tabela' && $l['irps_cents'] === null && (!is_array($table) || empty($table['brackets']))) {
+            throw new UserError('Este processamento não tem tabela de retenção de IRPS. Defina-a em Empresa e cópias → Parâmetros fiscais e carregue em "Atualizar taxas".');
+        }
+        $withhold = static fn(int $base): int => $mode === 'tabela'
+            ? (is_array($table) && !empty($table['brackets']) ? FiscalParams::irpsWithholding($table, $base) : 0)
+            : intdiv($base * (int) $e['irps_bp'] + 5000, 10000);
+        $mainIrps = $withhold($irpsBase);
+        foreach ($groups as &$g) {
+            $g['irps_cents'] = $withhold($g['amount_cents']);
+            $g['inps_cents'] = intdiv($g['inps_base_cents'] * $empBp + 5000, 10000);
+            unset($g['inps_base_cents']);
+        }
+        unset($g);
+        $irps = $mainIrps + array_sum(array_column($groups, 'irps_cents'));
+        if ($l['irps_cents'] !== null) {
+            // indicado à mão: o total manda; a parte de cada abono autónomo fica na proporção do cálculo
+            $manual = (int) $l['irps_cents'];
+            $left = $manual;
+            foreach ($groups as &$g) {
+                $g['irps_cents'] = $irps > 0 ? intdiv($g['irps_cents'] * $manual * 2 + $irps, 2 * $irps) : 0;
+                $left -= $g['irps_cents'];
+            }
+            unset($g);
+            if ($left < 0) { // arredondamentos: a diferença tira-se ao último abono
+                $last = array_key_last($groups);
+                $groups[$last]['irps_cents'] += $left;
+            }
+            $irps = $manual;
         }
         $net = $gross - $inpsEmp - $irps - $l['other_deductions_cents'];
         if ($net < 0) {
@@ -656,7 +740,8 @@ final class Payroll
         return ['base_cents' => $l['base_cents'], 'allowance_cents' => $itemsTotal, 'other_cents' => 0, 'absence_cents' => $l['absence_cents'],
             'gross_cents' => $gross, 'inps_employee_cents' => $inpsEmp, 'irps_cents' => $irps, 'other_deductions_cents' => $l['other_deductions_cents'],
             'net_cents' => $net, 'inps_employer_cents' => $inpsEr, 'irps_manual' => $l['irps_cents'] === null ? 0 : 1,
-            'inps_base_cents' => $inpsBase, 'irps_base_cents' => $irpsBase, 'irps_separate_base_cents' => $sepBase];
+            'inps_base_cents' => $inpsBase, 'irps_base_cents' => $irpsBase, 'irps_separate_base_cents' => $sepBase,
+            'separate_detail' => $groups ? json_encode(array_values($groups)) : null];
     }
 
     /** Linha em rascunho com o processamento, para alterar. */

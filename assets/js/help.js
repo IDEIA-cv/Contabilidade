@@ -189,10 +189,12 @@ export const HELP = {
       'Férias: em "Férias e 13.º mês" marque as férias de cada um e veja o saldo e o mapa do ano. Numa empresa que já existia, comece pelo "Saldo inicial" de cada trabalhador (ou importe-o com "Importar").',
       'Em dezembro (se a empresa paga o 13.º mês) e no mês em que alguém sai, use "Propor 13.º mês" e "Propor férias da saída" no processamento em rascunho.',
       'No fim do ano: o "Mapa anual" junta os rendimentos e retenções de cada trabalhador, confere-os com a contabilidade e dá a declaração de cada um para imprimir ou enviar.',
+      'Todos os meses, depois de lançar: em "DPR (XML)" exporte a Declaração Periódica de Rendimentos (folha de rosto e anexo de salários) e carregue os dois ficheiros no Porton di Nos Ilha. Precisa da repartição de finanças nos dados da empresa e do NIF de cada trabalhador.',
     ],
     terms: [
       ['Tabela de retenção', 'Fórmula do IRPS para trabalho dependente: taxa × rendimento mensal − parcela a abater, por escalão.'],
-      ['Retenção autónoma', 'Os subsídios de férias e de Natal e os prémios pagam IRPS à parte, sem se somarem ao salário do mês (o que daria um escalão mais alto).'],
+      ['Retenção autónoma', 'Os subsídios de férias e de Natal e os prémios pagam IRPS à parte, cada um pela sua fórmula, sem se somarem ao salário do mês (o que daria um escalão mais alto).'],
+      ['DPR', 'Declaração Periódica de Rendimentos: as retenções do mês (salários e, quando houver, fornecedores), entregue em XML no Porton di Nos Ilha. O Natal, o prémio e as férias vão em linhas próprias (períodos 13, 14 e 15).'],
       ['Base de incidência', 'Parte do ilíquido sobre a qual se calcula o INPS ou o IRPS; depende dos abonos que contam para cada um.'],
       ['FOS', 'Folha de remunerações entregue ao INPS com as contribuições de cada trabalhador.'],
       ['Valor-hora', 'Retribuição mensal (base e abonos regulares) × 12 ÷ (52 × horas semanais). Serve para as faltas e as horas extra.'],

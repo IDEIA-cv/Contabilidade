@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tipos comuns da DPR (Declaração Periódica de Rendimentos), escritos pela IDEIA a partir da
+  "DPR DCI – Especificação Técnica Gerador XML V07" (NOSi, 2015), das regras da folha de rosto oficial
+  (formulário PDF da DNRE) e da FAQ v6. NÃO são os XSD oficiais (nosiapps.gov.cv/grexsd/2015/dpr/, endereço que
+  já não responde): quando os oficiais forem obtidos, substituem estes ficheiros com o mesmo nome.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <!-- NIF do declarante e dos trabalhadores: 9 algarismos, o primeiro de 1 a 5 (folha de rosto da DNRE). -->
+  <xs:simpleType name="NifCV">
+    <xs:restriction base="xs:string"><xs:pattern value="[1-5][0-9]{8}"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- NIF de clientes e fornecedores: estrangeiros (origem diferente de CV) e o agrupamento 000000000 da FAQ. -->
+  <xs:simpleType name="NifTerceiro">
+    <xs:restriction base="xs:string"><xs:pattern value="[0-9A-Za-z\-]{1,20}"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- Valores em escudos inteiros, sem negativos (folha de rosto: "só números inteiros positivos"). -->
+  <xs:simpleType name="Valor">
+    <xs:restriction base="xs:nonNegativeInteger"><xs:totalDigits value="15"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- Declarações eletrónicas só a partir de 2015 (especificação, 2.1.1). -->
+  <xs:simpleType name="Ano">
+    <xs:restriction base="xs:integer"><xs:minInclusive value="2015"/><xs:maxInclusive value="2099"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- Mês 01 a 12 ou trimestre 1 a 4 (especificação, 2.1.1). -->
+  <xs:simpleType name="Periodo">
+    <xs:restriction base="xs:string"><xs:pattern value="0[1-9]|1[0-2]|[1-4]"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- Período da linha de salários: aaaa-mm, com 13 Natal, 14 prémio de produtividade e 15 férias. -->
+  <xs:simpleType name="PeriodoLinha">
+    <xs:restriction base="xs:string"><xs:pattern value="20[1-9][0-9]-(0[1-9]|1[0-5])"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- Códigos das repartições de finanças (lista da folha de rosto da DNRE). -->
+  <xs:simpleType name="AreaFiscal">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="112"/><xs:enumeration value="113"/><xs:enumeration value="114"/><xs:enumeration value="121"/>
+      <xs:enumeration value="135"/><xs:enumeration value="146"/><xs:enumeration value="157"/><xs:enumeration value="210"/>
+      <xs:enumeration value="211"/><xs:enumeration value="223"/><xs:enumeration value="224"/><xs:enumeration value="225"/>
+      <xs:enumeration value="226"/><xs:enumeration value="232"/><xs:enumeration value="233"/><xs:enumeration value="240"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- 1 no prazo, 2 fora do prazo, 4 substituição. -->
+  <xs:simpleType name="TipoDeclaracao">
+    <xs:restriction base="xs:string"><xs:enumeration value="1"/><xs:enumeration value="2"/><xs:enumeration value="4"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Indicador">
+    <xs:restriction base="xs:string"><xs:enumeration value="0"/><xs:enumeration value="1"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- N normal, O omissão, C correção a favor do contribuinte, E correção a favor do Estado, A anulado (só micro REMPE). -->
+  <xs:simpleType name="TipoOperacao">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="N"/><xs:enumeration value="O"/><xs:enumeration value="C"/><xs:enumeration value="E"/><xs:enumeration value="A"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Nome">
+    <xs:restriction base="xs:string"><xs:maxLength value="255"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Designacao">
+    <xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="255"/></xs:restriction>
+  </xs:simpleType>
+
+  <!-- Cabeçalho dos anexos (salários, clientes, fornecedores). -->
+  <xs:complexType name="HeaderAnexo">
+    <xs:attribute name="ano" type="Ano" use="required"/>
+    <xs:attribute name="periodo" type="Periodo" use="required"/>
+    <xs:attribute name="cd_af" type="AreaFiscal" use="required"/>
+    <xs:attribute name="nif" type="NifCV" use="required"/>
+    <xs:attribute name="nome" type="Nome" use="optional"/>
+    <xs:attribute name="dec" type="TipoDeclaracao" use="required"/>
+    <xs:attribute name="dt_emissao" type="xs:date" use="required"/>
+  </xs:complexType>
+
+  <!-- Linha dos anexos de clientes e de fornecedores (mesma estrutura). -->
+  <xs:simpleType name="TipoDocumento">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="FT"/><xs:enumeration value="FR"/><xs:enumeration value="ND"/>
+      <xs:enumeration value="NC"/><xs:enumeration value="DV"/><xs:enumeration value="CE"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TipologiaTerceiro">
+    <xs:restriction base="xs:string"><xs:pattern value="B\.[1-6]|C\.[1-5]|D\.[1-3]|E\.[1-3]"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Taxa">
+    <xs:restriction base="xs:decimal"><xs:minInclusive value="0"/><xs:maxInclusive value="100"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="LinhaTerceiro">
+    <xs:attribute name="origem" use="required">
+      <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[A-Z]{2}"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="nif" type="NifTerceiro" use="required"/>
+    <xs:attribute name="designacao" type="Designacao" use="required"/>
+    <xs:attribute name="tp_doc" type="TipoDocumento" use="required"/>
+    <xs:attribute name="serie" use="required">
+      <xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="50"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="num_doc" use="required">
+      <xs:simpleType><xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="50"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="dt_recibo" type="xs:date" use="required"/>
+    <xs:attribute name="vl_recibo" type="Valor" use="required"/>
+    <xs:attribute name="tipologia" type="TipologiaTerceiro" use="required"/>
+    <xs:attribute name="tx_ret" type="Taxa" use="required"/>
+    <xs:attribute name="ir_teu" type="Valor" use="required"/>
+    <xs:attribute name="tp_oper" type="TipoOperacao" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="TotaisTerceiro">
+    <xs:attribute name="vl_recibo" type="Valor" use="required"/>
+    <xs:attribute name="ir_teu" type="Valor" use="required"/>
+  </xs:complexType>
+</xs:schema>
