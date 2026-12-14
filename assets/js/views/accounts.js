@@ -45,6 +45,8 @@ export async function render({ view }) {
         await api.post('accounts.save', d);
         accounts = await api.get('accounts.list');
         invalidateRefs();
+        // as contas de caixa/banco, de compras e do imobilizado dos formulários vêm destas leituras guardadas
+        ['sales.meta', 'purchases.meta', 'assets.meta'].forEach((a) => api.uncache(a));
         toast('Conta guardada.', 'good');
         draw();
       } }],

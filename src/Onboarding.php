@@ -73,7 +73,9 @@ final class Onboarding
     {
         $keys = $rempe ? ['teu_rate_bp' => true, 'teu_micro_exempt_cents' => true] : ['irpc_rate_bp' => false];
         if ($employees) {
-            $keys += ['inps_employee_bp' => true, 'inps_employer_bp' => true, 'irps_table' => true, 'min_wage_cents' => true];
+            // no REMPE o INPS da entidade está no TEU: a taxa fica à mostra (vale se sair do REMPE) mas não é obrigatória,
+            // como em Payroll::setupStatus
+            $keys += ['inps_employee_bp' => true, 'inps_employer_bp' => !$rempe, 'irps_table' => true, 'min_wage_cents' => true];
         }
         return $keys;
     }

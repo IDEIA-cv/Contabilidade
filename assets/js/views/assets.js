@@ -10,7 +10,7 @@ const pct = bpText;
 const centsToInput = (c) => (Number(c) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export async function render(ctx) {
-  META ??= await api.get('assets.meta');
+  META = await api.cached('assets.meta'); // por empresa (api.cached): contas do imobilizado de cada empresa
   const [p] = ctx.params;
   if (p === 'novo') return renderForm(ctx, null);
   if (p) return renderAsset(ctx, Number(p));

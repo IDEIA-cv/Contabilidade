@@ -20,6 +20,13 @@ const pctTxt = (bp) => `${(Number(bp) / 100).toLocaleString('pt-PT')}%`;
 
 export async function render({ view, query }) {
   setCrumbs('Apuramento do TEU');
+  // empresa que nunca esteve no REMPE (o menu não mostra o TEU, mas o endereço ou a pesquisa podem trazer aqui)
+  if (!(state.info?.regime_info?.history || []).some((h) => h.regime === 'rempe')) {
+    view.innerHTML = `<div class="page-head"><div><h1>Apuramento do TEU</h1></div></div>
+      <div class="alert info" id="teu-na"><b>${esc(state.info?.name || 'Esta empresa')} não está no REMPE</b> (${esc(state.info?.regime_info?.name || 'contabilidade organizada')}): não paga o Tributo Especial Unificado.
+        Os impostos desta empresa estão no <a href="#/${cpath('iva')}">Apuramento do IVA</a>. Se a empresa entrar no REMPE, mude o regime em <a href="#/${cpath('empresa')}">Empresa e cópias</a>.</div>`;
+    return;
+  }
   const year = Number(query.ano || state.year);
   const r = await api.get('teu.year', { year });
   const f = r.ficha;

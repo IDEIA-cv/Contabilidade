@@ -92,6 +92,15 @@ final class Dpr
         if ($customer) {
             $warnings[] = "Há {$customer} recebimento(s) de clientes com retenção na fonte neste mês: declare-os no anexo de clientes no portal (o programa ainda não o gera).";
         }
+        // REMPE: a DPR continua (IRPS e INPS do trabalhador; o INPS da entidade está no TEU). A Portaria 6/2015, art. 2.º,
+        // obriga à entrega eletrónica as pequenas empresas do REMPE; as micro não são referidas.
+        $periodEnd0 = date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
+        $regime = Regime::entryAt($db, $periodEnd0);
+        if ($regime['regime'] === Regime::REMPE) {
+            $warnings[] = $regime['category'] === 'micro'
+                ? 'Empresa no REMPE (micro): a DPR declara o IRPS e o INPS do trabalhador (o da entidade está incluído no TEU). A Portaria n.º 6/2015 só obriga à entrega eletrónica as pequenas empresas do REMPE; confirme com a repartição se a micro pode entregar em papel.'
+                : 'Empresa no REMPE: a DPR declara o IRPS e o INPS do trabalhador; o INPS da entidade está incluído no TEU e não entra aqui.';
+        }
         $totals = self::totals($lines);
         if ($run && $lines) {
             $posted = self::escudos((int) $db->value('SELECT COALESCE(SUM(irps_cents), 0) FROM payroll_lines WHERE run_id = ?', [(int) $run['id']]));

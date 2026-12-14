@@ -9,8 +9,9 @@ import { selHead, selCell, selBox, bindSelection } from '../selection.js';
 import { payDialog as payPurchase, meta as purchasesMeta } from './purchases.js';
 
 let META = null;
-async function meta() { return (META ??= await api.get('sales.meta')); }
-export function resetMeta() { META = null; }
+// guardado por empresa (api.cached): ao trocar de empresa, a outra nunca vê as contas de caixa e banco desta
+async function meta() { return (META = await api.cached('sales.meta')); }
+export function resetMeta() { META = null; api.uncache('sales.meta'); }
 
 /** Tipos que se criam diretamente (NC, ND e RC nascem de uma fatura). */
 const CREATABLE = ['FT', 'TV', 'FR', 'OR', 'PF', 'GE', 'GT'];

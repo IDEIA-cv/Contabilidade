@@ -1,6 +1,8 @@
 // Cliente da API (api.php). Todas as respostas: { ok, data } ou { ok:false, error }.
 
 const BASE = 'api.php';
+/** Leituras guardadas por empresa (api.cached): chave "empresa|ação". */
+const CACHE = new Map();
 
 async function parse(res) {
   let body;
@@ -70,6 +72,25 @@ export const api = {
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'IDEIA' },
       body: JSON.stringify(body),
     }), fallbackName);
+  },
+
+  /**
+   * Leitura guardada no browser, POR EMPRESA (ex.: sales.meta, com as contas de caixa e banco da empresa). Cada empresa tem
+   * as suas: ao trocar de empresa no seletor (sem recarregar a página) nunca se usa a resposta guardada de outra empresa.
+   */
+  cached(action) {
+    const key = `${this.company}|${action}`;
+    if (!CACHE.has(key)) {
+      const p = this.get(action);
+      CACHE.set(key, p);
+      p.catch(() => { if (CACHE.get(key) === p) CACHE.delete(key); }); // um erro não fica guardado
+    }
+    return CACHE.get(key);
+  },
+
+  /** Esquece uma leitura guardada (todas as empresas), depois de uma alteração que a muda. */
+  uncache(action) {
+    for (const k of [...CACHE.keys()]) if (k.endsWith(`|${action}`)) CACHE.delete(k);
   },
 
   /** URL para descarregar ficheiros (SAF-T, cópias, modelos). */

@@ -8,8 +8,9 @@ import { tableToXlsx } from '../xlsx.js';
 import { selHead, selCell, selBox, bindSelection } from '../selection.js';
 
 let META = null;
-export async function meta() { return (META ??= await api.get('purchases.meta')); }
-export function resetMeta() { META = null; }
+// guardado por empresa (api.cached): ao trocar de empresa, a outra nunca vê as contas e os códigos de IVA desta
+export async function meta() { return (META = await api.cached('purchases.meta')); }
+export function resetMeta() { META = null; api.uncache('purchases.meta'); }
 
 const STATUS = { rascunho: ['Rascunho', 'warn'], registado: ['Registado', 'good'], anulado: ['Anulado', 'bad'] };
 const BUCKETS = [['a_vencer', 'A vencer'], ['d30', '1–30 dias'], ['d60', '31–60 dias'], ['d90', '61–90 dias'], ['mais90', 'Mais de 90 dias']];
