@@ -6,8 +6,8 @@
 Browser (SPA, módulos ES, sem bibliotecas)
    │  fetch JSON  (GET leituras / POST escritas + X-Requested-With: IDEIA)
    ▼
-api.php ──► Ideia\Api::handle()  ── guarda (localhost, método, cabeçalho)
-                │ dispatch(action)
+api.php ──► Ideia\Api::handle()  ── guarda (localhost, método, cabeçalho, sessão, permissões)
+                │ Route::find(action)  →  src/Routes/<Módulo>Routes.php
                 ▼
    Domínio (src/): Ledger, Reports, Vat, Closing, Stats, Saft\*, Import\Csv, Companies
                 │ PDO
@@ -26,14 +26,15 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `.htaccess` | Apache (v0.12): lista branca — só `index.php`, `api.php` e `assets/` (`.css`, `.js`, `.svg`); pastas e ficheiros com ponto respondem 404; cabeçalhos de segurança. Cada pasta interna tem ainda o seu `.htaccess` |
 | `config.sample.php` / `config.php` | Valores por omissão / o que muda nesta instalação (ver [instalação](02-instalacao.md#configuração-configphp)) |
 | `src/` | Domínio em PHP, namespace `Ideia\` (autoload PSR-4 em `src/bootstrap.php`) |
+| `src/Routes/` | Ações da API, um ficheiro por módulo (v0.26): `SystemRoutes`, `CompanyRoutes`, `SalesRoutes`, `PurchasesRoutes`, `EfaturaRoutes`, `LedgerRoutes`, `BankRoutes`, `ReportsRoutes`, `PayrollRoutes`, `StatsRoutes`, `CorporateRoutes`, `ImportRoutes`; `Route` (tabela e marcas de permissão) e `Request` (parâmetros comuns). Ver [API → Organização do código](06-api.md#organização-do-código-das-ações-v026) |
 | `src/Saft/` | `Exporter` e `Importer` do SAF-T |
 | `src/Import/` | `Csv` (modelos, leitura, validação) e `ImportFailed` |
 | `database/schema.sql` | Esquema SQLite (ficheiros novos; nos antigos é reaplicado pelas migrações, por isso só usa `IF NOT EXISTS`) |
 | `database/sncrf.php` | Plano de contas base |
 | `database/efatura-codes.php` | Listas oficiais da e-Fatura (isenções, unidades, países…) convertidas para PHP |
 | `resources/efatura/` | Documentação oficial da DNRE, XSD da e-Fatura e do SAF-T CV (usados na validação e nos testes) |
-| `assets/js/` | `main.js` (estado, rotas, menu `NAV`, cromado), `api.js`, `util.js`, `charts.js` (barras, ranking, anel), `xlsx.js` (exportação Excel sem bibliotecas), `selection.js` (seleção de documentos e exportação ZIP), `theme.js` (tema, carregado no `<head>`), `usermenu.js` (avatar e menu da conta), `help.js` (ajuda "?" de cada ecrã: texto em `HELP`, chave da rota em `helpKey`), `notifications.js` (sino e termos), `email.js`, `fiscal-form.js`, `bugcatcher.js` (envio de erros do browser) |
-| `assets/js/views/` | Um módulo por ecrã (rota → ficheiro): `home` (Empresas), `dashboard` (Painel), `entries` (Lançamentos e editor), `accounts` (Plano de contas), `parties` (Clientes e fornecedores), `bank` (Reconciliação), `reports` (Balancete, Extrato, Diário, Balanço, DR), `vat` (Apuramento e códigos de IVA), `teu` (TEU do REMPE), `stats` (Estatísticas, incluindo Pessoal), `imports` (Importar e exportar), `settings` (Exercícios e fecho, Empresa e cópias, parâmetros fiscais), `month-close` (Fecho do mês), `contas` (Prestação de contas), `socios` (Sócios, capital e lucros), `sales` (Vendas, artigos, dívidas, fichas de cliente/fornecedor), `recurring` (Avenças e lembretes), `purchases` (Compras, dívidas a fornecedores, mapa de pagamentos), `efatura`, `assets` (Imobilizado), `payroll` (Pessoal: trabalhadores, processamentos, simulador) com `attendance` (faltas e horas extra), `leave` (férias e 13.º mês), `payroll-annual` (mapa anual), `payroll-import`; `calendar` e `holidays` (Calendário e feriados), `activity` (Histórico), `users`, `notifications`, `updates` |
+| `assets/js/` | `main.js` (estado, rotas, menu `NAV`, cromado), `api.js`, `util.js`, `charts.js` (barras, ranking, anel), `xlsx.js` (exportação Excel sem bibliotecas), `selection.js` (seleção de documentos e exportação ZIP), `theme.js` (tema, carregado no `<head>`), `usermenu.js` (avatar e menu da conta), `help.js` (ajuda "?" de cada ecrã: texto em `HELP`, chave da rota em `helpKey`), `notifications.js` (sino e termos), `search.js` (pesquisa global, Ctrl+K), `email.js`, `fiscal-form.js`, `bugcatcher.js` (envio de erros do browser) |
+| `assets/js/views/` | Um módulo por ecrã (rota → ficheiro): `home` (Empresas), `onboarding` (assistente de arranque), `dashboard` (Painel), `entries` (Lançamentos e editor), `accounts` (Plano de contas), `parties` (Clientes e fornecedores), `bank` (Reconciliação), `reports` (Balancete, Extrato, Diário, Balanço, DR), `vat` (Apuramento e códigos de IVA), `teu` (TEU do REMPE), `stats` (Estatísticas, incluindo Pessoal), `imports` (Importar e exportar), `settings` (Exercícios e fecho, Empresa e cópias, parâmetros fiscais), `month-close` (Fecho do mês), `contas` (Prestação de contas), `socios` (Sócios, capital e lucros), `sales` (Vendas, artigos, dívidas, fichas de cliente/fornecedor), `recurring` (Avenças e lembretes), `purchases` (Compras, dívidas a fornecedores, mapa de pagamentos), `efatura`, `assets` (Imobilizado), `payroll` (Pessoal: trabalhadores, processamentos, simulador) com `attendance` (faltas e horas extra), `leave` (férias e 13.º mês), `payroll-annual` (mapa anual), `payroll-import`; `calendar` e `holidays` (Calendário e feriados), `activity` (Histórico), `users`, `notifications`, `updates` |
 | `assets/css/app.css` | Tema: automático (segue o sistema), claro ou escuro (`data-theme` em `<html>`, guardado em `localStorage` `ideia.theme`); layout, impressão |
 | `tools/` | Utilitários de linha de comando: `seed-demo.php` (empresa de demonstração; `--pessoal` junta trabalhadores e 10 meses de salários), `doc-tecnica.php` (documentação técnica por versão, em `docs/tecnica/`), `guias/` (capturas e PDF dos guias técnico e do utilizador), `atualizacoes/` (chave e manifesto assinado das atualizações), `bench.php` (desempenho), `backup.php` (cópias para o cron, v0.12); `tools/portable/` (versão portátil: `router.php` do servidor embutido, lançadores, `build.sh`, que monta também o pacote `-servidor.zip`); `tools/servidor/LEIA-ME.txt` (vai no pacote do servidor) |
 | `tests/` | Testes unitários (`run.php`, `helpers.php`, `unit/`), migração de versões antigas (`migracao.sh`, `migracao.php`), testes no browser (`e2e/`: um por área), ferramentas de qualidade (`quality/`: fuzz da API, percurso de ecrãs com axe, casos-limite, cobertura) e `support/` (Middleware simulado, escritor concorrente) |
@@ -54,6 +55,8 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `Companies` | Lista, cria, abre, cópia (`VACUUM INTO`) e restauro de empresas; valida o identificador |
 | `Bank` | Reconciliação bancária: leitura de extratos, conciliação automática e manual, mapa |
 | `Attachments` | Documentos anexos aos lançamentos (guardados no ficheiro da empresa) |
+| `Onboarding` | Assistente de arranque (v0.26): estado dos 6 passos calculado dos dados, escolhas em `meta.onboarding_*`, saldos de abertura em rascunho no diário ABE |
+| `Search` | Pesquisa global (v0.26): terceiros, vendas, compras, artigos, contas, lançamentos e trabalhadores (com acesso ao Pessoal); sem acentos (`ideia_norm` registada no SQLite) e por valor |
 | `Money` | Converte texto ↔ centavos (aceita `1.234,56`, `1 234,56`, `1234.56`, `(50)`) e formata |
 | `Ledger` | Plano de contas, diários, códigos de IVA, exercícios, terceiros, lançamentos (guardar, validar, estornar), cadeia de hash |
 | `Reports` | Saldos por conta folha, balancete, razão, diário, balanço, DR |
@@ -104,7 +107,7 @@ As classes de domínio são `final` com métodos estáticos que recebem a ligaç
 1. A vista chama `api.get('reports.trial', { year, from, to })`. O `api.js` junta o parâmetro `c` (empresa ativa) e, nos POST, o cabeçalho `X-Requested-With`.
 2. `Api::handle()` valida origem (`Server::isLocalRequest`, `allow_remote`), HTTPS no modo servidor (`Server::requiresHttps`) e método, junta parâmetros GET, corpo JSON ou multipart, confirma a sessão (`Auth::loggedIn`, que no modo servidor e para pedidos de outros computadores exige sempre utilizador) e o perfil, e abre a empresa com `Companies::open($c)` (salvo nas ações globais).
 3. As gravações de rascunhos (`sales.save`, `purchases.save`, `entries.save`, `recurring.save`) passam por `Revision::save`, que compara o `rev` enviado pelo editor com o registo atual na mesma transação.
-4. `dispatch()` chama o domínio e devolve `{ "ok": true, "data": … }` ou `{ "ok": false, "error": "…" }`. Um objeto `Download` é enviado como ficheiro.
+4. `Route::find()` encontra a ação no módulo (`src/Routes/`); a função recebe um `Request` (ação, exercício, intervalo de meses), a empresa e os parâmetros, chama o domínio e `Api` devolve `{ "ok": true, "data": … }` ou `{ "ok": false, "error": "…" }`. Um objeto `Download` é enviado como ficheiro.
 
 ## Front-end
 
@@ -132,7 +135,7 @@ As classes de domínio são `final` com métodos estáticos que recebem a ligaç
 
 1. Crie `assets/js/views/<nome>.js` com `export async function render({ view, params, query, state })`; desenhe com `view.innerHTML` (dados sempre por `esc()` ou `money()`) e ligue os eventos depois.
 2. Em `main.js`: importe o módulo, acrescente a secção em `ROUTES`, e o item no menu em `NAV` (item simples `{ key, label, href }` ou grupo com `items`; ícone SVG em `ICONS`). Se a secção partilha prefixo com outra, ajuste `navActive`.
-3. Botões que só o contabilista pode usar levam o atributo `data-admin` (escondidos para os outros perfis); a verificação real é a lista `Api::ADMIN` no servidor.
+3. Botões que só o contabilista pode usar levam o atributo `data-admin` (escondidos para os outros perfis); a verificação real é a marca `Route::ADMIN` da ação no servidor.
 4. Texto em português europeu (pt-PT), incluindo mensagens de carregamento ("A carregar…").
 5. Mudanças visuais verificam-se à mão no browser (claro e escuro, 390 px de largura); o `tests/e2e/smoke.mjs` percorre todos os ecrãs à procura de erros.
 

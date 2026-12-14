@@ -21,7 +21,7 @@ const nav = main.slice(main.indexOf('const NAV = ['), main.indexOf('];', main.in
 const routes = new Set(['painel', ...[...nav.matchAll(/\['([^']+)', '[^']+'\]/g)].map((m) => m[1])]);
 const globals = ['', 'notificacoes', 'atualizacoes'];
 // formulários e ecrãs sem entrada no menu
-const extra = ['vendas/novo', 'compras/novo?type=FC', 'lancamento/novo', 'imobilizado/novo', 'calendario', 'calendario/feriados', 'avencas/novo'];
+const extra = ['arranque', 'arranque?passo=inicio', 'arranque?passo=fiscal', 'vendas/novo', 'compras/novo?type=FC', 'lancamento/novo', 'imobilizado/novo', 'calendario', 'calendario/feriados', 'avencas/novo'];
 for (const e of extra) routes.add(e);
 
 const browser = await chromium.launch();

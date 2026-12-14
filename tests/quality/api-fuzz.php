@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Fuzz da API (revisão de qualidade): cada ação de src/Api.php recebe pedidos com dados vazios, inexistentes, com tipos
+ * Fuzz da API (revisão de qualidade): cada ação da API (src/Routes/) recebe pedidos com dados vazios, inexistentes, com tipos
  * errados, listas no lugar de valores, textos enormes e caracteres de controlo. Falha se alguma resposta for 5xx, não
  * for JSON (ou um download), ou se o PHP escrever avisos no registo de erros.
  *
@@ -15,9 +15,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 [$base, $company, $log] = [$argv[1] ?? 'http://127.0.0.1:8765', $argv[2] ?? 'empresa-demonstracao-lda', $argv[3] ?? ''];
-$src = (string) file_get_contents(__DIR__ . '/../../src/Api.php');
-preg_match_all("/case '([a-z_]+(?:\.[a-z_]+)?)'/", $src, $m);
-$actions = array_values(array_unique($m[1]));
+require_once __DIR__ . '/../../src/bootstrap.php';
+$actions = array_keys(\Ideia\Routes\Route::table());
 // ações que mudam o estado global e deixariam o resto do fuzz sem sentido
 $skip = ['auth.setup', 'auth.logout', 'auth.disable', 'updates.start', 'updates.rollback', 'updates.resume', 'companies.restore', 'system.reset'];
 $payloads = [

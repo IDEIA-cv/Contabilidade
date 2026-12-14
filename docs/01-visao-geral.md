@@ -9,11 +9,11 @@ Dar às micro, pequenas e médias empresas de Cabo Verde (e aos gabinetes de con
 - importa o histórico de outros programas (SAF-T do Primavera, PHC, Sage, Vendus; folhas Excel);
 - exporta o SAF-T CV de contabilidade e, numa fase seguinte, liga-se ao e-Fatura.
 
-## Módulos (versão 0.25)
+## Módulos (versão 0.26)
 
 | Área | O que existe |
 |------|--------------|
-| Empresas | Várias empresas por instalação (carteira com alertas), cada uma num ficheiro `.ideia`; criar, abrir cópia, cópias verificadas, automáticas e encriptadas; regime fiscal com data (contabilidade organizada ou REMPE) |
+| Empresas | Várias empresas por instalação (carteira com alertas), cada uma num ficheiro `.ideia`; criar, abrir cópia, cópias verificadas, automáticas e encriptadas; regime fiscal com data (contabilidade organizada ou REMPE); assistente de arranque para empresas novas (dados, regime, parâmetros, saldos de abertura, faturação) |
 | Vendas | Orçamentos, pró-formas, faturas, faturas-recibo, talões, notas de crédito e débito, guias e recibos com numeração por tipo e série; artigos e famílias; dívidas de clientes por antiguidade; avenças (faturação periódica) e lembretes de cobrança; ficha e extrato de cada cliente |
 | Compras | Faturas de fornecedores, despesas pagas, notas de crédito, pagamentos parciais ou de várias faturas, dívidas a fornecedores e mapa de pagamentos |
 | Fatura eletrónica | IUD, XML validado pelo XSD oficial, envio ao Middleware da DNRE ao emitir, contingência, documentos recebidos, conferência do IVA, conservação dos XML e regime do DL 79/2020 |
@@ -22,7 +22,7 @@ Dar às micro, pequenas e médias empresas de Cabo Verde (e aos gabinetes de con
 | Relatórios | Balancete, extrato de conta, diário, balanço e demonstração dos resultados com o ano anterior; apuramento do IVA e do TEU; Excel, CSV e PDF |
 | Estatísticas | Rácios, vendas e artigos, compras, prazos de pagamento, gastos, clientes e fornecedores, orçamento, previsão, indicadores próprios, **Pessoal** (custo, efetivo, absentismo, horas extra) e relatório de atividade |
 | Dados e configuração | Importação SAF-T e Excel/CSV, exportação SAF-T CV, exercícios e fecho, fecho do mês, prestação de contas (pacote e ata), códigos de IVA, parâmetros fiscais com datas, histórico de atividade, calendário de prazos e feriados |
-| Programa | Utilizadores e perfis, notificações, atualizações assinadas dentro do programa, envio de erros, ajuda "?" em cada ecrã, tema claro/escuro, versão portátil (sem instalação) e modo servidor |
+| Programa | Utilizadores e perfis, notificações, atualizações assinadas dentro do programa, envio de erros, ajuda "?" em cada ecrã, pesquisa global (Ctrl+K), tema claro/escuro, versão portátil (sem instalação) e modo servidor |
 
 A história de cada versão está no [roadmap](10-roadmap.md).
 

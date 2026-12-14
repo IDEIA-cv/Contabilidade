@@ -210,15 +210,22 @@ final class Notifications
         return ['rows' => $rows, 'total' => $total, 'limit' => $limit, 'offset' => $offset];
     }
 
-    private static array $cols = [];
+    /**
+     * Colunas conhecidas por ligação. WeakMap e não spl_object_id(): o número de um PDO já fechado volta a ser usado por
+     * outro (ex.: o ficheiro de uma empresa e depois o das notificações do sistema), que herdava a resposta errada.
+     * @var \WeakMap<PDO, array<string, bool>>|null
+     */
+    private static ?\WeakMap $cols = null;
 
     private static function hasColumn(PDO $pdo, string $col): bool
     {
-        $k = spl_object_id($pdo) . ':' . $col;
-        if (!isset(self::$cols[$k])) {
-            self::$cols[$k] = in_array($col, array_column($pdo->query('PRAGMA table_info(notifications)')->fetchAll(), 'name'), true);
+        self::$cols ??= new \WeakMap();
+        $known = self::$cols[$pdo] ?? [];
+        if (!isset($known[$col])) {
+            $known[$col] = in_array($col, array_column($pdo->query('PRAGMA table_info(notifications)')->fetchAll(), 'name'), true);
+            self::$cols[$pdo] = $known;
         }
-        return self::$cols[$k];
+        return $known[$col];
     }
 
     /** Contagem para o sino: não lidas e quantas são urgentes. */

@@ -202,6 +202,18 @@ export const HELP = {
       ['13.º mês', 'Não é obrigatório. Se a empresa o paga, depende das faltas nos 12 meses: até 3 100%, 4 a 6 75%, 7 a 10 50%, mais de 10 nada; injustificadas contam a dobrar (art. 206.º).'],
     ],
   },
+  arranque: {
+    title: 'Assistente de arranque',
+    what: 'Os primeiros passos de uma empresa nova, um de cada vez: dados que aparecem nos documentos, regime e trabalhadores, parâmetros fiscais, ponto de partida (empresa nova, saldos de abertura ou importação) e faturação.',
+    steps: [
+      'Abre sozinho depois de criar uma empresa. Pode voltar a ele no Painel, em "Primeiros passos", até o concluir.',
+      'Cada passo grava ao carregar em "Guardar e continuar". "Saltar este passo" e "Fazer mais tarde" não apagam nada.',
+      'Nos parâmetros fiscais, "Preencher com os valores publicados" põe as taxas em vigor (com a fonte). Confirme-as antes de guardar.',
+      'Os saldos de abertura ficam num lançamento em rascunho no diário de abertura: o contabilista confere e valida em Lançamentos.',
+    ],
+    terms: [['Saldos de abertura', 'O que a empresa tinha e devia no primeiro dia do exercício (caixa, bancos, clientes, fornecedores, capital). Os débitos têm de igualar os créditos; a diferença costuma ir para 56 Resultados transitados.'],
+      ['Série', 'Numeração própria de cada tipo de documento (ex.: FT 2026/1). Os números seguem sem falhas e não se reutilizam.']],
+  },
   'fecho-mes': {
     title: 'Fecho do mês',
     what: 'Lista do que tem de estar feito antes de dar um mês por fechado: vendas emitidas, avenças faturadas, compras do e-Fatura, bancos conciliados, salários pagos, INPS e IRPS entregues e IVA apurado.',

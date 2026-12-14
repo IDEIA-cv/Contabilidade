@@ -46,9 +46,14 @@ php tests/run.php
 
 | `ApiPercursoTest.php` | Todas as ações da API (mais de 270) chamadas dentro do processo dos testes sobre uma empresa com dados: nenhuma responde com erro interno |
 
+| `RoutesTest.php` | Tabela de ações da API (v0.26): marcas válidas, prefixo sempre no mesmo módulo, públicas só as de entrada, `payroll.*` com acesso ao Pessoal, validação do ano e dos meses no `Request`, GET numa escrita e ação desconhecida |
+| `UpdatesFluxoTest.php` | Atualizador de ponta a ponta numa instalação descartável (`IDEIA_UPDATE_ROOT`, v0.26): cópia por cima sem tocar em `config.php` nem `data/`, primeiro arranque (autoteste, histórico, notificação, limpeza), voltar atrás com os dados de antes, autoteste falhado e continuar, interrompida e retomar, pacote portátil (ao fechar, troca de `app/`, reverter, falhas registadas), recusas |
+| `OnboardingTest.php` | Assistente de arranque (v0.26): passos feitos pelos dados, trabalhadores e REMPE mudam os parâmetros pedidos, ponto de partida, mais tarde e concluir, saldos de abertura (equilíbrio, contas de movimento e de balanço, rascunho ABE substituível, validado bloqueia) |
+| `SearchTest.php` | Pesquisa global (v0.26): sem acentos, NIF, código e nome de conta, documentos e valores, `%` e `_` sem efeito de curinga, limite e corte, trabalhadores só com acesso ao Pessoal |
+
 | `ServerModeTest.php` | Modo servidor (v0.12): variáveis `IDEIA_*` acima do `config.php`, rede local exige utilizadores e não ativa acessos, HTTPS obrigatório, primeiro contabilista com código, acessos que não se desligam, erro interno só com referência, diagnóstico do servidor, proxy de confiança, conflito de edição em vendas e lançamentos |
 
-Estado atual: **302 testes, todos a passar** (v0.25.0), com 89,6% das linhas de `src/` executadas (`tests/quality/coverage.php`).
+Estado atual: **321 testes, todos a passar** (v0.26.0). `src/Updates.php` passou de 47% para 86% das linhas executadas com `UpdatesFluxoTest` (`tests/quality/coverage.php`).
 
 Simular uma alteração feita fora do programa (cadeia de integridade, bloqueio do DL 79/2020): use `outsideEdit($db, $sql, $params)` de `tests/helpers.php`, que retira os gatilhos da v24 só durante essa escrita.
 
@@ -138,6 +143,10 @@ sair/entrar. Para correr à mão:
 ```bash
 BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-instalacao.txt) NODE_TLS_REJECT_UNAUTHORIZED=0 node tests/e2e/server.mjs
 ```
+
+`node tests/e2e/arranque.mjs` (v0.26) cria uma empresa pelo diálogo e faz o assistente de arranque inteiro: dados de uma Lda com capital, trabalhadores, parâmetros com os valores publicados, saldos de abertura (diferença mostrada, desequilíbrio recusado, depois rascunho com 3 linhas), primeiro artigo, voltar a um passo, 390 px, concluir (o Painel deixa de mostrar o botão) e "Fazer mais tarde" noutra empresa (o Painel mostra o botão para voltar).
+
+`node tests/e2e/pesquisa.mjs` (v0.26, empresa de demonstração) testa a pesquisa global: sem empresa não há botão nem atalho; Ctrl+K, grupos, "atlantico" encontra "Atlântico", realce, setas e Enter abrem o documento, ecrã do menu, conta pelo código, valor, nada encontrado, Esc devolve o foco, axe no diálogo e telemóvel (só o ícone, barra sem transbordar).
 
 ## Atualizações e migrações (v0.13)
 

@@ -27,8 +27,10 @@ import * as teu from './views/teu.js';
 import * as socios from './views/socios.js';
 import * as contas from './views/contas.js';
 import * as fechoMes from './views/month-close.js';
+import * as arranque from './views/onboarding.js';
 import { attachHelp, helpKey } from './help.js';
 import { initNotifications, hideBell, refreshBell, ensureTerms } from './notifications.js';
+import { initSearch, renderSearchButton } from './search.js';
 
 export const state = { company: null, info: null, year: null, companies: [] };
 
@@ -78,7 +80,7 @@ function navActive(p, cur, full) {
 
 const ROUTES = {
   painel: dashboard, lancamentos: entries, lancamento: entries, contas: accounts, terceiros: parties,
-  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario, teu, socios, 'prestacao-contas': contas, 'fecho-mes': fechoMes,
+  relatorios: reports, iva: vat, estatisticas: stats, importar: imports, exercicios: settings, empresa: settings, reconciliacao: bank, vendas: sales, artigos: sales, dividas: sales, cliente: sales, terceiro: sales, compras: purchases, 'dividas-fornecedores': purchases, pagamentos: purchases, efatura, imobilizado, pessoal: payroll, avencas: recurring, atividade: activity, calendario, teu, socios, 'prestacao-contas': contas, 'fecho-mes': fechoMes, arranque,
   notificacoes, atualizacoes,
 };
 /** Ecrãs que também abrem sem empresa (a partir do sino ou da faixa de atualização). */
@@ -131,8 +133,10 @@ function renderChrome(route = '') {
     nav.innerHTML = '<a href="#/" class="active">Empresas</a>';
     sw.innerHTML = '';
     right.innerHTML = '';
+    renderSearchButton();
     return;
   }
+  renderSearchButton();
   let cur = route || parseHash().parts.slice(2).join('/');
   let full = location.hash.replace(/^#\/c\/[^/]+\//, '');
   // endereço só com a secção (ex.: "estatisticas"): o ecrã aberto é o primeiro submenu dessa secção
@@ -166,7 +170,7 @@ function renderChrome(route = '') {
   sw.innerHTML = `<select aria-label="Empresa" id="company-select">${opts}<option value="">— Todas as empresas —</option></select>`;
   sw.querySelector('select').onchange = (e) => { e.target.value ? go(`c/${e.target.value}/painel`) : go(''); };
   if (state.info) {
-    right.innerHTML = `<label class="small muted" style="display:flex;align-items:center;gap:6px">Exercício
+    right.innerHTML = `<label class="small muted" style="display:flex;align-items:center;gap:6px"><span class="year-label">Exercício</span>
         <select id="year-select">${state.info.years.map((y) => `<option ${Number(y.year) === state.year ? 'selected' : ''}>${y.year}</option>`).join('')}</select></label>
         ${state.auth?.role === 'leitura' ? '<span class="badge warn" title="Pode consultar, imprimir e exportar, mas não alterar">Só leitura</span>' : ''}
         ${state.info.drafts ? `<a class="badge warn" href="#/${cpath('lancamentos?status=rascunho')}">${state.info.drafts} rascunho(s)</a>` : ''}`;
@@ -424,4 +428,15 @@ export async function applyAuth(rerouteIfLocked = true) {
   }
   return a;
 }
+// pesquisa global: os ecrãs do menu (com os que não têm entrada própria) procuram-se sem ir ao servidor
+const EXTRA_SCREENS = [['calendario', 'Calendário fiscal', 'Painel'], ['notificacoes', 'Notificações', 'Sistema'], ['arranque', 'Assistente de arranque', 'Dados e configuração'],
+  ['vendas/novo?type=FT', 'Nova fatura', 'Vendas'], ['lancamento/novo', 'Novo lançamento', 'Contabilidade'], ['calendario/feriados', 'Feriados e dias de trabalho', 'Calendário']];
+initSearch({
+  state, go, cpath,
+  screens: () => {
+    const noPayroll = state.auth?.user && !state.auth.user.payroll;
+    return [...NAV.filter((g) => !(noPayroll && g.key === 'pessoal')).flatMap((g) => (g.items ? visible(g.items).map(([p, l]) => [p, l, g.label]) : [[g.href, g.label, '']])),
+      ...EXTRA_SCREENS];
+  },
+});
 applyAuth().then((a) => { if (a.logged) route_(); }).catch(() => route_());

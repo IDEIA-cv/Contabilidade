@@ -1,14 +1,13 @@
 {
-  "versao": "0.25.0",
+  "versao": "0.26.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Revisão de qualidade de todo o programa e novas estatísticas do Pessoal.",
+  "resumo": "Assistente de arranque para empresas novas e pesquisa global (Ctrl+K).",
   "novidades": [
-    "Estatísticas → Pessoal: custo com pessoal por mês, efetivo, custo por função, absentismo, horas extra e quadro de pessoal",
-    "Ajuda \"?\" em todos os ecrãs, incluindo Empresas, Notificações, Atualizações, Sócios, Prestação de contas, Calendário e fichas de clientes",
-    "Lançamentos validados e documentos emitidos ficam também protegidos na própria base de dados",
-    "Corrigido: o motivo de contingência \"Outro motivo\" era comunicado à e-Fatura como \"4\"",
-    "Mensagens de erro mais claras nos dias de trabalho e no valor nominal das quotas"
+    "Assistente de arranque: dados da empresa, regime, parâmetros fiscais, saldos de abertura e faturação, passo a passo",
+    "Pesquisa global na barra do topo (Ctrl+K): clientes, faturas, compras, artigos, contas, lançamentos e ecrãs, sem acentos e por valor",
+    "A cópia de segurança antes de atualizar avisa quando um ficheiro de empresa está estragado",
+    "Organização interna da API por módulos, para facilitar a manutenção"
   ],
   "minima_correta": {},
   "etapas_dias": 0

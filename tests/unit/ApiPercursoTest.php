@@ -21,11 +21,9 @@ return [
     'API: todas as ações respondem sem erro interno (leitura com dados e escrita com pedido vazio)' => function () {
         $db = demoCompany('Percurso API');
         $c = basename($db->path, '.ideia');
-        $src = (string) file_get_contents(__DIR__ . '/../../src/Api.php');
-        preg_match_all("/case '([a-z_]+(?:\\.[a-z_]+)?)'/", $src, $m);
-        $actions = array_values(array_unique($m[1]));
+        $actions = array_keys(\Ideia\Routes\Route::table());
         check(count($actions) > 200, 'lista de ações encontrada');
-        $read = (new ReflectionClassConstant(Api::class, 'READ'))->getValue();
+        $read = Api::readActions();
         // mudam o estado global (sessões, atualizações, restauro) e têm testes próprios
         $skip = ['auth.setup', 'auth.logout', 'auth.disable', 'auth.login', 'updates.start', 'updates.rollback', 'updates.resume', 'updates.check', 'companies.restore', 'system.reset', 'companies.delete', 'company.delete', 'backup.external_run',
             // enviam ao serviço de erros (rede): BugCatcherTest cobre-as com o envio simulado

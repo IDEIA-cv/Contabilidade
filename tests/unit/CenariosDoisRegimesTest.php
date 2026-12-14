@@ -482,8 +482,8 @@ return [
     },
 
     'A-18 lacunas conhecidas: sem Modelo 107 nem limites em UTA na API (fases 3 e 4 do plano)' => function () {
-        $api = (string) file_get_contents(__DIR__ . '/../../src/Api.php');
-        check(!str_contains($api, "'teu.modelo107'") && !str_contains($api, "'rempe.limits'"), 'ainda não existem (se existirem, atualizar o cenário)');
+        $routes = \Ideia\Routes\Route::table();
+        check(!isset($routes['teu.modelo107']) && !isset($routes['rempe.limits']), 'ainda não existem (se existirem, atualizar o cenário)');
     },
     // ----------------------------------------------------------------------------------------- empresa B (organizada)
 

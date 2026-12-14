@@ -266,3 +266,15 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 - Ajuda "?" em todos os ecrãs; páginas para imprimir sem script inline; dados de tipo errado recusados pela API; um ecrã que demora a carregar já não tapa o ecrã seguinte.
 - Corrigido: o motivo de contingência "Outro motivo" (0) ia para a e-Fatura como 4; terceiro criado sem tipo dava erro interno.
 - CI de qualidade (PHPStan, ESLint, PHP 8.0 e 8.4, cobertura, percurso de ecrãs com axe, XSS e fuzz da API).
+
+## Feito — versão 0.26.0 (assistente de arranque, pesquisa global e manutenção)
+
+- Assistente de arranque: abre depois de criar uma empresa e guia em 6 passos (dados da empresa, regime e trabalhadores, parâmetros fiscais com os valores publicados, ponto de partida com saldos de abertura em rascunho ou importação, séries e primeiro artigo, concluir). Volta-se a ele no Painel enquanto não estiver concluído.
+- Pesquisa global na barra do topo e com Ctrl+K (⌘K no Mac): clientes e fornecedores, documentos de venda e compra, artigos, contas, lançamentos, trabalhadores (com acesso ao Pessoal) e ecrãs; sem acentos e também por valor.
+- Manutenção: a API (um `switch` de mais de 1000 linhas) foi dividida em `src/Routes/`, um ficheiro por módulo, com as permissões marcadas junto de cada ação (ver [API](06-api.md#organização-do-código-das-ações-v026)); sem mudança de comportamento (286 ações, fuzz e percurso sem falhas).
+- Atualizações: testes de ponta a ponta numa instalação descartável (cobertura de 47% para 86%); a cópia antes de atualizar passa a dizer que um ficheiro está estragado em vez de falar de uma gravação demorada.
+
+## Próximo — telemóvel
+
+- Proposta (por decidir): aplicação web instalável (PWA) a partir do modo servidor ou da rede local, com ecrãs de consulta e faturação rápida pensados para o telemóvel. Uma app nativa só faz sentido depois, se houver procura.
+

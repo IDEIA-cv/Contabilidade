@@ -155,3 +155,44 @@ function outsideEdit(\Ideia\Db|\PDO $db, string $sql, array $params = []): void
         }
     }
 }
+
+// ------------------------------------------------------------------ atualizações (UpdatesTest e UpdatesFluxoTest)
+
+/** Par de chaves de teste (a pública é aceite só através de IDEIA_TEST_UPDATE_KEY). */
+function updTestKeys(): array
+{
+    static $k = null;
+    if ($k === null) {
+        $dir = sys_get_temp_dir() . '/ideia-upd-keys-' . getmypid();
+        @mkdir($dir, 0700, true);
+        [$priv, $public] = testEcKeyPair();
+        file_put_contents($dir . '/pub.pem', $public);
+        $k = [$priv, $dir . '/pub.pem'];
+    }
+    return $k;
+}
+
+/** Escreve um manifesto assinado num ficheiro e aponta a aplicação para ele. */
+function updManifest(array $data, ?string $priv = null): string
+{
+    [$p, $pub] = updTestKeys();
+    putenv('IDEIA_TEST_UPDATE_KEY=' . $pub);
+    $file = sys_get_temp_dir() . '/ideia-manifesto-' . getmypid() . '.json';
+    file_put_contents($file, \Ideia\Updates::sign($data + ['nivel' => 'normal'], $priv ?? $p));
+    putenv('IDEIA_UPDATE_URL=' . $file);
+    @unlink(\Ideia\Companies::dataDir() . '/atualizacao.json');
+    return $file;
+}
+
+function updReset(): void
+{
+    foreach (['IDEIA_TEST_UPDATE_KEY', 'IDEIA_UPDATE_URL', 'IDEIA_TODAY', 'IDEIA_UPDATE_CHANNEL', 'IDEIA_UPDATE_STRATEGY', 'IDEIA_UPDATE_CHECK', 'IDEIA_UPDATE_ROOT'] as $k) {
+        putenv($k);
+    }
+    $d = \Ideia\Companies::dataDir();
+    @unlink($d . '/atualizacao.json');
+    @unlink($d . '/.atualizacao.lock');
+    @unlink($d . '/atualizacao-opcoes.json');
+    \Ideia\Updates::removeTree($d . '/atualizacao');
+    \Ideia\Auth::actAs(null);
+}

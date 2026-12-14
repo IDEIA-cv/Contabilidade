@@ -72,7 +72,7 @@ function createDialog() {
       { label: 'Criar empresa', primary: true, onClick: async (el) => {
         const r = await api.post('companies.create', formData(el));
         toast('Empresa criada.', 'good');
-        go(`c/${r.id}/painel`);
+        go(`c/${r.id}/arranque`); // assistente de arranque: dados, regime, parâmetros, saldos e faturação
       } },
     ],
   });

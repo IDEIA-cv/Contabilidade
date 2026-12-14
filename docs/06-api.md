@@ -305,24 +305,52 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `import.template` | GET | `type` = `contas`, `terceiros`, `saldos`, `lancamentos` |
 | `csv.preview` / `csv.import` | POST | ficheiro, `type`, `year` (saldos), `validate` (1/0) |
 
+## Assistente de arranque e pesquisa global (v0.26)
+
+| Ação | Método | Parâmetros |
+|------|--------|-----------|
+| `onboarding.status` | GET | — estado dos 6 passos (`steps`, `done{empresa, regime, fiscal, inicio, faturacao, fim}`), `finished`, `later`, `auto_open`, dados da empresa, `employees` (`sim`/`nao`), `fiscal` (parâmetros a confirmar: `key, label, type, value, required`), `start`, `starts`, `opening` (lançamento de abertura feito pelo assistente), `opening_date`, `imported`, `series`, `items`, `issued`. Cada passo fica feito pelos dados, mesmo preenchidos noutro ecrã |
+| `onboarding.save` | POST (admin) | `employees` (`sim`\|`nao`), `start` (`novo`\|`saldos`\|`importar`), `later=1`, `finish=1` — devolve o estado |
+| `onboarding.opening` | POST (admin) | `date`, `lines[{account, debit, credit}]` — saldos de abertura (classes 1 a 5, contas de movimento, débitos = créditos) num lançamento **em rascunho** no diário ABE; gravar de novo substitui o rascunho |
+| `search.global` | GET | `q` (2 a 80 caracteres), `limit` (1–20, 6 por omissão) — `{q, groups[{key, label, items[{label, sub, href}]}]}`. Grupos: `terceiros`, `vendas`, `compras`, `artigos`, `contas`, `lancamentos` e `trabalhadores` (só com acesso ao Pessoal). Sem maiúsculas nem acentos; um valor (`115 000`, `1150,50`) procura totais. `href` é relativo à empresa (`#/c/<id>/<href>`) |
+
+## Organização do código das ações (v0.26)
+
+As ações estão em `src/Routes/`, um ficheiro por módulo (`SalesRoutes.php`, `PayrollRoutes.php`…). Cada módulo devolve em `routes()` uma tabela:
+
+```php
+'bank.accounts' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Bank::accounts($db)],
+'bank.match'    => [Route::WRITE, static fn(Request $req, ?Db $db, array $in): mixed => ['match_id' => Bank::match(...)]],
+```
+
+- `Route` junta os módulos (`Route::MODULES`), recusa nomes repetidos e responde a `Route::find()`, `Route::has($acao, $marca)` e `Route::with($marca)`.
+- `Request` traz o nome da ação, o exercício pedido (`$req->year()`, valida 1900–2999), o intervalo de meses (`$req->from`, `$req->to`) e as funções comuns (`Request::int()`, `Request::month()`, `Request::upload()`, `Request::withRev()`…).
+- `Api` fica só com o pedido HTTP: guarda de rede e HTTPS, cabeçalho, JSON, sessão, permissões, bloqueios (atualização, integridade), e-Fatura automática, notificações e a resposta.
+- O mesmo prefixo fica sempre no mesmo módulo (o teste `RoutesTest` verifica): quem procura `sales.*` encontra tudo em `SalesRoutes.php`.
+
 ## Permissões
 
-`Api::authorize()` decide com listas de constantes no topo de `src/Api.php`:
+`Api::authorize()` decide pelas **marcas** de cada ação (`src/Routes/Route.php`):
 
-| Lista | Efeito |
+| Marca | Efeito |
 |---|---|
-| `READ` | Ações de leitura: aceitam GET e são as únicas permitidas ao perfil **só leitura** (mais `READONLY_EXTRA`). Todas as outras exigem POST |
-| `ADMIN` | Reservadas ao **contabilista** (utilizadores, empresa, plano, exercícios, apuramentos, lançamentos de fecho, códigos de IVA, parâmetros fiscais, IRPC…) |
-| `GLOBAL` | Não precisam de empresa aberta (`c`) |
-| `PUBLIC` | Disponíveis sem sessão (estado e entrada) |
-| `READONLY_EXTRA` | Escritas permitidas ao só leitura (sair, mudar a própria palavra-passe e o próprio nome) |
+| `Route::WRITE` | O caso normal: escrita, exige POST |
+| `Route::READ` | Leitura: aceita GET e é a única permitida ao perfil **só leitura** (mais `READONLY_OK`) |
+| `Route::ADMIN` | Reservada ao **contabilista** (utilizadores, empresa, plano, exercícios, apuramentos, lançamentos de fecho, códigos de IVA, parâmetros fiscais, IRPC, assistente de arranque…) |
+| `Route::GLOBAL` | Não precisa de empresa aberta (`c`) |
+| `Route::PUBLIC` | Disponível sem sessão (estado e entrada) |
+| `Route::PUBLIC_LOCAL` | Sem sessão só no modo local (envio de erros); no servidor pede sessão |
+| `Route::READONLY_OK` | Escrita permitida ao só leitura (sair, mudar a própria palavra-passe e o próprio nome, cópia encriptada) |
+| `Route::PAYROLL` | Dados do Pessoal: exige o acesso ao Pessoal (todas as `payroll.*`) |
 
-O **colaborador** pode tudo o que não está em `ADMIN`. Sem utilizadores configurados não há verificação de perfil (uso individual).
+As marcas somam-se: `Route::READ | Route::GLOBAL`. O **colaborador** pode tudo o que não tem `ADMIN`. Sem utilizadores configurados não há verificação de perfil (uso individual).
 
 ## Acrescentar uma ação
 
 1. Implemente a lógica numa classe de domínio (`src/`), com testes em `tests/unit/` (o teste chama a classe diretamente; `ApiAuthTest.php` cobre as regras da API).
-2. Acrescente o `case` em `Api::dispatch()`. Leia os parâmetros de `$in` (use `self::int($in, 'id', 0)` para inteiros e `$year()` para o exercício). Devolva um valor serializável em JSON, `true`, ou um `new Download($conteudo, $ficheiro, $tipo, $inline)` para ficheiros.
-3. Classifique-a: leitura → `READ`; só contabilista → `ADMIN` (operações fiscais irreversíveis, configuração); sem empresa → `GLOBAL`. Uma ação esquecida em `READ` passa a exigir POST; esquecida em `ADMIN` fica aberta ao colaborador.
+2. Acrescente a linha no ficheiro do módulo em `src/Routes/` (ex.: `SalesRoutes.php`). Leia os parâmetros de `$in` (use `Request::int($in, 'id', 0)` para inteiros e `$req->year()` para o exercício). Devolva um valor serializável em JSON, `true`, ou um `new Download($conteudo, $ficheiro, $tipo, $inline)` para ficheiros.
+3. Escolha as marcas: leitura → `Route::READ`; só contabilista → `Route::ADMIN` (operações fiscais irreversíveis, configuração); sem empresa → `Route::GLOBAL`; dados do Pessoal → `Route::PAYROLL`. Sem `READ` a ação exige POST; sem `ADMIN` fica aberta ao colaborador.
 4. Lance `UserError` (pt-PT) para erros que o utilizador deve ver.
-5. Documente-a nesta página (ou na página do módulo, com ligação daqui).
+5. Documente-a nesta página (ou na página do módulo, com ligação daqui). `ApiPercursoTest` e o fuzz (`tests/quality/api-fuzz.php`) passam a chamá-la sozinhos, porque leem a tabela `Route::table()`.
+
+**Módulo novo:** crie `src/Routes/<Nome>Routes.php` com `final class <Nome>Routes` e `public static function routes(): array`, junte a classe a `Route::MODULES` e use um prefixo que ainda não exista.

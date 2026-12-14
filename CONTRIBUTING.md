@@ -15,7 +15,9 @@ Leia por esta ordem: [arquitetura](docs/03-arquitetura.md) (pastas, classes, fro
 
 | Quero… | Onde |
 |---|---|
-| Acrescentar uma ação da API | [06-api.md → Acrescentar uma ação](docs/06-api.md#acrescentar-uma-ação) |
+| Acrescentar uma ação da API | [06-api.md → Acrescentar uma ação](docs/06-api.md#acrescentar-uma-ação) (uma linha no ficheiro do módulo em `src/Routes/`) |
+| Acrescentar um módulo da API | [06-api.md → Organização do código das ações](docs/06-api.md#organização-do-código-das-ações-v026) (`src/Routes/<Nome>Routes.php` + `Route::MODULES`) |
+| Testar o atualizador sem tocar no programa | `IDEIA_UPDATE_ROOT` (só na linha de comandos) — ver `tests/unit/UpdatesFluxoTest.php` |
 | Acrescentar um ecrã ou item de menu | [03-arquitetura.md → Acrescentar um ecrã](docs/03-arquitetura.md#acrescentar-um-ecrã) |
 | Mudar o esquema da base de dados | [04-modelo-de-dados.md → Acrescentar uma migração](docs/04-modelo-de-dados.md#acrescentar-uma-migração) |
 | Criar um módulo que gera lançamentos | [05-regras-contabilisticas.md → Lançamentos gerados por outros módulos](docs/05-regras-contabilisticas.md#lançamentos-gerados-por-outros-módulos) |
@@ -27,7 +29,7 @@ Leia por esta ordem: [arquitetura](docs/03-arquitetura.md) (pastas, classes, fro
 - **Dinheiro em centavos inteiros**; percentagens em pontos base.
 - **Lançamentos validados e documentos emitidos não se alteram**: corrigem-se com estorno ou documento de correção (nota de crédito). Uma fatura comunicada à DNRE nunca se anula.
 - **Migrações só aditivas**: um ficheiro `.ideia` antigo tem de abrir sem perder dados.
-- **Permissões no servidor** (`Api::ADMIN`, `Api::READ`); esconder um botão é só ajuda visual.
+- **Permissões no servidor** (marcas `Route::ADMIN`, `Route::READ`, `Route::PAYROLL` em `src/Routes/`); esconder um botão é só ajuda visual.
 - **Os dois modos** (local e servidor, [21-servidor](docs/21-servidor.md)): no modo servidor nenhuma mensagem mostra caminhos, versões ou erros internos do PHP (`Server::exposeDetails()`), e nenhuma ação nova pode ficar aberta sem sessão. Um ficheiro novo na raiz ou fora de `assets/` fica fechado pelo `.htaccess` (lista branca): se o browser precisar dele, acrescente-o à lista e ao `router.php`.
 - **Texto da interface em português europeu (pt-PT)**: "A carregar…", "ficheiro", "utilizador", "guardar", "registo".
 - Taxas legais (INPS, IRPS, IRPC…) **não se escrevem no código**: são parâmetros configuráveis, em branco por omissão.
