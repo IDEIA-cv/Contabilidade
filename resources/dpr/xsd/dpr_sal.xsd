@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Anexo de salários. Derivado da especificação técnica V07 (2.2); ver comum.xsd. NÃO é o XSD oficial. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="comum.xsd"/>
+  <xs:element name="dpr_sal">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="header" type="HeaderAnexo"/>
+        <xs:element name="linhas">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="linha" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="nif" type="NifCV" use="required"/>
+                  <xs:attribute name="designacao" type="Designacao" use="required"/>
+                  <xs:attribute name="periodo" type="PeriodoLinha" use="required"/>
+                  <xs:attribute name="base" type="Valor" use="required"/>
+                  <xs:attribute name="aces" type="Valor" use="required"/>
+                  <xs:attribute name="isento" type="Valor" use="required"/>
+                  <xs:attribute name="trib" type="Valor" use="required"/>
+                  <xs:attribute name="tipologia" use="required">
+                    <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="A\.[1-5]"/></xs:restriction></xs:simpleType>
+                  </xs:attribute>
+                  <xs:attribute name="ir_teu" type="Valor" use="required"/>
+                  <xs:attribute name="inps" type="Valor" use="required"/>
+                  <xs:attribute name="outros" type="Valor" use="required"/>
+                  <xs:attribute name="tp_oper" type="TipoOperacao" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="totais">
+          <xs:complexType>
+            <xs:attribute name="base" type="Valor" use="required"/>
+            <xs:attribute name="aces" type="Valor" use="required"/>
+            <xs:attribute name="isento" type="Valor" use="required"/>
+            <xs:attribute name="trib" type="Valor" use="required"/>
+            <xs:attribute name="ir_teu" type="Valor" use="required"/>
+            <xs:attribute name="inps" type="Valor" use="required"/>
+            <xs:attribute name="outros" type="Valor" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

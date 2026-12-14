@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Modelo DPR (folha de rosto). Derivado da especificação técnica V07 (2.1); ver comum.xsd. NÃO é o XSD oficial. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="comum.xsd"/>
+  <xs:element name="dpr_mod">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="header">
+          <xs:complexType>
+            <xs:attribute name="dec" type="TipoDeclaracao" use="required"/>
+            <xs:attribute name="sal" type="Indicador" use="required"/>
+            <xs:attribute name="cli" type="Indicador" use="required"/>
+            <xs:attribute name="for" type="Indicador" use="required"/>
+            <xs:attribute name="ano" type="Ano" use="required"/>
+            <xs:attribute name="periodo" type="Periodo" use="required"/>
+            <xs:attribute name="cd_af" type="AreaFiscal" use="required"/>
+            <xs:attribute name="nif" type="NifCV" use="required"/>
+            <xs:attribute name="nome" type="Nome" use="optional"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="g1" type="Valor"/>
+        <xs:element name="g2" type="Valor"/>
+        <xs:element name="g3" type="Valor"/>
+        <xs:element name="g4" type="Valor"/>
+        <xs:element name="g5" type="Valor"/>
+        <xs:element name="g6" type="Valor"/>
+        <xs:element name="g7" type="Valor"/>
+        <xs:element name="tp" type="Valor"/>
+        <xs:element name="obs" minOccurs="0">
+          <xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="500"/></xs:restriction></xs:simpleType>
+        </xs:element>
+        <xs:element name="dt_emissao" type="xs:date"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

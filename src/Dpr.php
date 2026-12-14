@@ -260,6 +260,11 @@ final class Dpr
         }
         $xmlSal = self::xmlSal($p, $dec, $issued);
         $xmlMod = self::xmlMod($p, $dec, $issued, $notes);
+        $problems = array_merge(self::validate($xmlMod), self::validate($xmlSal));
+        if ($problems) {
+            throw new UserError('Os ficheiros da DPR não passam na validação e não foram gerados: ' . implode(' ', array_slice($problems, 0, 5))
+                . (count($problems) > 5 ? ' (e mais ' . (count($problems) - 5) . ')' : ''));
+        }
         $id = $db->transaction(static function () use ($db, $p, $dec, $issued, $notes, $xmlSal, $xmlMod): int {
             $id = $db->insert('dpr_declarations', ['year' => $p['year'], 'month' => $p['month'], 'dec' => $dec, 'issued_on' => $issued,
                 'tax_office' => $p['company']['tax_office'], 'g1' => $p['g1'], 'total' => $p['total'], 'lines' => count($p['lines']),
@@ -268,7 +273,81 @@ final class Dpr
             $db->audit('pessoal.dpr_exportada', ['id' => $id, 'periodo' => sprintf('%02d/%d', $p['month'], $p['year']), 'dec' => $dec, 'g1' => $p['g1']]);
             return $id;
         });
-        return ['id' => $id, 'g1' => $p['g1'], 'total' => $p['total'], 'lines' => count($p['lines'])];
+        return ['id' => $id, 'g1' => $p['g1'], 'total' => $p['total'], 'lines' => count($p['lines']), 'validated' => true];
+    }
+
+    /**
+     * Valida um XML da DPR (dpr_mod, dpr_sal, dpr_cli ou dpr_for) com os XSD em resources/dpr/xsd e confere as somas que
+     * um XSD não consegue (tributável = base + acessórios, totais = soma das linhas, tp = G1 + ... + G7).
+     * Os XSD foram escritos a partir da especificação técnica V07 da NOSi, porque os oficiais (nosiapps.gov.cv/grexsd)
+     * já não estão disponíveis: quando os oficiais forem obtidos, substituem os ficheiros com o mesmo nome.
+     *
+     * @return list<string> problemas encontrados (vazio = válido)
+     */
+    public static function validate(string $xml): array
+    {
+        $prev = libxml_use_internal_errors(true);
+        libxml_clear_errors();
+        $dom = new \DOMDocument();
+        $errors = [];
+        if (!$dom->loadXML($xml) || !$dom->documentElement) {
+            $errors[] = 'XML mal formado.';
+        } else {
+            $root = $dom->documentElement->nodeName;
+            $xsd = IDEIA_ROOT . '/resources/dpr/xsd/' . $root . '.xsd';
+            if (!in_array($root, ['dpr_mod', 'dpr_sal', 'dpr_cli', 'dpr_for'], true) || !is_file($xsd)) {
+                $errors[] = "Elemento principal desconhecido: {$root}.";
+            } else {
+                if (!$dom->schemaValidate($xsd)) {
+                    foreach (libxml_get_errors() as $e) {
+                        $errors[] = "{$root}.xml, linha {$e->line}: " . trim($e->message) . '.';
+                    }
+                }
+                if (!$errors) {
+                    $errors = self::checkSums($dom, $root);
+                }
+            }
+        }
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+        return $errors;
+    }
+
+    /** @return list<string> */
+    private static function checkSums(\DOMDocument $dom, string $root): array
+    {
+        $errors = [];
+        $num = static fn(?\DOMElement $el, string $attr): int => $el ? (int) $el->getAttribute($attr) : 0;
+        if ($root === 'dpr_mod') {
+            $sum = 0;
+            for ($g = 1; $g <= 7; $g++) {
+                $sum += (int) $dom->getElementsByTagName('g' . $g)->item(0)?->textContent;
+            }
+            $tp = (int) $dom->getElementsByTagName('tp')->item(0)?->textContent;
+            if ($tp !== $sum) {
+                $errors[] = "dpr_mod.xml: o total a pagar ({$tp}) não é a soma de G1 a G7 ({$sum}).";
+            }
+            return $errors;
+        }
+        $fields = $root === 'dpr_sal' ? ['base', 'aces', 'isento', 'trib', 'ir_teu', 'inps', 'outros'] : ['vl_recibo', 'ir_teu'];
+        $sums = array_fill_keys($fields, 0);
+        foreach ($dom->getElementsByTagName('linha') as $i => $l) {
+            if ($root === 'dpr_sal' && $num($l, 'trib') !== $num($l, 'base') + $num($l, 'aces')) {
+                $errors[] = "{$root}.xml, linha " . ($i + 1) . ' do anexo: o tributável não é a base mais os acessórios.';
+            }
+            // Correções a favor do contribuinte (C) e anulações (A) subtraem nos totais (FAQ v6).
+            $sign = in_array($l->getAttribute('tp_oper'), ['C', 'A'], true) ? -1 : 1;
+            foreach ($fields as $f) {
+                $sums[$f] += $sign * $num($l, $f);
+            }
+        }
+        $tot = $dom->getElementsByTagName('totais')->item(0);
+        foreach ($fields as $f) {
+            if ($num($tot, $f) !== $sums[$f]) {
+                $errors[] = "{$root}.xml: o total {$f} (" . $num($tot, $f) . ") não é a soma das linhas ({$sums[$f]}).";
+            }
+        }
+        return $errors;
     }
 
     /** Ficheiros de uma exportação guardada: zip com os dois XML, ou só um deles ($which = mod | sal). */

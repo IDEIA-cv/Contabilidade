@@ -46,7 +46,7 @@ export async function render({ view, query = {} }) {
           <label>Data de emissão<input type="date" name="issued_on" value="${esc(p.issued_on)}" min="${esc(p.period_end)}"><span class="small muted">depois do fim do mês declarado</span></label>
           <label class="wide">Observações<input name="notes" maxlength="500" placeholder="opcional"></label></div>
         <div class="toolbar mt-12"><button class="primary" id="export" data-edit ${ok ? '' : 'disabled'}>Exportar a DPR (XML)</button></div>
-        <p class="small muted">São gerados dois ficheiros, <span class="mono">dpr_mod.xml</span> (folha de rosto) e <span class="mono">dpr_sal.xml</span> (anexo de salários), num zip. Cada exportação fica guardada abaixo. Confirme os valores com o contabilista antes da entrega.</p></div>
+        <p class="small muted">São gerados dois ficheiros, <span class="mono">dpr_mod.xml</span> (folha de rosto) e <span class="mono">dpr_sal.xml</span> (anexo de salários), num zip, depois de validados com a estrutura da especificação técnica da DNRE (V07). Cada exportação fica guardada abaixo. Confirme os valores com o contabilista antes da entrega.</p></div>
     </div>
     <div class="card"><h2>Anexo de salários <span class="muted small">${p.lines.length} linha${p.lines.length === 1 ? '' : 's'}</span></h2><div class="table-wrap" tabindex="0" role="region" aria-label="Anexo de salários"><table id="dpr-lines">
       <thead><tr><th>NIF</th><th>Trabalhador</th><th>Período</th><th>Tipologia</th>${COLS.map(([, l]) => `<th class="num">${l}</th>`).join('')}</tr></thead>
@@ -66,7 +66,7 @@ export async function render({ view, query = {} }) {
   view.querySelector('#export').onclick = async () => {
     try {
       const r = await api.post('payroll.dpr_export', { year, month, ...formData(view.querySelector('#dpr-form')) });
-      toast(`DPR exportada: ${r.lines} linhas, G1 ${int(r.g1)} ECV.`, 'good');
+      toast(`DPR exportada e validada: ${r.lines} linhas, G1 ${int(r.g1)} ECV.`, 'good');
       window.location.href = api.href('payroll.dpr_file', { id: r.id });
       render({ view, query: { ano: year, mes: month } });
     } catch (err) { toast(err, 'bad'); }

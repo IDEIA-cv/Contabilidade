@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Anexo de fornecedores. Derivado da especificação técnica V07 (2.4); ver comum.xsd. NÃO é o XSD oficial.
+     A aplicação ainda não gera este anexo (fase 2): fica pronto para quando gerar. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="comum.xsd"/>
+  <xs:element name="dpr_for">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="header" type="HeaderAnexo"/>
+        <xs:element name="linhas">
+          <xs:complexType>
+            <xs:sequence><xs:element name="linha" type="LinhaTerceiro" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="totais" type="TotaisTerceiro"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

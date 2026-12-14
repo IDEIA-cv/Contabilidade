@@ -47,9 +47,17 @@ Cada tipo de abono com retenção autónoma precisa da **linha da DPR** (13, 14 
 
 Sugerido pelo programa: **4** (substituição) se o mês já foi exportado; senão **1** (no prazo) até ao prazo do IRPS do processamento, **2** (fora do prazo) depois. Uma substituição reenvia a declaração completa, dentro do prazo e antes de pagar o DUC.
 
+## Validação (XSD)
+
+A especificação V07 manda validar os XML com os XSD em `https://nosiapps.gov.cv/grexsd/2015/dpr/`, mas esse endereço já não responde e os ficheiros não estão na página da DNRE nem em efatura.cv. Por isso, a pasta `resources/dpr/xsd/` tem XSD **escritos por nós** a partir da especificação (campos, valores permitidos e exemplos), da folha de rosto oficial (inteiros sem negativos, NIF de 9 algarismos começado por 1 a 5, códigos das repartições) e da Portaria n.º 6/2015: `comum.xsd`, `dpr_mod.xsd`, `dpr_sal.xsd`, e ainda `dpr_cli.xsd` e `dpr_for.xsd` para a fase 2.
+
+`Dpr::validate()` valida cada ficheiro com o seu XSD e confere as somas que um XSD não consegue: tributável = base + acessórios, totais = soma das linhas (C e A subtraem) e `tp` = G1 + … + G7. A exportação só grava e descarrega se os dois ficheiros passarem; senão mostra os primeiros 5 problemas.
+
+Não são os XSD oficiais. Quando a DNRE ou a NOSi os fornecerem, substituem os ficheiros com o mesmo nome. Os testes em `DprTest` mostram logo se os XML gerados deixam de passar.
+
 ## Por confirmar
 
-- **XSD oficiais** (`https://nosiapps.gov.cv/grexsd/2015/dpr/`): não estão na página de documentos da DNRE. Quando os tivermos, validar com `DOMDocument::schemaValidate` antes de gravar.
+- **XSD oficiais**: pedir à DNRE ou à NOSi. Até lá, valem os nossos (ver acima). A prova definitiva é uma primeira entrega no Porton di Nos Ilha, que valida no momento do envio (Portaria n.º 6/2015, art. 3.º).
 - **Pagamentos fracionados de um subsídio**: a FAQ pede o valor total do ano na coluna `base`; o programa põe o valor pago no mês e avisa quando o mesmo subsídio já foi pago noutro mês do ano.
 - **Correções fora do prazo** (`tp_oper` O, C, E, A): não geradas (fase 3).
 - **Coluna `outros`**: penhoras, quotas sindicais e seguros (confirmar com o contabilista).

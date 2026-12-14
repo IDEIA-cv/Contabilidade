@@ -170,6 +170,9 @@ return [
         same((string) $p['g1'], (string) $mod->tp);
         same('Primeira entrega', (string) $mod->obs);
         same('2026-01-10', (string) $mod->dt_emissao);
+        same(true, $x['validated']);
+        same([], Dpr::validate($d['xml_sal']), 'anexo de salários válido pelo XSD');
+        same([], Dpr::validate($d['xml_mod']), 'folha de rosto válida pelo XSD');
         // segunda exportação do mesmo mês: substituição sugerida; ficheiros
         $p = Dpr::preview($db, 2025, 12, '2026-01-12');
         same(4, $p['suggested_dec']);
@@ -228,5 +231,36 @@ return [
         $list = array_column(Payroll::employees($db), 'warnings', 'name');
         check(!array_filter($list['Ana Lopes'], fn($w) => str_contains($w, 'igual ao de')), 'inativos não contam');
         same([], array_values(array_filter($list['Ana Lopes'], fn($w) => str_contains($w, 'NIF'))), 'NIF válido sem avisos');
+    },
+    'XSD da DPR (derivados da especificação V07): recusa NIF, valores, códigos e somas errados' => function () {
+        $sal = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><dpr_sal><header ano="2025" periodo="12" cd_af="223" nif="250000001" nome="X" dec="1" dt_emissao="2026-01-10"/>'
+            . '<linhas><linha nif="123456789" designacao="Ana" periodo="2025-13" base="1000" aces="200" isento="0" trib="1200" tipologia="A.1" ir_teu="50" inps="85" outros="0" tp_oper="N"/></linhas>'
+            . '<totais base="1000" aces="200" isento="0" trib="1200" ir_teu="50" inps="85" outros="0"/></dpr_sal>';
+        same([], Dpr::validate($sal), 'exemplo válido');
+        $has = fn(string $xml, string $text) => check((bool) array_filter(Dpr::validate($xml), fn($e) => str_contains($e, $text)), "erro com '{$text}'");
+        $has(str_replace('nif="123456789"', 'nif="623456789"', $sal), 'nif');
+        $has(str_replace('ir_teu="50" inps', 'ir_teu="-50" inps', $sal), 'ir_teu');
+        $has(str_replace('base="1000" aces="200" isento="0" trib="1200" tipologia', 'base="1000,5" aces="200" isento="0" trib="1200" tipologia', $sal), 'base');
+        $has(str_replace('cd_af="223"', 'cd_af="999"', $sal), 'cd_af');
+        $has(str_replace('periodo="2025-13"', 'periodo="2025-16"', $sal), 'periodo');
+        $has(str_replace('tipologia="A.1"', 'tipologia="B.1"', $sal), 'tipologia');
+        $has(str_replace('dec="1"', 'dec="3"', $sal), 'dec');
+        $has(str_replace('trib="1200" tipologia', 'trib="1000" tipologia', $sal), 'base mais os acessórios');
+        $has(str_replace('<totais base="1000"', '<totais base="999"', $sal), 'total base');
+        $has('<dpr_sal><header', 'mal formado');
+        $mod = '<?xml version="1.0" encoding="UTF-8" standalone="no"?><dpr_mod><header dec="1" sal="1" cli="0" for="0" ano="2025" periodo="12" cd_af="223" nif="250000001" nome="X"/>'
+            . '<g1>50</g1><g2>0</g2><g3>0</g3><g4>0</g4><g5>0</g5><g6>0</g6><g7>0</g7><tp>50</tp><dt_emissao>2026-01-10</dt_emissao></dpr_mod>';
+        same([], Dpr::validate($mod));
+        $has(str_replace('<tp>50</tp>', '<tp>60</tp>', $mod), 'soma de G1 a G7');
+        $has(str_replace('<g7>0</g7>', '', $mod), 'g7');
+        $has(str_replace('ano="2025"', 'ano="2014"', $mod), 'ano');
+        // anexos de clientes e de fornecedores (fase 2): os XSD já aceitam o exemplo da especificação
+        foreach (['dpr_cli', 'dpr_for'] as $k) {
+            $x = "<{$k}><header ano=\"2025\" periodo=\"01\" cd_af=\"223\" nif=\"123456789\" dec=\"1\" dt_emissao=\"2025-02-15\"/><linhas>"
+                . '<linha origem="CV" nif="000000000" designacao="Vários" tp_doc="FT" serie="A" num_doc="12" dt_recibo="2025-01-20" vl_recibo="10000" tipologia="B.4" tx_ret="15" ir_teu="1500" tp_oper="N"/>'
+                . "</linhas><totais vl_recibo=\"10000\" ir_teu=\"1500\"/></{$k}>";
+            same([], Dpr::validate($x), $k);
+            $has(str_replace('tp_doc="FT"', 'tp_doc="XX"', $x), 'tp_doc');
+        }
     },
 ];
