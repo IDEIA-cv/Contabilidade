@@ -90,6 +90,7 @@ Histórico de importações com o ficheiro original comprimido (gzip) em `conten
 - `integrity_incidents` (v23, art. 9.º): falhas de integridade que bloquearam a empresa, relatório técnico descarregado e relato técnico do produtor (referência, conclusões, ficheiro) que desbloqueou. Falhas aceites em `meta integrity_accepted`; última verificação em `meta integrity_check`.
 - v23: `sales_docs.credit_manifest` (`pendente`/`aceite`/`recusada`) e `credit_manifest_at`; `purchase_docs.manifest_at`. Meta `efatura_auto_send` (envio ao emitir) e `efatura_communicated` (dados comunicados à AT, com data e autor).
 - Colunas novas: `payroll_runs.labour` (horas e acréscimos copiados) e prazos guardados no lançamento; `payroll_lines.absence_manual_cents`, `hourly_cents`, `absence_detail`; `payroll_items.hourly`; `payroll_line_items.source`, `minutes`, `hourly_cents`, `uplift_bp`.
+- `dpr_declarations` (v25): DPR exportadas (ano, mês, tipo de entrega `dec`, data de emissão, código da repartição, G1, total, n.º de linhas, observações, os dois XML tal como gerados, autor). v25: `employees.dpr_type` (A.1 a A.5), `payroll_items.dpr_period` (13 Natal, 14 prémio, 15 férias), `payroll_lines.separate_detail` (JSON da retenção autónoma e do INPS por tipo de abono). Meta `company_tax_office` (código da repartição de finanças). Ver [DPR](28-dpr.md).
 
 ## Vista `v_movements`
 
@@ -115,7 +116,7 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 4. Se a alteração toca em dados protegidos pela cadeia de hash, veja [Alterar o cálculo do hash](05-regras-contabilisticas.md#integridade).
 5. Teste a migração a partir da versão anterior (ver os testes `migração vX→vY` em `tests/unit/`) e numa cópia de um ficheiro real antigo; acrescente a linha na tabela abaixo.
 
-`Db::SCHEMA_VERSION` (atualmente `24`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
+`Db::SCHEMA_VERSION` (atualmente `25`) é gravado em `meta.schema_version`. Ao abrir um ficheiro de versão inferior, `Db::migrate()` aplica as migrações em falta; um ficheiro de versão superior é recusado ("atualize a aplicação"). As migrações nunca alteram dados de lançamentos validados.
 
 | Versão | Alteração |
 |--------|-----------|
@@ -136,3 +137,4 @@ As empresas são ficheiros que o utilizador guarda e restaura, por isso **um fic
 | 15 | Avenças e lembretes de cobrança: `sales_recurring`, `sales_reminders`, `sales_docs.recurring_id` |
 | 23 | DL 79/2020 (fatura eletrónica): `efatura_files`, `integrity_incidents`, `sales_docs.credit_manifest`/`credit_manifest_at`, `purchase_docs.manifest_at`; a migração marca como "pendente" as NC com IVA já emitidas a clientes com NIF (ver [e-Fatura](15-efatura.md#regime-jurídico-da-fatura-eletrónica-dl-792020-v024)) |
 | 24 | Proteções na base de dados (v0.25): gatilhos que recusam alterar ou apagar lançamentos validados e as suas linhas, e documentos de venda emitidos e as suas linhas; 12 índices nas chaves estrangeiras (`ix_lines_party`, `ix_sales_entry`, `ix_purchases_entry`, …). Ficam em `Db::GUARDS_V24` e são recriados sempre que a empresa abre (um gatilho apagado fora do programa volta). `tests/migracao.php` confere que um ficheiro migrado fica com as mesmas tabelas, colunas, índices e gatilhos que um ficheiro novo |
+| 25 | DPR em XML (v0.27): `dpr_declarations`, `employees.dpr_type`, `payroll_items.dpr_period` (a migração põe 13, 14 e 15 no Natal, prémio e férias), `payroll_lines.separate_detail` (retenção autónoma por tipo de abono) |

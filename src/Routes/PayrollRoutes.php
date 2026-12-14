@@ -7,6 +7,7 @@ use Ideia\Attendance;
 use Ideia\Calendar;
 use Ideia\Db;
 use Ideia\Download;
+use Ideia\Dpr;
 use Ideia\Holidays;
 use Ideia\Leave;
 use Ideia\MonthClose;
@@ -96,6 +97,10 @@ final class PayrollRoutes
                 return Attendance::recalculate($db, is_array($refs) ? $refs : (json_decode((string) $refs, true) ?? []));
             }],
             'calendar.upcoming' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Calendar::upcoming($db, max(1, min(366, Request::int($in, 'days', 45))))],
+            // v0.27: DPR (Declaração Periódica de Rendimentos) em XML para o Porton di Nos Ilha
+            'payroll.dpr' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::preview($db, Request::int($in, 'year', (int) date('Y')), Request::int($in, 'month', (int) date('n')))],
+            'payroll.dpr_export' => [Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::export($db, Request::int($in, 'year', 0), Request::int($in, 'month', 0), $in)],
+            'payroll.dpr_file' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::download($db, Request::int($in, 'id', 0), (string) ($in['file'] ?? 'zip'))],
             'payroll.transfers' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Payroll::transfers($db, Request::int($in, 'id', 0))],
             'payroll.transfers_csv' => [Route::READ | Route::PAYROLL, static function (Request $req, ?Db $db, array $in): mixed {
                 $t = Payroll::transfers($db, Request::int($in, 'id', 0));

@@ -171,6 +171,7 @@ async function company({ view, query = {} }) {
           <button type="button" class="link-btn" id="regime-btn" data-admin>Mudar de regime</button>${(info.regime_info?.history || []).some((h) => h.regime === 'rempe') ? ` · <a class="small" href="#/${cpath('teu')}">TEU e dados do REMPE</a>` : ''}</div>
         <label class="wide">Morada<input name="address" value="${esc(info.address || '')}"></label>
         <label>Cidade<input name="city" value="${esc(info.city || '')}"></label>
+        <label>Repartição de finanças<select name="tax_office"><option value="">Escolha…</option>${Object.entries(info.tax_offices || {}).sort((a, b) => a[1].localeCompare(b[1], 'pt')).map(([c, n]) => `<option value="${c}" ${info.tax_office === c ? 'selected' : ''}>${esc(n)} (${c})</option>`).join('')}</select><span class="small muted">Código da repartição na DPR (Pessoal → DPR).</span></label>
         <label>Telefone<input name="phone" value="${esc(info.phone || '')}"></label>
         <label>Email<input name="email" type="email" value="${esc(info.email || '')}"></label>
         <label class="wide">IBAN / NIB (aparece nas faturas)<input name="bank" value="${esc(info.bank || '')}"></label>

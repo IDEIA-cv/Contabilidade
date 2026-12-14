@@ -20,6 +20,7 @@ export async function render(ctx) {
   if (ctx.params?.[0] === 'ferias') return (await import('./leave.js')).render(ctx);
   if (ctx.params?.[0] === 'importar') return (await import('./payroll-import.js')).render(ctx);
   if (ctx.params?.[0] === 'mapa-anual') return (await import('./payroll-annual.js')).render(ctx);
+  if (ctx.params?.[0] === 'dpr') return (await import('./dpr.js')).render(ctx);
   return renderHome(ctx);
 }
 
@@ -37,12 +38,17 @@ const STATUS = {
 const warnBadge = (w) => (w?.length ? ` <span class="badge warn" title="${esc(w.join(' '))}">${w.length} aviso${w.length > 1 ? 's' : ''}</span>` : '');
 const warnList = (w) => (w?.length ? `<div class="small" style="color:var(--warn)">${w.map(esc).join('<br>')}</div>` : '');
 const CONTRACTS = { sem_termo: 'Sem termo', termo: 'A termo', outro: 'Outro' };
+// v0.27: DPR (Declaração Periódica de Rendimentos): tipologia do trabalhador e linha própria dos abonos de retenção autónoma
+const DPR_TYPES = { 'A.1': 'A.1 · Trabalhador dependente', 'A.2': 'A.2 · Pensionista', 'A.3': 'A.3 · Trabalhador isento', 'A.4': 'A.4 · Não residente', 'A.5': 'A.5 · Retenções especiais' };
+const DPR_PERIODS = { 13: 'Subsídio de Natal (13)', 14: 'Prémio de produtividade (14)', 15: 'Subsídio de férias (15)' };
 const DEDUCTIONS = {
   judicial: 'Penhora ou desconto judicial',
   indemnizacao: 'Indemnização à empresa (decisão judicial)',
   multa: 'Multa disciplinar',
   servico: 'Refeição, habitação ou serviço pedido',
   adiantamento: 'Adiantamento por conta do salário',
+  sindicato: 'Quota sindical',
+  seguro: 'Seguro pago pelo trabalhador',
   outro: 'Outro desconto autorizado pelo trabalhador',
 };
 const contractLabel = (e) => [e.contract_type && e.contract_type !== 'sem_termo' ? `${CONTRACTS[e.contract_type] || ''}${e.contract_end ? ' até ' + fmtDate(e.contract_end) : ''}` : '',
@@ -124,7 +130,7 @@ async function renderHome({ view, query = {} }) {
     ${setup.rempe ? '<div class="alert info small">Empresa no REMPE: o INPS da entidade empregadora está incluído no Tributo Especial Unificado (art. 24.º da Lei n.º 70/VIII/2014). Os processamentos só calculam a parte do trabalhador e a retenção de IRPS.</div>' : ''}
     ${needsTable && setup.can_save ? `<div class="alert warn">Há trabalhadores com o IRPS pela tabela de retenção, mas a tabela ainda não está definida. Preencha-a com ${params}.</div>` : ''}
     ${fp.min_wage_cents.value === null && setup.can_save ? `<div class="alert info small">Indique o salário mínimo nacional com ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
-    <div class="card" id="obligations"><h2>Pagamentos: salários, INPS e IRPS <span class="muted small">${state.year}</span></h2>
+    <div class="card" id="obligations"><h2>Pagamentos: salários, INPS e IRPS <span class="muted small">${state.year}</span> <a class="btn small" style="float:right" href="#/${cpath('pessoal/dpr')}" title="Declaração Periódica de Rendimentos em XML para o Porton di Nos Ilha">DPR (XML)</a></h2>
       ${obligations.length ? `<div class="table-wrap"><table>
         <thead><tr><th>Mês</th><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${obligations.map((o, i) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + o.run_id)}">${MONTHS_FULL[o.month - 1]} ${o.year}</a></td><td>${esc(o.label)}</td>
@@ -145,8 +151,8 @@ async function renderHome({ view, query = {} }) {
         || '<tr><td colspan="9" class="empty">Ainda não há trabalhadores.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Tipos de abono</h2>
       <p class="small muted">Indique para cada abono se conta para a base do INPS e do IRPS e se tem retenção autónoma (subsídios de férias e de Natal, prémios: o IRPS é calculado à parte, sem somar ao mês). Confirme a incidência com o contabilista.</p>
-      <div class="table-wrap"><table><thead><tr><th>Abono</th><th>INPS</th><th>IRPS</th><th>Retenção autónoma</th><th>Proporcional</th><th>Mínimo legal</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
-      <tbody>${types.map((t) => `<tr><td>${esc(t.name)}</td><td>${yes(t.inps)}</td><td>${yes(t.irps)}</td><td>${yes(t.irps_separate)}</td><td>${yes(t.prorate ?? 1)}</td><td>${Number(t.min_base_bp) ? pct(t.min_base_bp) + ' da base' : '—'}</td><td>${Number(t.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td>
+      <div class="table-wrap"><table><thead><tr><th>Abono</th><th>INPS</th><th>IRPS</th><th>Retenção autónoma</th><th>Linha DPR</th><th>Proporcional</th><th>Mínimo legal</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
+      <tbody>${types.map((t) => `<tr><td>${esc(t.name)}</td><td>${yes(t.inps)}</td><td>${yes(t.irps)}</td><td>${yes(t.irps_separate)}</td><td>${t.dpr_period ? esc(t.dpr_period) : (Number(t.irps_separate) ? '<span class="badge warn">por indicar</span>' : '—')}</td><td>${yes(t.prorate ?? 1)}</td><td>${Number(t.min_base_bp) ? pct(t.min_base_bp) + ' da base' : '—'}</td><td>${Number(t.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td>
         <td><button class="link-btn" data-admin data-item="${t.id}">Alterar</button></td></tr>`).join('')}</tbody></table></div>
       <div class="toolbar mt-8"><button id="new-item" data-admin>Novo tipo de abono</button></div></div>`;
 
@@ -182,6 +188,7 @@ async function renderHome({ view, query = {} }) {
         <label>Tipo de contrato<select name="contract_type">${Object.entries(CONTRACTS).map(([k, v]) => `<option value="${k}" ${(e.contract_type || 'sem_termo') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label data-cend ${e.contract_type === 'termo' ? '' : 'hidden'}>Fim do contrato a termo<input type="date" name="contract_end" value="${esc(e.contract_end || '')}"><span class="small muted">aviso 30 dias antes; exige contrato escrito</span></label>
         <label>Horas semanais<input name="weekly_hours" class="num" inputmode="numeric" value="${e.weekly_hours ?? ''}" placeholder="44 (tempo inteiro)"><span class="small muted">tempo parcial: o salário mínimo é proporcional; exige contrato escrito</span></label>
+        <label>Tipologia na DPR<select name="dpr_type">${Object.entries(DPR_TYPES).map(([k, v]) => `<option value="${k}" ${(e.dpr_type || 'A.1') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><span class="small muted">categoria A do anexo de salários</span></label>
         <label>Email<input name="email" type="email" value="${esc(e.email || '')}" placeholder="para enviar o recibo"></label>
         <label>IBAN ou NIB<input name="iban" class="mono" value="${esc(e.iban ? e.iban.replace(/(.{4})/g, '$1 ').trim() : '')}" placeholder="CV64 …"></label>
         <label class="check"><input type="checkbox" name="active" ${e.id && !Number(e.active) ? '' : 'checked'}> Ativo</label></div>
@@ -203,12 +210,18 @@ async function renderHome({ view, query = {} }) {
   const fromSearch = query.trabalhador && emps.find((x) => String(x.id) === String(query.trabalhador));
   if (fromSearch) empForm(fromSearch);
 
-  const itemForm = (t = {}) => modal({
+  const itemForm = (t = {}) => {
+    const m = itemModal(t);
+    const sep = m.el.querySelector('[name=irps_separate]');
+    sep.onchange = () => { m.el.querySelector('[data-dpr]').hidden = !sep.checked; };
+  };
+  const itemModal = (t = {}) => modal({
     title: t.id ? t.name : 'Novo tipo de abono',
     body: `<div class="form" id="itf"><label class="wide">Nome<input name="name" value="${esc(t.name || '')}"></label>
       <label class="check"><input type="checkbox" name="inps" ${t.id && !Number(t.inps) ? '' : 'checked'}> Conta para a base do INPS</label>
       <label class="check"><input type="checkbox" name="irps" ${t.id && !Number(t.irps) ? '' : 'checked'}> Conta para a base do IRPS</label>
       <label class="check"><input type="checkbox" name="irps_separate" ${Number(t.irps_separate) ? 'checked' : ''}> Retenção autónoma (IRPS calculado à parte)</label>
+      <label data-dpr ${Number(t.irps_separate) ? '' : 'hidden'}>Linha própria na DPR<select name="dpr_period"><option value="">Escolha…</option>${Object.entries(DPR_PERIODS).map(([k, v]) => `<option value="${k}" ${String(t.dpr_period || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><span class="small muted">o anexo de salários tem uma linha para cada um</span></label>
       <label class="check"><input type="checkbox" name="prorate" ${t.id && !Number(t.prorate ?? 1) ? '' : 'checked'}> Proporcional aos dias na admissão e na saída</label>
       <label>Mínimo legal (% da base)<input name="min_base" class="num" inputmode="decimal" value="${Number(t.min_base_bp) ? String(t.min_base_bp / 100).replace('.', ',') : ''}" placeholder="sem mínimo"><span class="small muted">ex.: isenção de horário 20%, subsídio nocturno 25%</span></label>
       <label class="check"><input type="checkbox" name="active" ${t.id && !Number(t.active) ? '' : 'checked'}> Ativo</label></div>
@@ -292,6 +305,7 @@ async function renderRun({ view }, id) {
     <div class="card" id="run-obligations"><h2>Obrigações do dia 15</h2>
       <div class="table-wrap"><table><thead><tr><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${obRow(r.obligations.inps)}${obRow(r.obligations.irps)}</tbody></table></div>
+      ${draft ? '' : `<p class="small"><a href="#/${cpath('pessoal/dpr')}?ano=${r.year}&mes=${r.month}">Exportar a DPR de ${label} (XML para o Porton di Nos Ilha)</a></p>`}
       ${draft ? '<p class="small muted">Os pagamentos ficam disponíveis depois de lançar o processamento.</p>' : ''}</div>`;
 
   if (draft) {

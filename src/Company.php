@@ -67,6 +67,8 @@ final class Company
             'phone' => $db->meta('company_phone'),
             'email' => $db->meta('company_email'),
             'bank' => $db->meta('company_bank'),
+            'tax_office' => $db->meta('company_tax_office'),
+            'tax_offices' => Dpr::TAX_OFFICES,
             'sales_footer' => $db->meta('sales_footer'),
             'cash_defaults' => Sales::cashDefaults($db),
             'cash_accounts' => Sales::treasuryAccounts($db),
@@ -110,6 +112,14 @@ final class Company
                 $db->setMeta($meta, $acc !== '' ? $acc : null);
             }
             $db->setMeta('company_nif', $nif);
+            if (array_key_exists('tax_office', $in)) {
+                // v25: repartição de finanças (código cd_af da DPR)
+                $office = trim((string) $in['tax_office']);
+                if ($office !== '' && !isset(Dpr::TAX_OFFICES[$office])) {
+                    throw new UserError('Repartição de finanças inválida.');
+                }
+                $db->setMeta('company_tax_office', $office !== '' ? $office : null);
+            }
             $warnings = self::saveLegal($db, $in);
             $db->audit('empresa.alterada', []);
             return $warnings;

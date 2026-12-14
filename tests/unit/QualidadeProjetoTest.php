@@ -79,7 +79,7 @@ return [
         $db->pdo->exec('DROP TRIGGER entries_validated_no_delete');
         $again = new \Ideia\Db($db->path);
         throws(fn() => $again->run('DELETE FROM entries WHERE id = ?', [$e['id']]), 'não pode ser apagado');
-        same(24, (int) $again->meta('schema_version'));
+        same(\Ideia\Db::SCHEMA_VERSION, (int) $again->meta('schema_version'));
     },
     'e-Fatura: o motivo de contingência "0" (outro motivo) vai no XML como 0, não como 4' => function () {
         [$db, $cli, $prod] = efaturaSetup();

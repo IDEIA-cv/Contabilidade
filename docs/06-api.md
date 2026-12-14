@@ -211,6 +211,9 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `payroll.exit_leave` | POST | `id` (processamento em rascunho) — propõe as férias da saída de quem sai nesse mês (art. 62.º) |
 | `payroll.annual` | GET | `year` — mapa anual por trabalhador e mês (só lançados), totais e conferência com 245/242/231 do diário SAL (v0.23) |
 | `payroll.declaration` | GET | `employee_id`, `year`, `autoprint?` — declaração de rendimentos e retenções (HTML) |
+| `payroll.dpr` | GET | `year`, `month` — pré-visualização da DPR: linhas do anexo de salários (escudos), totais, G1, erros, avisos, tipo de entrega sugerido e exportações do mês (v0.27, [DPR](28-dpr.md)) |
+| `payroll.dpr_export` | POST | `year`, `month`, `dec` (1, 2, 4), `issued_on`, `notes?` — gera e guarda `dpr_mod.xml` e `dpr_sal.xml`; devolve `id`, `g1`, `lines` |
+| `payroll.dpr_file` | GET | `id`, `file?` (`zip` por omissão, `mod`, `sal`) — ficheiros de uma exportação guardada |
 | `month.close` | GET | `year`, `month` — lista do fecho do mês com o estado de cada item (feito, manual, pendente, na) |
 | `month.close_year` | GET | `year` — resumo dos 12 meses |
 | `month.close_mark` | POST | `year`, `month`, `item`, `done` (1/0), `note?` — marca ou desmarca à mão |
