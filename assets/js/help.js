@@ -234,10 +234,16 @@ export const HELP = {
       'Os avisos (rascunhos, faturas de avenças por gerar, clientes por lembrar, inventário por apurar) levam diretamente ao ecrã onde se resolvem.',
       'Os valores comparam com o mesmo período do ano anterior, quando existe.',
       'Mude o exercício no seletor do topo para ver outro ano.',
+      'Vendas do mês: o último mês com movimentos comparado com o mês anterior e com o mesmo mês do ano anterior. Num mês em curso compara só os mesmos dias.',
+      'Dívidas vencidas de clientes: o valor em atraso por antiguidade (1 a 30, 31 a 60, 61 a 90 e mais de 90 dias depois do vencimento) e os 3 clientes que mais devem.',
+      'Orçamentos: os que estão em aberto e a taxa de conversão em vendas.',
+      'Prazos médios: quantos dias os clientes demoram a pagar e quantos a empresa demora a pagar aos fornecedores.',
     ],
     terms: [
       ['Volume de negócios', 'Vendas e prestações de serviços do período, sem IVA (contas 71 e 72).'],
       ['Meios financeiros líquidos', 'Dinheiro em caixa e nos bancos no fim do período (classe 1).'],
+      ['Taxa de conversão', 'Orçamentos convertidos em venda a dividir pelos já decididos (convertidos e caducados). Os que ainda estão válidos não contam.'],
+      ['PMR e PMP', 'Prazo médio de recebimento e de pagamento: dias entre a fatura e o recibo (ou o pagamento), ponderados pelo valor.'],
     ],
   },
   vendas: {

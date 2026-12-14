@@ -13,6 +13,13 @@ O período por omissão é de janeiro até ao **último mês com movimentos** (`
 
 KPIs com variação face ao ano anterior: volume de negócios, margem bruta, EBITDA, resultado líquido, meios financeiros líquidos, IVA apurado. Séries mensais: vendas, gastos, resultado e tesouraria (meios financeiros no fim de cada mês). Os meses depois do período ficam vazios nos gráficos.
 
+### Indicadores do painel (`stats.panel`, `BusinessStats::panel`)
+
+- **Vendas do mês**: contas 71 e 72 do último mês com movimentos, comparadas com o mês anterior (dezembro do ano anterior quando é janeiro) e com o mesmo mês do ano anterior. Num mês em curso conta de 1 até hoje e compara com os mesmos dias.
+- **Dívidas vencidas de clientes**: faturas e notas de débito em aberto (`Sales::debtors`) já vencidas, por escalão de dias depois do vencimento (1-30, 31-60, 61-90, >90), e os 3 maiores devedores em atraso. Data de referência: hoje, ou 31/12 num exercício passado.
+- **Orçamentos do ano**: emitidos, convertidos (há um documento feito a partir dele não anulado, ou uma fatura associada), caducados (validade passada) e em aberto. Taxa de conversão = convertidos / (convertidos + caducados), em número e em valor.
+- **Prazos médios**: PMR e PMP de `BusinessStats::terms` (janeiro até ao mês do painel), com o mesmo período do ano anterior.
+
 ## Rácios (`stats.ratios`)
 
 Calculados a partir do balanço à data e da DR do período (`dias = meses × 30,4`).

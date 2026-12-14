@@ -328,6 +328,124 @@ final class BusinessStats
         ];
     }
 
+    // ================================================================== indicadores do painel (v0.29)
+
+    /**
+     * Quatro indicadores do Painel: vendas do mês (comparadas com o mês anterior e com o mesmo mês do ano anterior),
+     * antiguidade das dívidas vencidas de clientes com os 3 maiores devedores, orçamentos em aberto e taxa de conversão,
+     * e prazos médios de recebimento e de pagamento. $to é o mês de referência (o último com movimentos).
+     */
+    public static function panel(Db $db, int $year, int $to, ?string $today = null): array
+    {
+        $today ??= date('Y-m-d');
+        return [
+            'month_sales' => self::monthSales($db, $year, $to, $today),
+            'overdue' => self::overdueAging($db, min($today, "{$year}-12-31")),
+            'quotes' => self::quotes($db, $year, $today),
+            'terms' => self::panelTerms($db, $year, $to),
+        ];
+    }
+
+    /** Vendas (contas 71 e 72, lançamentos validados) entre duas datas. */
+    private static function ledgerSales(Db $db, string $d1, string $d2): int
+    {
+        return (int) $db->value(
+            "SELECT COALESCE(SUM(credit_cents - debit_cents), 0) FROM v_movements
+             WHERE journal_kind = 'normal' AND (account LIKE '71%' OR account LIKE '72%') AND date BETWEEN ? AND ?",
+            [$d1, $d2]
+        );
+    }
+
+    /**
+     * Vendas do mês $m. Num mês em curso conta até hoje e compara com os mesmos dias do mês anterior
+     * e do mesmo mês do ano anterior, para não comparar meio mês com um mês inteiro.
+     */
+    private static function monthSales(Db $db, int $year, int $m, string $today): array
+    {
+        $first = sprintf('%04d-%02d-01', $year, $m);
+        $last = date('Y-m-t', strtotime($first));
+        $partial = $today >= $first && $today < $last;
+        $day = $partial ? (int) substr($today, 8, 2) : 31;
+        $period = static function (int $y, int $mo) use ($day): array {
+            $f = sprintf('%04d-%02d-01', $y, $mo);
+            $dim = (int) date('t', strtotime($f));
+            return [$f, sprintf('%04d-%02d-%02d', $y, $mo, min($day, $dim))];
+        };
+        [$py, $pm] = $m === 1 ? [$year - 1, 12] : [$year, $m - 1];
+        $value = self::ledgerSales($db, ...$period($year, $m));
+        $prevMonth = self::ledgerSales($db, ...$period($py, $pm));
+        $prevYear = self::ledgerSales($db, ...$period($year - 1, $m));
+        $hasPrevYear = (bool) $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$year - 1]);
+        $change = static fn(int $a, int $b): ?float => $b !== 0 ? round(($a - $b) / abs($b) * 100, 1) : null;
+        return [
+            'year' => $year, 'month' => $m, 'partial' => $partial, 'until_day' => $partial ? $day : null,
+            'value' => $value,
+            'previous_month' => ['year' => $py, 'month' => $pm, 'value' => $prevMonth, 'change' => $change($value, $prevMonth)],
+            'previous_year' => $hasPrevYear ? ['year' => $year - 1, 'month' => $m, 'value' => $prevYear, 'change' => $change($value, $prevYear)] : null,
+        ];
+    }
+
+    /** Faturas de clientes vencidas por antiguidade (dias depois do vencimento) e os 3 clientes que mais devem em atraso. */
+    private static function overdueAging(Db $db, string $asOf): array
+    {
+        $d = Sales::debtors($db, ['as_of' => $asOf, 'overdue' => 1]);
+        $t = $d['totals'];
+        $top = array_map(static fn($r) => ['third_party' => $r['third_party'], 'name' => $r['customer'], 'overdue' => $r['overdue'],
+            'docs' => $r['docs'], 'max_days' => $r['max_days']], array_slice($d['rows'], 0, 3));
+        return [
+            'as_of' => $asOf, 'total' => $t['overdue'], 'customers' => count($d['rows']),
+            'buckets' => [
+                ['key' => 'd30', 'label' => '1 a 30 dias', 'value' => $t['d30']],
+                ['key' => 'd60', 'label' => '31 a 60 dias', 'value' => $t['d60']],
+                ['key' => 'd90', 'label' => '61 a 90 dias', 'value' => $t['d90']],
+                ['key' => 'mais90', 'label' => 'Mais de 90 dias', 'value' => $t['mais90']],
+            ],
+            'top' => $top,
+            'top_pct' => $t['overdue'] ? round(array_sum(array_column($top, 'overdue')) / $t['overdue'] * 100, 1) : null,
+        ];
+    }
+
+    /**
+     * Orçamentos emitidos no ano: convertidos (há um documento feito a partir dele que não foi anulado, ou uma fatura
+     * associada), em aberto (ainda válidos e por converter) e caducados. A taxa de conversão conta só os já decididos
+     * (convertidos + caducados), porque os que ainda estão em aberto podem vir a ser aceites.
+     */
+    private static function quotes(Db $db, int $year, string $today): array
+    {
+        $rows = $db->all(
+            "SELECT d.id, d.total_cents, d.due_date,
+                    (EXISTS (SELECT 1 FROM sales_docs x WHERE x.origin_id = d.id AND x.status <> 'anulado')
+                     OR EXISTS (SELECT 1 FROM sales_doc_links l JOIN sales_docs x ON x.id = CASE WHEN l.a_id = d.id THEN l.b_id ELSE l.a_id END
+                                WHERE d.id IN (l.a_id, l.b_id) AND x.type IN ('FT','FR','TV') AND x.status = 'emitido')) AS converted
+             FROM sales_docs d WHERE d.type = 'OR' AND d.status = 'emitido' AND substr(d.date, 1, 4) = ?",
+            [(string) $year]
+        );
+        $out = ['issued' => ['count' => 0, 'value' => 0], 'converted' => ['count' => 0, 'value' => 0],
+            'open' => ['count' => 0, 'value' => 0], 'expired' => ['count' => 0, 'value' => 0]];
+        foreach ($rows as $r) {
+            $k = $r['converted'] ? 'converted' : (($r['due_date'] ?? '') !== '' && $r['due_date'] < $today ? 'expired' : 'open');
+            foreach (['issued', $k] as $g) {
+                $out[$g]['count']++;
+                $out[$g]['value'] += (int) $r['total_cents'];
+            }
+        }
+        $decidedN = $out['converted']['count'] + $out['expired']['count'];
+        $decidedV = $out['converted']['value'] + $out['expired']['value'];
+        $out['rate_count'] = $decidedN ? round($out['converted']['count'] / $decidedN * 100, 1) : null;
+        $out['rate_value'] = $decidedV ? round($out['converted']['value'] / $decidedV * 100, 1) : null;
+        return $out;
+    }
+
+    /** Prazo médio de recebimento e de pagamento no ano até ao mês $to, com o do mesmo período do ano anterior. */
+    private static function panelTerms(Db $db, int $year, int $to): array
+    {
+        $cur = self::terms($db, $year, 1, $to);
+        $prev = self::terms($db, $year - 1, 1, $to);
+        $pick = static fn(array $c, array $p): array => ['avg_days' => $c['avg_days'], 'avg_late' => $c['avg_late'], 'on_time_pct' => $c['on_time_pct'],
+            'count' => $c['count'], 'overdue' => $c['overdue'], 'previous_avg_days' => $p['avg_days']];
+        return ['receivable' => $pick($cur['receivable'], $prev['receivable']), 'payable' => $pick($cur['payable'], $prev['payable'])];
+    }
+
     // ================================================================== imobilizado (painel)
 
     /** Investimento do ano (bens adquiridos), depreciações do exercício e valor líquido; null se não houver bens. */

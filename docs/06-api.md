@@ -273,6 +273,7 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | Ação | Método | Parâmetros |
 |------|--------|-----------|
 | `stats.dashboard` | GET | `year`, `to?` |
+| `stats.panel` | GET | `year`, `to?` (vendas do mês, dívidas vencidas por antiguidade, orçamentos, PMR/PMP) |
 | `stats.ratios` | GET | `year`, `to?` |
 | `stats.costs` | GET | `year`, `from`, `to` |
 | `stats.top` | GET | `year`, `kind` (C/F), `limit` |

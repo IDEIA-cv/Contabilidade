@@ -27,7 +27,7 @@ const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: '
 export async function render({ view }) {
   setCrumbs('Painel');
   const y = state.year;
-  const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold, cal, fp, ob] = await Promise.all([
+  const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold, cal, fp, ob, panel] = await Promise.all([
     api.get('stats.dashboard', { year: y }),
     api.get('stats.costs', { year: y }),
     api.get('stats.top', { year: y, kind: 'C', limit: 5 }),
@@ -42,6 +42,7 @@ export async function render({ view }) {
     api.get('calendar.upcoming', { days: 45 }).catch(() => ({ items: [] })),
     api.get('fiscal.params').catch(() => null),
     api.get('onboarding.status').catch(() => null),
+    api.get('stats.panel', { year: y }).catch(() => null),
   ]);
 
   // primeiros passos para quem começa a faturar: dados da empresa, artigos, primeira fatura
@@ -83,6 +84,14 @@ export async function render({ view }) {
       <div class="card"><h2>Dívidas em aberto <span class="muted small">saldos das contas 21 e 22 em ${y}</span></h2>${debtTiles(debts, sales, buys)}</div>
       <div class="card"><h2>Produtos e serviços mais vendidos <a class="small" href="#/${cpath('estatisticas/vendas')}">detalhe</a></h2><div id="sold"></div></div>
     </div>
+    ${panel ? `<div class="grid cols-2">
+      <div class="card" id="pn-month"><h2>Vendas do mês <span class="muted small">contas 71 e 72</span></h2>${monthSalesCard(panel.month_sales)}</div>
+      <div class="card" id="pn-overdue"><h2>Dívidas vencidas de clientes <a class="small" href="#/${cpath('dividas?overdue=1')}">detalhe</a></h2>${overdueCard(panel.overdue)}</div>
+    </div>
+    <div class="grid cols-2">
+      <div class="card" id="pn-quotes"><h2>Orçamentos de ${y} <a class="small" href="#/${cpath('vendas?type=OR')}">ver orçamentos</a></h2>${quotesCard(panel.quotes, y)}</div>
+      <div class="card" id="pn-terms"><h2>Prazos médios <a class="small" href="#/${cpath('estatisticas/prazos')}">detalhe</a></h2>${termsCard(panel.terms, y)}</div>
+    </div>` : ''}
     <div class="grid cols-2">
       <div class="card"><h2>Vendas e gastos por mês <span class="muted small">clique numa barra para ver os lançamentos</span></h2><div id="ch-sales"></div></div>
       <div class="card"><h2>Meios financeiros no fim do mês</h2><div id="ch-cash"></div></div>
@@ -123,6 +132,8 @@ export async function render({ view }) {
   hbars(view.querySelector('#costs'), costs.groups.slice(0, 6).map((g) => ({ label: `${g.code} ${g.name}`, value: g.value, sub: pct(g.pct), code: g.code })),
     { onClick: (it) => go(cpath(`relatorios/razao?account=${it.code}`)) });
   hbars(view.querySelector('#top'), top.rows.map((r) => ({ label: r.name, value: r.value, sub: pct(r.pct) })));
+  const ag = view.querySelector('#pn-aging');
+  if (ag) hbars(ag, panel.overdue.buckets.map((b) => ({ label: b.label, value: b.value, sub: panel.overdue.total ? pct(b.value / panel.overdue.total * 100) : '' })), { onClick: () => go(cpath('dividas?overdue=1')) });
   const soldEl = view.querySelector('#sold');
   const slices = topSold(sold.items);
   if (slices.length) {
@@ -155,4 +166,58 @@ function topSold(rows) {
   const rest = pos.slice(6);
   if (rest.length) out.push({ label: `Outros (${rest.length})`, value: rest.reduce((s, r) => s + r.net, 0), color: 'var(--pie-other)' });
   return out;
+}
+
+/** Variação percentual com seta; null quando não há base de comparação. */
+function delta(change, label) {
+  if (change === null || change === undefined) return `<span class="muted">sem vendas em ${esc(label)}</span>`;
+  return `<span class="${change >= 0 ? 'pos' : 'neg'}">${change >= 0 ? '▲' : '▼'} ${pct(Math.abs(change))}</span> <span class="muted">vs ${esc(label)}</span>`;
+}
+
+/** Vendas do mês de referência comparadas com o mês anterior e com o mesmo mês do ano anterior. */
+function monthSalesCard(m) {
+  const name = (mo, yr) => `${MONTHS[mo - 1].toLowerCase()} ${yr}`;
+  const pm = m.previous_month, py = m.previous_year;
+  const upTo = m.partial ? ` (1 a ${m.until_day})` : '';
+  const row = (label, value, sub) => `<div class="debt-row"><span><b>${label}</b><br><span class="small muted">${sub}</span></span><span class="value">${money(value)}</span></div>`;
+  const deltas = [delta(pm.change, name(pm.month, pm.year)), py ? delta(py.change, name(py.month, py.year)) : ''].filter(Boolean).join(' · ');
+  return `<div class="debts">
+    <div class="debt-row"><span><b>${esc(MONTHS[m.month - 1])} ${m.year}</b>${m.partial ? ` <span class="small muted">até dia ${m.until_day}, comparado com os mesmos dias</span>` : ''}<br><span class="small">${deltas}</span></span><span class="value">${money(m.value)}</span></div>
+    ${row(`${esc(MONTHS[pm.month - 1])} ${pm.year}${upTo}`, pm.value, 'mês anterior')}
+    ${py ? row(`${esc(MONTHS[py.month - 1])} ${py.year}${upTo}`, py.value, 'mesmo mês do ano anterior') : `<div class="small muted">Sem exercício de ${m.year - 1} para comparar com o mesmo mês do ano anterior.</div>`}
+  </div>`;
+}
+
+/** Antiguidade das faturas vencidas e os 3 clientes que mais devem em atraso. */
+function overdueCard(o) {
+  if (!o.total) return '<div class="empty">Não há faturas de clientes vencidas por receber.</div>';
+  const who = (r) => (r.third_party ? `<a href="#/${cpath('cliente/' + r.third_party)}">${esc(r.name)}</a>` : esc(r.name));
+  return `<p><b class="neg">${money(o.total)}</b> vencidos em ${o.customers} cliente(s).</p>
+    <div id="pn-aging"></div>
+    <h3 class="small" style="margin:14px 0 6px">Maiores devedores${o.top_pct !== null ? ` <span class="muted">${pct(o.top_pct)} do vencido</span>` : ''}</h3>
+    <table><tbody>${o.top.map((r, i) => `<tr><td>${i + 1}.</td><td>${who(r)}<div class="small muted">${r.docs} documento(s), o mais antigo vencido há ${r.max_days} dia(s)</div></td><td class="num neg">${money(r.overdue)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+/** Orçamentos do ano: em aberto, convertidos, caducados e taxa de conversão. */
+function quotesCard(q, y) {
+  if (!q.issued.count) return `<div class="empty">Ainda não há orçamentos emitidos em ${y}. <a href="#/${cpath('vendas/novo?type=OR')}">Fazer um orçamento</a></div>`;
+  const n = (g) => `${g.count} · ${money(g.value)}`;
+  return `<div class="kpis">
+      <div class="kpi" data-href="vendas?type=OR&status=emitido" title="Válidos e ainda não convertidos em fatura"><div class="label">Em aberto</div><div class="value">${q.open.count}</div><div class="small muted">${money(q.open.value)}</div></div>
+      <div class="kpi" title="Convertidos ÷ (convertidos + caducados). Os que ainda estão em aberto não contam, porque podem vir a ser aceites."><div class="label">Taxa de conversão</div><div class="value">${pct(q.rate_count)}</div><div class="small muted">${q.rate_count !== null ? `${q.converted.count} de ${q.converted.count + q.expired.count} decidido(s) · ${pct(q.rate_value)} em valor` : 'nenhum decidido ainda'}</div></div>
+    </div>
+    <p class="small muted" style="margin-top:10px">Emitidos: ${n(q.issued)}. Convertidos em venda: ${n(q.converted)}. Caducados sem resposta: ${n(q.expired)}.</p>`;
+}
+
+/** Prazo médio de recebimento (clientes) e de pagamento (fornecedores) pelos documentos, com o ano anterior. */
+function termsCard(t, y) {
+  const one = (label, x, who) => {
+    if (x.avg_days === null) return `<div class="kpi"><div class="label">${label}</div><div class="value">—</div><div class="small muted">sem ${who} liquidados em ${y}</div></div>`;
+    const prev = x.previous_avg_days !== null ? ` · ${x.previous_avg_days} em ${y - 1}` : '';
+    return `<div class="kpi" title="Dias entre a fatura e o recibo ou pagamento, ponderados pelo valor"><div class="label">${label}</div><div class="value">${x.avg_days} dias</div>
+      <div class="small muted">${x.on_time_pct !== null ? `${pct(x.on_time_pct)} a tempo, atraso médio ${x.avg_late} dia(s)` : ''}${prev}</div></div>`;
+  };
+  const gap = t.receivable.avg_days !== null && t.payable.avg_days !== null ? t.receivable.avg_days - t.payable.avg_days : null;
+  return `<div class="kpis">${one('Recebimento (PMR)', t.receivable, 'recebimentos')}${one('Pagamento (PMP)', t.payable, 'pagamentos')}</div>
+    ${gap !== null ? `<p class="small muted" style="margin-top:10px">${gap > 0 ? `Recebe ${gap} dia(s) depois de pagar: a empresa financia os clientes nesse intervalo.` : gap < 0 ? `Recebe ${-gap} dia(s) antes de pagar: os fornecedores financiam a atividade.` : 'Recebe e paga no mesmo prazo médio.'}</p>` : ''}`;
 }
