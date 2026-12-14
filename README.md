@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/img/logotipo.svg" alt="IDEIA Contabilidade" width="420"></p>
+
 # Contabilidade — IDEIA
 
 Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF), que funciona **no seu computador** (PC ou Mac), sem cloud. Cada empresa é um único ficheiro `.ideia` que se copia para outro computador.
