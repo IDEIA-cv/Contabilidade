@@ -108,6 +108,7 @@ jobs:
           node tests/e2e/prestacao-contas.mjs
           node tests/e2e/rempe.mjs
           node tests/e2e/cenarios-dois-regimes.mjs
+          node tests/e2e/empresas-juntas.mjs
           node tests/e2e/arranque.mjs
           node tests/e2e/dpr.mjs
           node tests/e2e/pesquisa.mjs

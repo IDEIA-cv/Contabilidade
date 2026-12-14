@@ -1,13 +1,13 @@
 {
-  "versao": "0.27.0",
+  "versao": "0.27.1",
   "nivel": "normal",
-  "afeta": ["irps"],
-  "resumo": "DPR em XML no Pessoal e retenção autónoma de cada subsídio pela sua fórmula.",
+  "afeta": [],
+  "resumo": "Empresas no REMPE e em contabilidade organizada abertas ao mesmo tempo: cada ecrã usa só os dados da empresa aberta.",
   "novidades": [
-    "Pessoal → DPR (XML): folha de rosto e anexo de salários do mês, para carregar no portal Porton di Nos Ilha",
-    "Subsídio de Natal, prémio de produtividade e subsídio de férias pagos no mesmo mês: o IRPS de cada um é calculado em separado (art. 70.º do CIRPS)",
-    "Repartição de finanças nos dados da empresa e tipologia da DPR na ficha do trabalhador",
-    "Descontos novos: quota sindical e seguro pago pelo trabalhador"
+    "Ao trocar de empresa no seletor, as contas de caixa e banco das vendas, as contas e códigos de IVA das compras e as contas do imobilizado passam a ser sempre os da empresa aberta",
+    "A seleção de documentos para exportar em ZIP deixa de passar de uma empresa para a outra",
+    "Uma conta nova no plano de contas aparece logo nas vendas, compras e imobilizado, sem recarregar",
+    "Avisos no ecrã do TEU (empresa fora do REMPE) e no apuramento do IVA (empresa no REMPE); a declaração e os dados do TEU só se gravam em empresas que estiveram no REMPE"
   ],
   "minima_correta": {},
   "etapas_dias": 0

@@ -11,7 +11,8 @@ export const selBox = '<span class="toolbar" id="sel-box"></span>';
 
 /** key: 'vendas' / 'compras'; filters: filtros atuais (sem offset); total: n.º de documentos filtrados. */
 export function bindSelection(view, { key, action, filters, total }) {
-  const fkey = key + JSON.stringify(filters);
+  // a seleção é de uma empresa: ao trocar de empresa (mesmos filtros) os ids da outra não passam para esta
+  const fkey = `${api.company}|${key}${JSON.stringify(filters)}`;
   let entry = STORE.get(key);
   if (!entry || entry.fkey !== fkey) { entry = { fkey, ids: new Set() }; STORE.set(key, entry); }
   const sel = entry.ids;

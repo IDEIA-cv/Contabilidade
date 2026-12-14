@@ -53,6 +53,9 @@ final class Teu
     /** Grava os dados do REMPE. Devolve {ficha, warnings}. */
     public static function saveFicha(Db $db, array $in): array
     {
+        if (!FiscalParams::everRempe($db)) {
+            throw new UserError('Esta empresa não está nem esteve no REMPE: os dados do REMPE só se gravam depois de mudar o regime em Empresa e cópias.');
+        }
         $date = static function (string $k, string $label) use ($in): ?string {
             $v = trim((string) ($in[$k] ?? ''));
             if ($v === '') {
@@ -349,6 +352,10 @@ final class Teu
         if ($date === null || trim($date) === '') {
             unset($all[(string) $year]);
         } else {
+            // empresa em contabilidade organizada nesse ano (ex.: a outra empresa da mesma instalação): não há declaração
+            if (!Regime::rempeBetween($db, "{$year}-01-01", "{$year}-12-31")) {
+                throw new UserError("A empresa não esteve no REMPE em {$year}: não há declaração anual do TEU a registar.");
+            }
             $all[(string) $year] = FiscalParams::day($date);
         }
         $db->setMeta('teu_declarations', $all ? json_encode($all) : null);

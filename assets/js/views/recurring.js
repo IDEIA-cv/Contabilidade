@@ -10,7 +10,7 @@ const vatText = vatLabel;
 
 export async function render({ view }) {
   setCrumbs('Vendas', 'Avenças');
-  META ??= await api.get('sales.meta');
+  META = await api.cached('sales.meta'); // por empresa (api.cached)
   const { rows, summary: s, frequencies } = await api.get('recurring.list');
   const due = rows.filter((r) => Number(r.pending) > 0);
   view.innerHTML = `

@@ -19,11 +19,17 @@ export async function render({ view, query, params }) {
   const defTo = String(state.year) === String(now.getFullYear()) ? Math.max(now.getMonth(), 1) : 12;
   const q = { from: Number(query.from || defTo), to: Number(query.to || defTo) };
   const r = await api.get('vat.settlement', { year: state.year, from: q.from, to: q.to });
+  // empresa no REMPE: as vendas não levam IVA e o IVA das compras vai para o gasto; o imposto do regime é o TEU
+  const ri = state.info?.regime_info;
+  const rempeNote = ri?.regime === 'rempe' ? `<div class="alert info" id="vat-rempe"><b>Empresa no REMPE${ri.since ? ` desde ${fmtDate(ri.since)}` : ''}.</b>
+    Nesse período as vendas não levam IVA (motivo 20, TEU) e o IVA das compras não se deduz (vai para o gasto); o imposto a pagar é o <a href="#/${cpath('teu')}">TEU</a>.
+    ${ri.since ? 'Aqui só há valores dos períodos anteriores a essa data.' : 'Não há IVA a apurar.'}</div>` : '';
   const label = r.situacao === 'a_pagar' ? '<span class="badge bad">IVA a pagar</span>' : r.situacao === 'a_recuperar' ? '<span class="badge good">IVA a recuperar</span>' : '<span class="badge">Sem imposto</span>';
   view.innerHTML = `
     <div class="page-head"><div><h1>Apuramento do IVA</h1><p class="muted">${MONTHS_FULL[q.from - 1]}${q.from !== q.to ? ' a ' + MONTHS_FULL[q.to - 1] : ''} de ${state.year}. Base: contas 2432 (dedutível), 2433 (liquidado) e 2434 (regularizações).</p></div>
       <div class="toolbar no-print" id="tb"><label>De<select name="from">${monthOptions(q.from)}</select></label><label>Até<select name="to">${monthOptions(q.to)}</select></label>
         ${r.posted.length ? '' : '<button id="post" class="primary" data-admin>Gerar lançamento de apuramento</button>'}<button data-print>Imprimir</button></div></div>
+    ${rempeNote}
     ${r.posted.length ? `<div class="alert good">Este período já foi apurado: ${r.posted.map(([f, t, id]) => `<a href="#/${cpath('lancamento/' + id)}">${MONTHS_FULL[f - 1]}${f !== t ? ' a ' + MONTHS_FULL[t - 1] : ''}</a>`).join(', ')}. Para refazer, estorne esse lançamento.</div>` : ''}
     ${r.manifests && (r.manifests.sales.length || r.manifests.purchases.length) ? `<div class="alert warn" id="manifests"><b>Notas de crédito do período à espera de manifestação</b> (DL 79/2020, art. 8.º, n.º 2; CIVA, art. 65.º, n.º 5)<ul class="small">
       ${r.manifests.sales.map((m) => `<li><a href="#/${cpath('vendas/' + m.id)}">${esc(m.doc_no)}</a> · ${esc(m.customer_name || '')} · IVA ${money(m.vat_cents)}: a regularização a favor da empresa só vale com a manifestação do cliente.</li>`).join('')}
