@@ -4,7 +4,7 @@ Guia curto para quem vai continuar o desenvolvimento. A documentação técnica 
 
 ## Primeiros passos
 
-1. PHP 8.2+ com `pdo_sqlite`, `fileinfo`, `dom`, `zip` (e `curl` para a e-Fatura). Sem Composer nem npm em produção.
+1. PHP 8.0 ou mais recente (a CI testa 8.0 e 8.4) com `pdo_sqlite`, `fileinfo`, `dom`, `zip` (e `curl` para a e-Fatura). Sem Composer nem npm em produção.
 2. `IDEIA_DATA_DIR=/tmp/ideia-dev php -S 127.0.0.1:8765 tools/portable/router.php` e abra http://127.0.0.1:8765/ (ou ver [instalação](docs/02-instalacao.md)).
 3. `php tools/seed-demo.php /tmp/ideia-dev` cria uma empresa de demonstração.
 4. `php tests/run.php` corre os testes (cada execução usa uma pasta temporária; nunca toca em `data/`).

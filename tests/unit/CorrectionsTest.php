@@ -81,20 +81,20 @@ return [
         $ft = Sales::save($db, ['type' => 'FT', 'date' => '2025-04-02', 'third_party' => $cli, 'issue' => true, 'lines' => [['item_id' => $prod['id'], 'qty' => '1']]]);
         check(Ledger::verifyChain($db)['ok'], 'cadeia íntegra (lançamentos v2 de salesSetup)');
         $line = (int) $db->value("SELECT id FROM entry_lines WHERE entry_id = ? AND account = '2433'", [$ft['entry_id']]);
-        $db->run('UPDATE entry_lines SET vat_base_cents = 1 WHERE id = ?', [$line]);
+        outsideEdit($db, 'UPDATE entry_lines SET vat_base_cents = 1 WHERE id = ?', [$line]);
         check(!Ledger::verifyChain($db)['ok'], 'base de IVA alterada é detetada');
-        $db->run('UPDATE entry_lines SET vat_base_cents = 85000 WHERE id = ?', [$line]);
+        outsideEdit($db, 'UPDATE entry_lines SET vat_base_cents = 85000 WHERE id = ?', [$line]);
         check(Ledger::verifyChain($db)['ok']);
-        $db->run("UPDATE sales_doc_lines SET description = 'Trocado' WHERE doc_id = ?", [$ft['id']]);
+        outsideEdit($db, "UPDATE sales_doc_lines SET description = 'Trocado' WHERE doc_id = ?", [$ft['id']]);
         check(!Sales::verifyChain($db)['ok'], 'linha da fatura alterada é detetada');
-        $db->run("UPDATE sales_doc_lines SET description = 'Cimento 50 kg' WHERE doc_id = ?", [$ft['id']]);
+        outsideEdit($db, "UPDATE sales_doc_lines SET description = 'Cimento 50 kg' WHERE doc_id = ?", [$ft['id']]);
         check(Sales::verifyChain($db)['ok']);
         // ficheiros antigos: lançamentos com hash v1 continuam a verificar-se com o cálculo antigo
         $prev = '';
         foreach ($db->all("SELECT id FROM entries WHERE status = 'validado' ORDER BY validated_seq") as $r) {
             $e = Ledger::getEntry($db, (int) $r['id']);
             $h = Ledger::hashEntry($e, $prev, 1);
-            $db->run('UPDATE entries SET hash = ?, prev_hash = ?, hash_v = 1 WHERE id = ?', [$h, $prev, $r['id']]);
+            outsideEdit($db, 'UPDATE entries SET hash = ?, prev_hash = ?, hash_v = 1 WHERE id = ?', [$h, $prev, $r['id']]);
             $prev = $h;
         }
         check(Ledger::verifyChain($db)['ok'], 'cadeia v1 aceite');

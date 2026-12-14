@@ -26,11 +26,13 @@ function niceScale(min, max, ticks = 5) {
 
 /**
  * Barras agrupadas (valores em centavos), com linha opcional.
- * opts: { labels, series: [{name, values, color}], line: {name, values, color}, onClick(index, seriesIndex), height }
+ * opts: { labels, series: [{name, values, color}], line: {name, values, color}, onClick(index, seriesIndex), height,
+ *         format(v) e axisFormat(v) para valores que não são dinheiro (ex.: horas, pessoas) }
  */
 export function barChart(el, opts) {
   // largura real do contentor (mín. 760): em ecrãs largos o gráfico alarga em vez de ampliar o texto
   const W = Math.max(760, Math.round(el.clientWidth || 0)), H = opts.height || 260, L = 64, R = 12, T = 12, B = 28;
+  const fmt = opts.format || money, axisFmt = opts.axisFormat || compact;
   const all = [...opts.series.flatMap((s) => s.values), ...(opts.line ? opts.line.values : []), 0].filter((v) => v !== null && v !== undefined);
   const ticks = niceScale(Math.min(...all), Math.max(...all));
   const lo = ticks[0], hi = ticks[ticks.length - 1];
@@ -41,7 +43,7 @@ export function barChart(el, opts) {
   const bw = gw / opts.series.length;
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.title || 'Gráfico')}">`;
   svg += '<g class="grid">' + ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join('') + '</g>';
-  svg += '<g class="axis">' + ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${compact(t)}</text>`).join('');
+  svg += '<g class="axis">' + ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${axisFmt(t)}</text>`).join('');
   svg += opts.labels.map((l, i) => `<text x="${L + band * i + band / 2}" y="${H - 8}" text-anchor="middle">${esc(l)}</text>`).join('') + '</g>';
   svg += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)" stroke-width="1"/>`;
   opts.series.forEach((s, si) => {
@@ -64,7 +66,7 @@ export function barChart(el, opts) {
   el.querySelectorAll('.bar').forEach((b) => {
     const i = Number(b.dataset.i);
     const s = b.dataset.s === 'line' ? opts.line : opts.series[Number(b.dataset.s)];
-    b.addEventListener('mousemove', (e) => tooltip(e, `<b>${esc(opts.labels[i])}</b> · ${esc(s.name)}: ${money(s.values[i])}`));
+    b.addEventListener('mousemove', (e) => tooltip(e, `<b>${esc(opts.labels[i])}</b> · ${esc(s.name)}: ${fmt(s.values[i])}`));
     b.addEventListener('mouseleave', (e) => tooltip(e, null));
     if (opts.onClick) b.addEventListener('click', () => { tooltip(null, null); opts.onClick(i, b.dataset.s); });
   });

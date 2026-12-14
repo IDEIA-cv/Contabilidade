@@ -415,13 +415,13 @@ final class AccountsPack
 
         $firma = $e(Company::firma($db));
         $draft = $st['closed'] ? '' : '<div class=draft>Rascunho: o exercício ainda não está fechado</div>';
-        $auto = $autoprint ? '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),300))</script>' : '';
+        $auto = PrintPage::script($autoprint);
         $relTitle = $society ? 'Relatório de gestão' : 'Relatório da atividade';
         $idHtml = Company::identityHtml($db);
         $pending = $st['missing'] ? '<div class="bar-note">Falta: ' . $e(implode(' ', $st['missing'])) . '</div>' : '';
         return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Contas de ' . $year . ' — ' . $firma . '</title><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<style>' . self::css() . '</style></head><body>'
-            . '<div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>' . $pending
+            . PrintPage::bar() . $pending
             . "<section class=\"page cover\">{$draft}<h1>{$firma}</h1><h2>Prestação de contas do exercício de {$year}</h2>"
             . '<p>Período de 1 de janeiro a 31 de dezembro de ' . $year . '</p><ol><li>Balanço</li><li>Demonstração dos resultados por naturezas</li><li>Anexo</li><li>' . $relTitle . '</li></ol>' . $idHtml . '</section>'
             . "<section class=page><h2>Balanço em 31 de dezembro de {$year}</h2><p class=unit>Valores em escudos cabo-verdianos (ECV)</p><table>{$th}<tbody>{$bal}</tbody></table></section>"
@@ -516,10 +516,10 @@ final class AccountsPack
         if ($sig === '') {
             $sig = '<div class=sig><div class=line></div>&nbsp;</div><div class=sig><div class=line></div>&nbsp;</div>';
         }
-        $auto = $autoprint ? '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),300))</script>' : '';
+        $auto = PrintPage::script($autoprint);
         return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>' . strip_tags($title) . ' — ' . $firma . '</title><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<style>' . self::css() . '</style></head><body>'
-            . '<div class="bar"><button onclick="window.close()">Fechar</button><button class="primary" onclick="window.print()">Imprimir / guardar PDF</button></div>'
+            . PrintPage::bar()
             . "<section class=page><h1>{$firma}</h1><h2>{$title}</h2>{$intro}{$body}<div class=sigs>{$sig}</div>" . Company::identityHtml($db) . '</section>' . $auto . '</body></html>';
     }
 

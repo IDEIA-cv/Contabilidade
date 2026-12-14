@@ -34,7 +34,7 @@ export async function render({ view }) {
       <div class="table-wrap"><table id="close-items"><thead><tr><th>Item</th><th>Estado</th><th>Detalhe</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${d.items.map((it) => `<tr data-item="${esc(it.key)}"><td>${it.link ? `<a href="#/${cpath(it.link)}">${esc(it.label)}</a>` : esc(it.label)}</td><td>${STATUS[it.status] || esc(it.status)}</td>
         <td class="small">${esc(it.detail || '')}${it.mark ? `<div class="muted">Marcado${it.mark.by ? ' por ' + esc(it.mark.by) : ''} em ${fmtDate(String(it.mark.at).slice(0, 10))}${it.mark.note ? ': ' + esc(it.mark.note) : ''}</div>` : ''}</td>
-        <td style="white-space:nowrap">${it.mark ? `<button class="link-btn" data-edit data-unmark="${esc(it.key)}">Desmarcar</button>` : it.status === 'pendente' ? `<button class="link-btn" data-edit data-mark="${esc(it.key)}">Marcar como feito</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+        <td class="nowrap">${it.mark ? `<button class="link-btn" data-edit data-unmark="${esc(it.key)}">Desmarcar</button>` : it.status === 'pendente' ? `<button class="link-btn" data-edit data-mark="${esc(it.key)}">Marcar como feito</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
       <p class="small muted">Vendas: nenhum documento do mês em rascunho. Avenças: nada por faturar até ao fim do mês. Bancos: extrato importado até ao fim do mês e nada por conciliar. Salários: processamento lançado e pago. INPS e IRPS do mês anterior entregues até ao dia 15. IVA: o mês está num período apurado.</p></div>`;
 
   view.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pick.month = Number(b.dataset.m); reload(); }; });

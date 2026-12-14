@@ -60,4 +60,4 @@ e-mails à equipa.
 
 `php tests/run.php BugCatcher`: fila e dados ocultados, `UserError` ignorado, desligar, envio com/sem chave e sem internet,
 lotes de 50, ações da API (erro 500 e erro do browser) e handlers globais num processo à parte (aviso, exceção, `Error`,
-falta de memória).
+falta de memória; em PHP 8.0 o erro por falta de memória fica só no registo de erros do PHP, porque o PHP já não deixa correr o registo depois de esgotar a memória).

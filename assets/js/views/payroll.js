@@ -2,7 +2,7 @@
 // obrigações do dia 15 (INPS e IRPS) ligadas ao pagamento e avisos (salário mínimo, NIF, n.º de INPS).
 import { api } from '../api.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
-import { esc, money, today, fmtDate, toast, modal, confirmDialog, formData, cashSelect, bindCashSelect, MONTHS_FULL } from '../util.js';
+import { esc, money, today, fmtDate, toast, modal, confirmDialog, formData, cashSelect, bindCashSelect, MONTHS_FULL, bpText } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 import { sendByEmail } from '../email.js';
 import { irpsTableEditor, fiscalFormData, fillPublished } from '../fiscal-form.js';
@@ -25,7 +25,7 @@ export async function render(ctx) {
 
 // passo "Horário e acréscimos" do assistente (v0.20) e férias (v0.22)
 const LABOUR_KEYS = ['work_week_hours', 'overtime_bp', 'overtime_rest_bp', 'night_bp', 'leave_days', 'leave_max_days'];
-const pct = (bp) => (Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + '%';
+const pct = bpText;
 const yes = (v) => (Number(v) ? 'Sim' : 'Não');
 const STATUS = {
   atraso: '<span class="badge bad">Em atraso</span>',
@@ -148,7 +148,7 @@ async function renderHome({ view }) {
       <div class="table-wrap"><table><thead><tr><th>Abono</th><th>INPS</th><th>IRPS</th><th>Retenção autónoma</th><th>Proporcional</th><th>Mínimo legal</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${types.map((t) => `<tr><td>${esc(t.name)}</td><td>${yes(t.inps)}</td><td>${yes(t.irps)}</td><td>${yes(t.irps_separate)}</td><td>${yes(t.prorate ?? 1)}</td><td>${Number(t.min_base_bp) ? pct(t.min_base_bp) + ' da base' : '—'}</td><td>${Number(t.active) ? '<span class="badge good">Ativo</span>' : '<span class="badge">Inativo</span>'}</td>
         <td><button class="link-btn" data-admin data-item="${t.id}">Alterar</button></td></tr>`).join('')}</tbody></table></div>
-      <div class="toolbar" style="margin-top:8px"><button id="new-item" data-admin>Novo tipo de abono</button></div></div>`;
+      <div class="toolbar mt-8"><button id="new-item" data-admin>Novo tipo de abono</button></div></div>`;
 
   const reload = () => renderHome({ view });
   const openSetup = () => setupWizard(fp, reload);
@@ -185,7 +185,7 @@ async function renderHome({ view }) {
         <label>Email<input name="email" type="email" value="${esc(e.email || '')}" placeholder="para enviar o recibo"></label>
         <label>IBAN ou NIB<input name="iban" class="mono" value="${esc(e.iban ? e.iban.replace(/(.{4})/g, '$1 ').trim() : '')}" placeholder="CV64 …"></label>
         <label class="check"><input type="checkbox" name="active" ${e.id && !Number(e.active) ? '' : 'checked'}> Ativo</label></div>
-        <h3 style="margin-top:12px">Abonos fixos mensais</h3><div id="ei"></div>
+        <h3 class="mt-12">Abonos fixos mensais</h3><div id="ei"></div>
         <p class="small muted">Os abonos fixos entram em cada processamento; no mês pode acrescentar outros (horas extra, subsídio de férias…).</p>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
         const saved = await api.post('payroll.employee_save', { ...formData(el.querySelector('#ef')), items: JSON.stringify(getItems()), id: e.id || '' });
@@ -275,13 +275,13 @@ async function renderRun({ view }, id) {
     <div class="card"><div class="table-wrap"><table id="tbl">
       <thead><tr><th>Trabalhador</th><th class="num">Base</th><th class="num">Abonos</th><th class="num">Faltas</th><th class="num">Ilíquido</th>
         <th class="num">Base INPS</th><th class="num">INPS trab.</th><th class="num">IRPS</th><th class="num">Outros desc.</th><th class="num">Líquido</th><th class="num">INPS entidade</th><th><span class="sr-only">Ações</span></th></tr></thead>
-      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}${daysNote(l, r)}${attNote(l)}<div class="small muted mono" style="white-space:nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
+      <tbody>${r.lines.map((l) => `<tr data-line="${l.id}"><td>${esc(l.name)}${warnBadge(l.warnings)}${daysNote(l, r)}${attNote(l)}<div class="small muted mono nowrap">${l.nif ? 'NIF ' + esc(l.nif) : ''}${l.nif && l.inps_number ? ' · ' : ''}${l.inps_number ? 'INPS ' + esc(l.inps_number) : ''}</div></td>
         <td class="num">${cell(l, 'base')}</td>
         <td class="num" title="${esc(l.items.map((i) => `${i.name}: ${money(i.amount_cents)}`).join('\n'))}">${money(l.allowance_cents + Number(l.other_cents || 0))}<div class="small">${draft ? `<button class="link-btn" data-items="${l.id}" aria-label="Abonos de ${esc(l.name)}">${l.items.length ? `${l.items.length} abono${l.items.length > 1 ? 's' : ''}` : 'acrescentar'}</button>` : (l.items.length ? `<span class="muted">${l.items.length} abono${l.items.length > 1 ? 's' : ''}</span>` : '')}</div></td>
         <td class="num">${cell(l, 'absence')}${registered(l) && draft ? `<div class="small muted">+ registadas ${money(registered(l))}</div>` : ''}</td>
         <td class="num">${money(l.gross_cents)}</td><td class="num">${money(l.inps_base_cents)}</td><td class="num">${money(l.inps_employee_cents)}</td><td class="num">${cell(l, 'irps')}</td><td class="num">${dedCell(l)}</td>
         <td class="num"><b>${money(l.net_cents)}</b></td><td class="num">${money(l.inps_employer_cents)}</td>
-        <td style="white-space:nowrap"><a href="${api.href('payroll.payslip', { line: l.id })}" target="_blank" rel="noopener">recibo</a>${draft ? '' : ` · <button class="link-btn" data-email="${l.id}" aria-label="Enviar o recibo de ${esc(l.name)} por email">email</button>`}</td></tr>`).join('')}</tbody>
+        <td class="nowrap"><a href="${api.href('payroll.payslip', { line: l.id })}" target="_blank" rel="noopener">recibo</a>${draft ? '' : ` · <button class="link-btn" data-email="${l.id}" aria-label="Enviar o recibo de ${esc(l.name)} por email">email</button>`}</td></tr>`).join('')}</tbody>
       <tfoot><tr class="total"><td colspan="4">Totais</td><td class="num">${money(r.totals.gross)}</td><td class="num">${money(r.totals.inps_base)}</td><td class="num">${money(r.totals.inps_employee)}</td><td class="num">${money(r.totals.irps)}</td>
         <td class="num">${money(r.totals.other_deductions)}</td><td class="num">${money(r.totals.net)}</td><td class="num">${money(r.totals.inps_employer)}</td><td></td></tr></tfoot></table></div>
       ${draft ? '<p class="small muted">Altere os valores e saia do campo para recalcular. O IRPS em branco é calculado (tabela de retenção ou taxa da ficha); os abonos com retenção autónoma são retidos à parte.</p>' : ''}
@@ -351,7 +351,7 @@ async function renderRun({ view }, id) {
     const m = modal({
       title: `Transferências dos salários de ${label}`,
       wide: true,
-      body: `<p class="small muted" style="margin-top:0">Lista para pagar os salários líquidos de uma vez no homebanking. Cada banco tem o seu formato de pagamentos em lote: o ficheiro CSV (separado por ";") abre no Excel e pode ser adaptado ou copiado.${t.company_iban ? ` Conta de origem: <span class="mono">${esc(t.company_iban)}</span>.` : ''}</p>
+      body: `<p class="small muted mt-0">Lista para pagar os salários líquidos de uma vez no homebanking. Cada banco tem o seu formato de pagamentos em lote: o ficheiro CSV (separado por ";") abre no Excel e pode ser adaptado ou copiado.${t.company_iban ? ` Conta de origem: <span class="mono">${esc(t.company_iban)}</span>.` : ''}</p>
         ${t.transfers.length ? `<div class="table-wrap"><table id="tr-tbl"><thead><tr><th>Nome</th><th>NIF</th><th>IBAN/NIB</th><th class="num">Valor</th></tr></thead>
           <tbody>${t.transfers.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${esc(x.nif || '')}</td><td class="mono">${esc(fmt(x.iban))}</td><td class="num">${money(x.amount)}</td></tr>`).join('')}</tbody>
           <tfoot><tr class="total"><td colspan="3">${t.count} transferência${t.count > 1 ? 's' : ''} · descritivo "${esc(t.reference)}"</td><td class="num">${money(t.total)}</td></tr></tfoot></table></div>` : '<p>Nenhum trabalhador tem IBAN/NIB na ficha.</p>'}
@@ -566,9 +566,9 @@ async function renderSimulator({ view }) {
         <label data-rate hidden>Taxa de IRPS (%)<input name="irps" class="num" inputmode="decimal"></label>
         <label class="check"><input type="checkbox" name="holiday"> Somar subsídio de férias ao custo anual</label>
         <label class="check"><input type="checkbox" name="christmas"> Somar subsídio de Natal (13.º mês) ao custo anual</label></div>
-        <h3 style="margin-top:12px">Abonos mensais</h3><div id="si"></div>
+        <h3 class="mt-12">Abonos mensais</h3><div id="si"></div>
         <p class="small muted">Os subsídios de férias e de Natal não são obrigatórios por lei; marque-os se a empresa os paga.</p>
-        <div class="toolbar" style="margin-top:12px"><button class="primary" id="sim">Simular</button></div></div>
+        <div class="toolbar mt-12"><button class="primary" id="sim">Simular</button></div></div>
       <div class="card" id="sr"><h2>Resultado</h2><p class="muted">Preencha os dados e carregue em "Simular".</p></div></div>`;
   const form = view.querySelector('#sf');
   const getItems = itemsEditor(view.querySelector('#si'), types, []);

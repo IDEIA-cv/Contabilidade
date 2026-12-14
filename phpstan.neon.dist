@@ -1,0 +1,20 @@
+# Análise estática do PHP (só desenvolvimento e CI; o programa não precisa dela).
+#   php phpstan.phar analyse            (lê este ficheiro; ver docs/09-testes.md)
+parameters:
+  level: 6
+  phpVersion: 80000            # o programa aceita PHP 8.0 (XAMPP antigo); funções e sintaxe mais novas são erro
+  paths:
+    - src
+    - api.php
+    - index.php
+    - tools
+  excludePaths:
+    - tools/portable/build.sh
+  bootstrapFiles:
+    - src/bootstrap.php
+  ignoreErrors:
+    # tipos dos elementos das listas (array<...>) não são exigidos: o projeto usa arrays associativos simples
+    - identifier: missingType.iterableValue
+    # config.php é opcional (só existe quando a instalação muda algum valor); o código confirma is_file() antes
+    - identifier: require.fileNotFound
+      path: src/Config.php

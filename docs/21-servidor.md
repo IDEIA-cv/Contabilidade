@@ -16,7 +16,7 @@ instalação e veem todas as empresas dessa instalação.
 
 ## Requisitos
 
-- PHP 8.1 ou mais recente (recomendado 8.3), como módulo do Apache ou PHP-FPM.
+- PHP 8.0 ou mais recente (recomendado 8.3), como módulo do Apache ou PHP-FPM.
 - Extensões: `pdo_sqlite`, `mbstring`, `zip`, `xmlwriter`, `dom`, `simplexml`, `zlib`, `openssl`, `fileinfo` (no cPanel: "Selecionar versão do PHP").
 - Apache com `AllowOverride All` (o normal no cPanel) e, de preferência, `mod_headers` e `mod_rewrite`.
 - Certificado HTTPS (Let's Encrypt / AutoSSL).

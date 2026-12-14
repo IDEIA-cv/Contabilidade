@@ -210,7 +210,8 @@ final class Ledger
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new UserError("O email \"{$email}\" não parece válido (ex.: nome@empresa.cv).");
         }
-        $kind = in_array($d['kind'] ?? 'C', ['C', 'F', 'A', 'O'], true) ? $d['kind'] : 'C';
+        $kind = $d['kind'] ?? 'C';
+        $kind = in_array($kind, ['C', 'F', 'A', 'O'], true) ? $kind : 'C';
         $row = [
             'nif' => $nif ?: null,
             'name' => $name,
@@ -429,7 +430,7 @@ final class Ledger
                 throw new UserError("A linha da conta {$account} tem débito e crédito ao mesmo tempo.");
             }
             $vatBase = null;
-            if (isset($l['vat_base_cents']) && $l['vat_base_cents'] !== null && $l['vat_base_cents'] !== '') {
+            if (isset($l['vat_base_cents']) && $l['vat_base_cents'] !== '') {
                 $vatBase = (int) $l['vat_base_cents'];
             } elseif (($l['vat_base'] ?? '') !== '') {
                 $vatBase = Money::toCents($l['vat_base']);

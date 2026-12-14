@@ -169,7 +169,7 @@ return [
         Teu::declare($db, 2025, '2026-01-20');
         same([], array_values(array_filter(Calendar::upcoming($db, 45, '2026-01-10', false)['items'], static fn($i) => $i['kind'] === 'teu_declaracao')));
         // acima do limite no ano anterior: deixa de estar isenta
-        $db->run("UPDATE sales_docs SET net_cents = 200000000 WHERE date = '2025-03-01'");
+        outsideEdit($db, "UPDATE sales_docs SET net_cents = 200000000 WHERE date = '2025-03-01'");
         same(false, Teu::quarter($db, 2026, 1)['exempt']);
     },
 

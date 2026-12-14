@@ -247,7 +247,7 @@ final class Regime
     private static function save(Db $db, array $h): void
     {
         usort($h, static fn($a, $b) => strcmp($a['from'], $b['from']));
-        $db->setMeta('regime_history', json_encode(array_values($h), JSON_UNESCAPED_UNICODE));
+        $db->setMeta('regime_history', json_encode($h, JSON_UNESCAPED_UNICODE));
         $db->setMeta('tax_regime', self::at($db));
     }
 

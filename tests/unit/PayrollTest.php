@@ -305,7 +305,7 @@ return [
         same(4, substr_count($csv, "\r\n"), 'cabeçalho + 2 transferências + total');
         $html = Payroll::payslipsHtml($db, (int) $r['id']);
         same(3, substr_count($html, '<section class="slip">'), 'um recibo por trabalhador');
-        check(str_contains($html, 'break-before:page') && !str_contains($html, 'window.print()'), 'quebra de página, sem impressão automática');
+        check(str_contains($html, 'break-before:page') && !str_contains($html, 'data-autoprint'), 'quebra de página, sem impressão automática');
         check(str_contains(Payroll::payslipsHtml($db, (int) $r['id'], true), 'window.print()'), 'impressão automática pedida');
         $one = Payroll::payslipHtml($db, (int) $ana['id'], true);
         check(str_contains($one, 'IBAN/NIB CV64 0003') && str_contains($one, 'window.print()') && str_contains($one, '<title>Recibo de vencimento Ana Lopes 09/2025</title>'), 'recibo com IBAN e impressão automática');

@@ -29,7 +29,7 @@ export async function render({ view }) {
     <div class="card"><h2>Por trabalhador</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Por trabalhador"><table id="annual">
       <thead><tr><th>Trabalhador</th><th>NIF</th><th class="num">Meses</th>${MAIN.map((k) => `<th class="num">${esc(cols[k])}</th>`).join('')}<th class="no-print"><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${a.employees.map((e) => `<tr><td>${esc(e.name)}</td><td>${esc(e.nif || '—')}</td><td class="num">${Object.keys(e.months).length}</td>${MAIN.map((k) => `<td class="num">${money(e.total[k])}</td>`).join('')}
-        <td class="no-print" style="white-space:nowrap"><a class="link-btn" href="${api.href('payroll.declaration', { employee_id: e.id, year })}" target="_blank" rel="noopener">Declaração</a> · <button class="link-btn" data-email="${e.id}">Enviar</button></td></tr>`).join('')
+        <td class="no-print nowrap"><a class="link-btn" href="${api.href('payroll.declaration', { employee_id: e.id, year })}" target="_blank" rel="noopener">Declaração</a> · <button class="link-btn" data-email="${e.id}">Enviar</button></td></tr>`).join('')
         || `<tr><td colspan="${MAIN.length + 4}" class="empty">Sem processamentos lançados em ${year}.</td></tr>`}</tbody>
       ${a.employees.length ? `<tfoot><tr class="total"><td>Total</td><td></td><td></td>${MAIN.map((k) => `<td class="num">${money(a.total[k])}</td>`).join('')}<td class="no-print"></td></tr></tfoot>` : ''}</table></div></div>
     <div class="card"><h2>Por mês</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Por mês"><table id="by-month">

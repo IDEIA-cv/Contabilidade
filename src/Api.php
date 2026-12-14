@@ -47,14 +47,14 @@ final class Api
     private const READ = [
         'ping', 'auth.status', 'auth.users', 'auth.log', 'system.check', 'bugs.status', 'companies.list', 'portfolio', 'company.info', 'accounts.list', 'thirdparties.list', 'entries.list', 'entries.get',
         'reports.trial', 'reports.ledger', 'reports.journal', 'reports.balance', 'reports.income', 'vat.settlement',
-        'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms', 'stats.debts',
+        'stats.dashboard', 'stats.ratios', 'stats.costs', 'stats.top', 'stats.open', 'stats.forecast', 'stats.budget', 'stats.custom', 'stats.sales', 'stats.purchases', 'stats.terms', 'stats.debts', 'stats.payroll',
         'chain.verify', 'audit.list', 'activity.list', 'imports.list', 'backup.download', 'saft.export', 'saft.validate', 'import.template', 'attachments.list', 'attachments.download',
         'bank.accounts', 'bank.template', 'bank.statements', 'bank.pending', 'bank.matches', 'bank.report',
         'items.list', 'items.families', 'sales.debtors', 'sales.customer', 'sales.statement', 'party.statement', 'party.statement_print', 'sales.meta', 'sales.list', 'sales.export_zip', 'sales.get', 'sales.print', 'sales.series', 'sales.summary', 'sales.verify',
         'purchases.meta', 'purchases.list', 'purchases.export_zip', 'purchases.get', 'purchases.creditors', 'purchases.schedule', 'purchases.supplier', 'purchases.summary', 'purchases.last_account',
         'assets.meta', 'assets.list', 'assets.get', 'assets.preview', 'inventory.status', 'inventory.preview',
         'efatura.overview', 'efatura.documents', 'efatura.xml', 'efatura.check', 'efatura.doc', 'efatura.codes', 'efatura.conference',
-        'efatura.files', 'efatura.file', 'efatura.received_xml', 'efatura.communication', 'integrity.status', 'integrity.file', 'system.techdoc', 'efatura.manifests',
+        'efatura.files', 'efatura.file', 'efatura.received_xml', 'integrity.status', 'integrity.file', 'system.techdoc',
         'vat.codes', 'fiscal.params', 'fiscal.rules', 'sales.advances', 'irpc.preview', 'payroll.employees', 'payroll.runs', 'payroll.get', 'payroll.payslip',
         'payroll.items', 'payroll.obligations', 'fiscal.published', 'payroll.payslips', 'payroll.transfers', 'payroll.transfers_csv',
         'payroll.simulate', 'payroll.setup', 'calendar.upcoming', 'calendar.holidays', 'payroll.attendance', 'payroll.leave', 'payroll.annual', 'payroll.declaration', 'month.close', 'month.close_year', 'teu.year', 'partners.list', 'partners.related', 'profits.preview', 'contas.get', 'contas.print', 'contas.minutes',
@@ -63,6 +63,23 @@ final class Api
     ];
 
     public static function handle(): void
+    {
+        // uma lista onde se espera texto (pedido feito à mão) dá só um aviso do PHP e o valor "Array": passa a ser recusada
+        // como os outros dados de tipo errado (\TypeError, mais abaixo), em vez de seguir com um valor inventado
+        set_error_handler(static function (int $no, string $msg): bool {
+            if ($msg === 'Array to string conversion') {
+                throw new \TypeError($msg);
+            }
+            return false;
+        }, E_WARNING);
+        try {
+            self::handleRequest();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    private static function handleRequest(): void
     {
         try {
             self::guard();
@@ -119,11 +136,12 @@ final class Api
             Updates::requireFiscalConfirm($action, $db, $in);
             // DL 79/2020, art. 9.º: com a integridade quebrada a empresa fica só de leitura até ao relato técnico do produtor
             Integrity::guard($action, $db, $method);
-            Sales::$issued = [];
+            Sales::takeIssued();
             $result = self::dispatch($action, $db, $in);
-            if ($db && Sales::$issued) {
+            $issued = Sales::takeIssued();
+            if ($db && $issued) {
                 // art. 7.º, n.º 1: documento fiscal emitido vai logo à e-Fatura (sem ligação fica pendente, em contingência)
-                $auto = Efatura::autoSend($db, Sales::$issued);
+                $auto = Efatura::autoSend($db, $issued);
                 if ($auto && is_array($result)) {
                     $result['efatura_auto'] = $auto;
                 }
@@ -293,7 +311,13 @@ final class Api
 
     private static function dispatch(string $action, ?Db $db, array $in): mixed
     {
-        $year = fn() => self::int($in, 'year', (int) ($db?->value('SELECT MAX(year) FROM fiscal_years') ?? date('Y')));
+        $year = static function () use ($in, $db): int {
+            $y = self::int($in, 'year', (int) ($db?->value('SELECT MAX(year) FROM fiscal_years') ?? date('Y')));
+            if ($y < 1900 || $y > 2999) {
+                throw new UserError('Ano inválido.');
+            }
+            return $y;
+        };
         $from = self::month($in, 'from', 1);
         $to = self::month($in, 'to', 12);
         if ($from > $to) {
@@ -316,7 +340,7 @@ final class Api
             case 'bugs.status':
                 return BugCatcher::status();
             case 'bugs.save':
-                return BugCatcher::setEnabled(filter_var($in['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN));
+                return BugCatcher::setEnabled(Input::flag($in['enabled'] ?? null));
             case 'bugs.test':
                 return BugCatcher::test();
 
@@ -363,72 +387,9 @@ final class Api
             case 'portfolio':
                 return Stats::portfolio();
             case 'company.info':
-                Companies::autoBackup(basename($db->path, '.ideia'));
-                if (Regime::isRempe($db) && !Updates::locked()) {
-                    Regime::ensureCodes($db); // empresas REMPE criadas antes da v0.17 ganham o código TEU
-                }
-                return [
-                    'id' => basename($db->path, '.ideia'),
-                    'name' => $db->meta('company_name'),
-                    'nif' => $db->meta('company_nif'),
-                    'address' => $db->meta('company_address'),
-                    'city' => $db->meta('company_city'),
-                    'regime' => Regime::at($db),
-                    'regime_info' => Regime::info($db),
-                    'integrity_locked' => Integrity::locked($db),
-                    'path' => $db->path,
-                    'allow_remote' => (bool) Config::get('allow_remote', false),
-                    'years' => Ledger::fiscalYears($db),
-                    'journals' => Ledger::journals($db),
-                    'vat_codes' => Ledger::vatCodes($db),
-                    'drafts' => (int) $db->value("SELECT COUNT(*) FROM entries WHERE status = 'rascunho'"),
-                    'phone' => $db->meta('company_phone'),
-                    'email' => $db->meta('company_email'),
-                    'bank' => $db->meta('company_bank'),
-                    'sales_footer' => $db->meta('sales_footer'),
-                    'cash_defaults' => Sales::cashDefaults($db),
-                    'cash_accounts' => Sales::treasuryAccounts($db),
-                    'logo' => $db->meta('company_logo'),
-                    'sales_drafts' => (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'rascunho'"),
-                    // v0.16: dados legais e menções obrigatórias (art. 169.º do CSC, art. 15.º do Código Comercial)
-                    'legal' => Company::legal($db),
-                    'legal_forms' => Company::LEGAL_FORMS,
-                    'identity' => Company::identityText($db),
-                    'legal_missing' => Company::missing($db),
-                    'firma_warnings' => Company::firmaWarnings((string) $db->meta('company_name'), (string) ($db->meta('company_legal_form') ?? '')),
-                    'annual_accounts' => Company::annualAccounts($db),
-                ];
+                return Company::info($db);
             case 'company.update':
-                $nif = preg_replace('/\D/', '', (string) ($in['nif'] ?? '')) ?? '';
-                if ($nif !== '' && strlen($nif) !== 9) {
-                    throw new UserError('O NIF deve ter 9 dígitos.');
-                }
-                if (trim((string) ($in['name'] ?? '')) === '') {
-                    throw new UserError('Indique o nome da empresa.');
-                }
-                $warnings = $db->transaction(static function () use ($db, $in, $nif): array {
-                    foreach (['name' => 'company_name', 'address' => 'company_address', 'city' => 'company_city',
-                        'phone' => 'company_phone', 'email' => 'company_email', 'bank' => 'company_bank', 'sales_footer' => 'sales_footer'] as $k => $meta) {
-                        if (isset($in[$k])) {
-                            $db->setMeta($meta, trim((string) $in[$k]));
-                        }
-                    }
-                    foreach (['cash_account_default' => ['sales_cash_account', 'numerário'], 'bank_account_default' => ['sales_bank_account', 'transferências, cartões e cheques']] as $k => [$meta, $what]) {
-                        if (!isset($in[$k])) {
-                            continue;
-                        }
-                        $acc = preg_replace('/\D/', '', (string) $in[$k]) ?? '';
-                        if ($acc !== '' && ($acc[0] !== '1' || !Ledger::isMovementAccount($db, $acc))) {
-                            throw new UserError("A conta {$acc} (por omissão para {$what}) tem de ser uma conta de caixa ou banco de movimento (classe 1).");
-                        }
-                        $db->setMeta($meta, $acc !== '' ? $acc : null);
-                    }
-                    $db->setMeta('company_nif', $nif);
-                    $warnings = Company::saveLegal($db, $in);
-                    $db->audit('empresa.alterada', []);
-                    return $warnings;
-                });
-                return ['ok' => true, 'warnings' => $warnings, 'missing' => Company::missing($db)];
+                return Company::update($db, $in);
 
             case 'regime.change':
                 return Regime::change($db, $in);
@@ -447,21 +408,11 @@ final class Api
                 return Teu::declare($db, (int) ($in['year'] ?? 0), isset($in['date']) ? (string) $in['date'] : null);
 
             case 'company.logo':
-                if (!empty($in['remove']) && $in['remove'] !== 'false') {
-                    $db->setMeta('company_logo', null);
-                    return true;
+                if (Input::flag($in['remove'] ?? null)) {
+                    return Company::setLogo($db, null, '');
                 }
                 [, $name, $content] = self::upload();
-                $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($content) ?: '';
-                if (!in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
-                    throw new UserError('O logótipo tem de ser uma imagem PNG, JPG ou WEBP.');
-                }
-                if (strlen($content) > 300 * 1024) {
-                    throw new UserError('O logótipo tem de ter menos de 300 KB.');
-                }
-                $db->setMeta('company_logo', 'data:' . $mime . ';base64,' . base64_encode($content));
-                $db->audit('empresa.logotipo', ['file' => $name]);
-                return true;
+                return Company::setLogo($db, $content, $name);
 
             // ---------------------------------------------------------------- vendas
             case 'sales.meta':
@@ -665,12 +616,8 @@ final class Api
             case 'efatura.attach_signed':
                 [, $name, $content] = self::upload();
                 return EfaturaFiles::attachSigned($db, self::int($in, 'id', 0), $name, $content);
-            case 'efatura.communication':
-                return Efatura::communication($db);
             case 'efatura.communicated':
                 return Efatura::markCommunicated($db);
-            case 'efatura.manifests':
-                return Efatura::manifests($db);
             case 'sales.manifest':
                 return Sales::recordManifest($db, self::int($in, 'id', 0), (string) ($in['status'] ?? ''), (string) ($in['date'] ?? ''));
             case 'purchases.manifest':
@@ -1018,7 +965,7 @@ final class Api
             case 'fiscal.rules':
                 return ['rules' => FiscalParams::rules($db), 'pending' => FiscalParams::pendingRules($db)];
             case 'fiscal.rule_decide':
-                return FiscalParams::decideRule($db, (string) ($in['id'] ?? ''), !empty($in['accept']) && $in['accept'] !== '0' && $in['accept'] !== 'false');
+                return FiscalParams::decideRule($db, (string) ($in['id'] ?? ''), Input::flag($in['accept'] ?? null));
             case 'fiscal.rule_delete':
                 return FiscalParams::deleteRule($db, self::int($in, 'id', 0));
             case 'vat.change_rate':
@@ -1053,6 +1000,8 @@ final class Api
                 return Stats::openBalances($db, $year(), ($in['kind'] ?? 'C') === 'F' ? 'F' : 'C');
             case 'stats.forecast':
                 return Stats::forecast($db, $year());
+            case 'stats.payroll':
+                return PayrollStats::year($db, $year());
             case 'stats.budget':
                 return Stats::budgetVsActual($db, $year(), isset($in['to']) ? $to : null);
             case 'stats.budget_save':
@@ -1107,7 +1056,7 @@ final class Api
                 return Importer::preview($db, $content) + ['filename' => $name];
             case 'saft.import':
                 [, $name, $content] = self::upload();
-                return Importer::commit($db, $content, ['create_opening' => !empty($in['create_opening']) && $in['create_opening'] !== 'false', 'map' => (array) ($in['map'] ?? [])], $name);
+                return Importer::commit($db, $content, ['create_opening' => Input::flag($in['create_opening'] ?? null), 'map' => (array) ($in['map'] ?? [])], $name);
             case 'import.template':
                 $type = (string) ($in['type'] ?? '');
                 return new Download(Csv::template($type), "modelo_{$type}.csv", 'text/csv; charset=utf-8');
@@ -1131,7 +1080,7 @@ final class Api
                     return ['rows' => [], 'total' => 0, 'limit' => 50, 'offset' => 0];
                 }
                 return Notifications::list($pdo, $scope, [
-                    'unread' => !empty($in['unread']) && $in['unread'] !== '0', 'history' => !empty($in['history']) && $in['history'] !== '0',
+                    'unread' => Input::flag($in['unread'] ?? null), 'history' => Input::flag($in['history'] ?? null),
                     'type' => $in['type'] ?? null, 'from' => $in['from'] ?? null, 'to' => $in['to'] ?? null,
                     'limit' => self::int($in, 'limit', 50), 'offset' => self::int($in, 'offset', 0),
                 ]);
@@ -1158,7 +1107,7 @@ final class Api
                 }
                 return $s;
             case 'updates.check':
-                return Updates::check(!empty($in['force']) && $in['force'] !== '0');
+                return Updates::check(Input::flag($in['force'] ?? null));
             case 'updates.start':
                 return Updates::start(($in['when'] ?? 'agora') === 'ao_fechar' ? 'ao_fechar' : 'agora');
             case 'updates.rollback':

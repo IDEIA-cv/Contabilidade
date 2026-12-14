@@ -101,7 +101,7 @@ final class Stats
                 'em_curso' => 'Estimativa até hoje; pagar até ' . date('d/m/Y', strtotime($q['due'])),
                 default => 'Pagar até ' . date('d/m/Y', strtotime($q['due'])),
             };
-            $kpis = array_values(array_map(static fn($k) => $k['key'] === 'iva' ? $kpi('teu', 'TEU do ' . $q['quarter'] . '.º trimestre', $q['amount'], null, $hint) : $k, $kpis));
+            $kpis = (array_map(static fn($k) => $k['key'] === 'iva' ? $kpi('teu', 'TEU do ' . $q['quarter'] . '.º trimestre', $q['amount'], null, $hint) : $k, $kpis));
         }
         return [
             'year' => $year, 'to' => $to, 'has_previous' => $hasPrev,

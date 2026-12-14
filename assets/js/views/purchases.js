@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
 import { invalidateRefs } from './entries.js';
-import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize, cashSelect, bindCashSelect } from '../util.js';
+import { esc, money, toCents, today, fmtDate, toast, modal, confirmDialog, formData, debounce, pager, bindPager, pageSize, cashSelect, bindCashSelect, bpText } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 import { selHead, selCell, selBox, bindSelection } from '../selection.js';
 
@@ -15,7 +15,7 @@ const STATUS = { rascunho: ['Rascunho', 'warn'], registado: ['Registado', 'good'
 const BUCKETS = [['a_vencer', 'A vencer'], ['d30', '1–30 dias'], ['d60', '31–60 dias'], ['d90', '61–90 dias'], ['mais90', 'Mais de 90 dias']];
 const GROUPS = [['vencidas', 'Já vencidas', 'bad'], ['semana', 'Vencem esta semana', 'warn'], ['mes', 'Vencem nos próximos 30 dias', ''], ['depois', 'Vencem mais tarde', '']];
 
-const pctText = (bp) => (Number(bp) / 100).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + '%';
+const pctText = bpText;
 const qtyText = (milli) => (Number(milli) / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 3 });
 const toMilli = (t) => { const n = Number(String(t ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 1000) : NaN; };
 const toBp = (t) => { const n = Number(String(t ?? '').replace(/[\s%]/g, '').replace(',', '.') || 0); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
@@ -79,7 +79,7 @@ async function renderList({ view, query }) {
         <label>De<input type="date" name="from" value="${esc(f.from)}"></label>
         <label>Até<input type="date" name="to" value="${esc(f.to)}"></label>
       </form>
-      <div class="toolbar" style="margin-top:10px;justify-content:space-between">
+      <div class="toolbar mt-10 justify-between">
         <span class="muted small">${res.total} documento(s)${f.type || f.pay ? ` · compras ${money(res.purchased)} · por pagar ${money(res.open)}` : ''}</span>
         <span class="toolbar">${filtered ? '<button id="clear">Limpar filtros</button>' : ''}<button id="xlsx">Excel</button>${selBox}</span>
       </div>
@@ -200,7 +200,7 @@ async function renderEditor({ view, query }, doc) {
       <p class="small muted">Confira que o total é igual ao da fatura do fornecedor.</p>
     </div>
     <div class="card"><label class="form" style="display:block">Observações<textarea name="notes" id="notes" rows="2" style="width:100%">${esc(d.notes || '')}</textarea></label></div>
-    <div class="toolbar no-print sticky-actions" style="justify-content:flex-end">
+    <div class="toolbar no-print sticky-actions justify-end">
       ${doc ? '<button id="delete" class="danger">Apagar rascunho</button>' : ''}
       <button id="save">Guardar rascunho</button><button class="primary" id="register">Registar</button>
     </div>`;
@@ -376,19 +376,19 @@ async function renderDoc(ctx, id) {
         : `<h2>Linhas</h2><div class="table-wrap"><table><thead><tr><th>Descrição</th><th>Conta</th><th class="num">Qtd.</th><th class="num">Valor</th><th class="num">Desc.</th><th>IVA</th><th class="num">Total s/ IVA</th></tr></thead>
         <tbody>${d.lines.map((l) => `<tr><td>${esc(l.description)}</td><td><span class="mono">${esc(l.account)}</span> <span class="small muted">${esc(l.account_name || '')}</span></td><td class="num">${qtyText(l.qty_milli)}</td>
           <td class="num">${money(l.price_cents)}</td><td class="num">${Number(l.discount_bp) ? pctText(l.discount_bp) : ''}</td><td>${Number(l.vat_rate_bp) ? pctText(l.vat_rate_bp) : 'Isento'}</td><td class="num">${money(l.net_cents)}</td></tr>`).join('')}</tbody></table></div>`}
-      <div class="toolbar" style="justify-content:flex-end"><table class="sales-totals"><tbody>
+      <div class="toolbar justify-end"><table class="sales-totals"><tbody>
         ${d.type === 'PG' ? '' : `<tr><td>Total sem IVA</td><td class="num">${money(d.net_cents)}</td></tr><tr><td>IVA dedutível</td><td class="num">${money(d.vat_cents)}</td></tr>`}
         <tr class="grand"><td>Total</td><td class="num">${money(d.total_cents)} ECV</td></tr></tbody></table></div>
-      ${d.notes ? `<p class="small" style="white-space:pre-wrap"><b>Observações:</b> ${esc(d.notes)}</p>` : ''}
+      ${d.notes ? `<p class="small pre-wrap"><b>Observações:</b> ${esc(d.notes)}</p>` : ''}
     </div>
     ${d.payments.length || d.credits.length ? `<div class="card"><h2>Pagamentos e notas de crédito</h2><ul>
       ${d.payments.map((r) => `<li><a href="#/${cpath('compras/' + r.id)}">${esc(r.doc_no)}</a> · pagamento de ${fmtDate(r.date)} · ${money(r.amount_cents)} ${r.status === 'anulado' ? '<span class="badge bad">Anulado</span>' : ''}</li>`).join('')}
       ${d.credits.map((x) => `<li><a href="#/${cpath('compras/' + x.id)}">${esc(x.supplier_doc || docLabel(x))}</a> · nota de crédito · ${money(x.total_cents)} ${x.status !== 'registado' ? `<span class="badge ${STATUS[x.status][1]}">${STATUS[x.status][0]}</span>` : ''}</li>`).join('')}
     </ul></div>` : ''}
     ${d.iud ? `<div class="card no-print" id="ef-card"><h2>e-Fatura</h2>
-      <dl class="dl"><dt>IUD</dt><dd class="mono" style="word-break:break-all">${esc(d.iud)}</dd></dl>
+      <dl class="dl"><dt>IUD</dt><dd class="mono break-all">${esc(d.iud)}</dd></dl>
       <div class="toolbar"><a class="btn" href="${api.href('efatura.received_xml', { id: d.id })}">Descarregar o XML recebido</a><span class="small muted">guardado tal como veio da e-Fatura (DL 79/2020, art. 10.º)</span></div>
-      ${d.type === 'NF' && d.status === 'registado' && Number(d.vat_cents) > 0 ? `<h3 style="margin-top:12px">Manifestação na Plataforma Eletrónica</h3>
+      ${d.type === 'NF' && d.status === 'registado' && Number(d.vat_cents) > 0 ? `<h3 class="mt-12">Manifestação na Plataforma Eletrónica</h3>
         <p class="small">A empresa tem de se manifestar sobre esta nota de crédito na Plataforma Eletrónica (DL 79/2020, art. 8.º, n.º 2). Depois registe aqui a data.</p>
         ${d.manifest_at ? `<p><span class="badge good">Manifestada em ${fmtDate(d.manifest_at)}</span> <button class="link-btn" id="mf-undo">desfazer</button></p>`
           : `<div class="form" id="mf-form"><label>Data em que se manifestou<input type="date" name="date" value="${today()}"></label></div><div class="toolbar"><button class="primary" id="mf-ok">Registar manifestação</button></div>`}` : ''}</div>` : ''}

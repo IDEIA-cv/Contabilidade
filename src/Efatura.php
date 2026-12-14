@@ -136,13 +136,6 @@ final class Efatura
         return self::UNIT_SHORT[$u] ?? $u;
     }
 
-    public static function unitLabel(?string $unit): string
-    {
-        $c = self::codes();
-        $u = trim((string) $unit);
-        return $c['units_common'][$u] ?? ($u !== '' ? $u : '');
-    }
-
     // ================================================================== configuração
 
     public static function settings(Db $db): array
@@ -175,7 +168,7 @@ final class Efatura
             throw new UserError('O NIF do transmissor tem 9 dígitos.');
         }
         $url = rtrim(trim((string) ($in['mw_url'] ?? '')), '/') ?: self::SETTINGS['efatura_mw_url'];
-        if ($url !== '' && !preg_match('#^https?://[^\s/]+(:\d+)?(/\S*)?$#', $url)) {
+        if (!preg_match('#^https?://[^\s/]+(:\d+)?(/\S*)?$#', $url)) {
             throw new UserError('Endereço do Middleware inválido (ex.: https://localhost:3443).');
         }
         $reason = (string) ($in['contingency_reason'] ?? '4');
@@ -186,7 +179,7 @@ final class Efatura
         if ($since !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $since)) {
             throw new UserError('Data de início inválida.');
         }
-        $enabled = !empty($in['enabled']) && $in['enabled'] !== 'false' && $in['enabled'] !== '0';
+        $enabled = Input::flag($in['enabled'] ?? null);
         if ($enabled && $led === '') {
             throw new UserError('Para ativar a e-Fatura indique o LED registado na Plataforma Eletrónica.');
         }
@@ -197,10 +190,10 @@ final class Efatura
         $db->setMeta('efatura_software_code', $sw);
         $db->setMeta('efatura_transmitter_nif', $tnif);
         $db->setMeta('efatura_mw_url', $url);
-        $db->setMeta('efatura_mw_verify', !empty($in['mw_verify']) && $in['mw_verify'] !== 'false' ? '1' : '0');
+        $db->setMeta('efatura_mw_verify', Input::flag($in['mw_verify'] ?? null) ? '1' : '0');
         $db->setMeta('efatura_contingency_reason', $reason);
         if (array_key_exists('auto_send', $in)) {
-            $db->setMeta('efatura_auto_send', in_array($in['auto_send'], [false, 0, '0', 'false', ''], true) ? '0' : '1');
+            $db->setMeta('efatura_auto_send', Input::flag($in['auto_send']) ? '1' : '0');
         }
         if (array_key_exists('mw_key', $in) && trim((string) $in['mw_key']) !== '') {
             $db->setMeta('efatura_mw_key', trim((string) $in['mw_key']));
@@ -576,7 +569,9 @@ final class Efatura
         $x->writeElement('Version', IDEIA_VERSION);
         $x->endElement();
         if ($mode !== 1) {
-            $reason = (string) ($db->meta('efatura_contingency_reason') ?: '4');
+            // '0' ("Outro motivo") é um motivo válido: não pode cair no valor por omissão
+            $reason = (string) ($db->meta('efatura_contingency_reason') ?? '');
+            $reason = isset(self::CONTINGENCY_REASONS[$reason]) ? $reason : '4';
             $x->startElement('Contingency');
             $x->writeElement('LedCode', (string) (int) $db->meta('efatura_led'));
             $x->writeElement('IssueDate', $d['date']);

@@ -46,7 +46,7 @@ function importDialog(account, done) {
       <div class="form"><label class="wide">Ficheiro<input type="file" id="bank-file" accept=".csv,.txt"></label>
         <label>Saldo inicial do extrato (opcional)<input name="opening" placeholder="Deduzido da coluna Saldo"></label>
         <label>Modelo<a class="btn" href="${api.href('bank.template')}">Descarregar modelo</a></label></div>
-      <div id="bank-prev" style="margin-top:12px"></div>`,
+      <div id="bank-prev" class="mt-12"></div>`,
     actions: [{ label: 'Cancelar' }, {
       label: 'Importar', primary: true,
       onClick: async (el) => {
@@ -96,7 +96,7 @@ async function pendentes(el, account, query, link) {
     return;
   }
   el.innerHTML = `${summaryCards(p.summary)}
-    <div class="toolbar" style="margin-bottom:12px"><label>Reconciliar desde<input type="date" id="start" value="${esc(p.start)}"></label>
+    <div class="toolbar mb-12"><label>Reconciliar desde<input type="date" id="start" value="${esc(p.start)}"></label>
       <span class="muted small">Os movimentos contabilísticos anteriores consideram-se incluídos no saldo inicial do extrato.</span></div>
     <div class="grid cols-2">
       <div class="card"><h2>Extrato do banco <span class="muted small">${p.bank.length} por conciliar</span></h2><div class="table-wrap"><table id="tb-bank">
@@ -187,7 +187,7 @@ async function mapa(el, account, query, link) {
   const r = await api.get('bank.report', { account, date: query.date || '' });
   const date = r.date;
   const rowsOf = (list, label) => list.map((x) => `<tr><td class="indent-1">${fmtDate(x.date)} · ${esc(x.description)}${x.journal ? ` (${esc(x.journal)} ${x.number})` : ''}</td><td class="num">${money(x.amount_cents)}</td></tr>`).join('') || `<tr><td class="indent-1 muted">${label}</td><td></td></tr>`;
-  el.innerHTML = `<div class="toolbar no-print" style="margin-bottom:12px"><label>Data<input type="date" id="d" value="${esc(date)}"></label>
+  el.innerHTML = `<div class="toolbar no-print mb-12"><label>Data<input type="date" id="d" value="${esc(date)}"></label>
       <button id="xlsx">Exportar Excel</button><button data-print>Imprimir / PDF</button></div>
     <div class="print-head"><b>${esc(state.info.name)}</b> · NIF ${esc(state.info.nif || '')} · Reconciliação bancária · ${esc(r.account)} ${esc(r.account_name)} · ${fmtDate(date)}</div>
     <div class="card"><h2>Mapa de reconciliação · ${esc(r.account)} ${esc(r.account_name)} em ${fmtDate(date)}</h2><table id="map"><tbody>
@@ -204,7 +204,7 @@ async function mapa(el, account, query, link) {
       <tr class="total"><td>Saldo contabilístico da conta ${esc(r.account)}</td><td class="num">${money(r.book_balance)}</td></tr>
       <tr class="total"><td>Diferença por explicar</td><td class="num ${r.difference ? 'neg' : ''}">${r.difference === null ? '—' : money(r.difference)}</td></tr>
     </tbody></table>
-    ${r.bank_balance === null ? '<div class="alert warn" style="margin-top:12px">O extrato não tem coluna de saldo nem saldo inicial indicado: importe-o de novo com o saldo inicial para obter o mapa completo.</div>' : ''}</div>`;
+    ${r.bank_balance === null ? '<div class="alert warn mt-12">O extrato não tem coluna de saldo nem saldo inicial indicado: importe-o de novo com o saldo inicial para obter o mapa completo.</div>' : ''}</div>`;
   el.querySelector('#d').onchange = (e) => go(link({ date: e.target.value }));
   el.querySelector('#xlsx').onclick = () => tableToXlsx(el.querySelector('#map'), `reconciliacao_${account}_${date}.xlsx`, { sheet: 'Reconciliação', title: `${state.info.name} · Reconciliação bancária ${account} · ${date}` });
 }

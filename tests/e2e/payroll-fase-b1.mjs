@@ -93,7 +93,7 @@ await goto(`${c}/calendario`, '.content h1');
 await page.click('a[href*="calendario/feriados"]');
 await page.waitForSelector('#hol');
 await page.selectOption('#year', '2025');
-await page.waitForFunction(() => document.querySelector('.card h2')?.textContent.includes('2025'));
+await page.waitForFunction(() => document.querySelector('.card:not(.help-panel) h2')?.textContent.includes('2025'));
 await page.waitForLoadState('networkidle');
 check((await text('#hol')).includes('25/12/2025') && (await text('#hol')).includes('Dia de Natal'), 'Natal de 2025 na lista');
 check((await text('#hol')).includes('18/04/2025'), 'Sexta-feira Santa de 2025 (Páscoa a 20/04)');

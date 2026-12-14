@@ -4,9 +4,9 @@ import { esc, formData, money } from './util.js';
 /** Editor da tabela de retenção de IRPS: escalões (até, taxa, parcela a abater) e mínimo de retenção. */
 export function irpsTableEditor(k, p) {
   const b = p.value?.brackets || [];
-  const row = (x = {}, n) => `<tr data-irps-row><td><input data-f="upto" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: até" placeholder="${n === 2 ? 'sem limite' : ''}" value="${x.upto_cents ? money(x.upto_cents) : ''}"></td>
-    <td><input data-f="rate" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: taxa %" value="${x.rate_bp !== undefined ? String(x.rate_bp / 100).replace('.', ',') : ''}"></td>
-    <td><input data-f="deduct" class="num" style="width:100%;box-sizing:border-box" inputmode="decimal" aria-label="Escalão ${n + 1}: parcela a abater" value="${x.deduct_cents !== undefined ? money(x.deduct_cents) : ''}"></td></tr>`;
+  const row = (x = {}, n) => `<tr data-irps-row><td><input data-f="upto" class="num w-full" inputmode="decimal" aria-label="Escalão ${n + 1}: até" placeholder="${n === 2 ? 'sem limite' : ''}" value="${x.upto_cents ? money(x.upto_cents) : ''}"></td>
+    <td><input data-f="rate" class="num w-full" inputmode="decimal" aria-label="Escalão ${n + 1}: taxa %" value="${x.rate_bp !== undefined ? String(x.rate_bp / 100).replace('.', ',') : ''}"></td>
+    <td><input data-f="deduct" class="num w-full" inputmode="decimal" aria-label="Escalão ${n + 1}: parcela a abater" value="${x.deduct_cents !== undefined ? money(x.deduct_cents) : ''}"></td></tr>`;
   const n = Math.max(3, b.length);
   return `<div class="wide" data-table="${k}"><span>${esc(p.label)}</span>
     <table style="width:100%;table-layout:fixed"><thead><tr><th class="num">Rendimento mensal até</th><th class="num">Taxa (%)</th><th class="num">Parcela a abater</th></tr></thead>
