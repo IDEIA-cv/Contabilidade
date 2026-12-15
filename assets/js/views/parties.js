@@ -8,7 +8,7 @@ const KINDS = { C: 'Cliente', F: 'Fornecedor', A: 'Cliente e fornecedor', O: 'Ou
 
 export async function render({ view }) {
   setCrumbs('Clientes e fornecedores');
-  let rows = await api.get('thirdparties.list');
+  let [rows, dprTypes] = await Promise.all([api.get('thirdparties.list'), api.get('thirdparties.dpr_types').catch(() => ({}))]);
   view.innerHTML = `
     <div class="page-head"><div><h1>Clientes e fornecedores</h1><p class="muted">O NIF é validado (9 dígitos para Cabo Verde) e usado no IVA, no SAF-T e na e-Fatura.</p></div>
       <div class="toolbar"><label>Pesquisar<input id="q" placeholder="Nome ou NIF"></label>
@@ -33,9 +33,7 @@ export async function render({ view }) {
       || '<tr><td colspan="6" class="empty">Nenhum terceiro.</td></tr>';
     view.querySelectorAll('tr[data-id]').forEach((tr) => { tr.onclick = (e) => { if (!e.target.closest('[data-ficha]')) edit(rows.find((r) => String(r.id) === tr.dataset.id)); }; });
   };
-  let dprTypes = null;
-  const edit = async (r = {}) => {
-    dprTypes ??= await api.get('thirdparties.dpr_types').catch(() => ({}));
+  const edit = (r = {}) => {
     modal({
       title: r.id ? `Editar ${r.name}` : 'Novo terceiro',
       body: `<div class="form">
