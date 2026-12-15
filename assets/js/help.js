@@ -189,7 +189,7 @@ export const HELP = {
       'Férias: em "Férias e 13.º mês" marque as férias de cada um e veja o saldo e o mapa do ano. Numa empresa que já existia, comece pelo "Saldo inicial" de cada trabalhador (ou importe-o com "Importar").',
       'Em dezembro (se a empresa paga o 13.º mês) e no mês em que alguém sai, use "Propor 13.º mês" e "Propor férias da saída" no processamento em rascunho.',
       'No fim do ano: o "Mapa anual" junta os rendimentos e retenções de cada trabalhador, confere-os com a contabilidade e dá a declaração de cada um para imprimir ou enviar.',
-      'Todos os meses, depois de lançar: em "DPR (XML)" exporte a Declaração Periódica de Rendimentos (folha de rosto e anexo de salários) e carregue os dois ficheiros no Porton di Nos Ilha. Precisa da repartição de finanças nos dados da empresa e do NIF de cada trabalhador.',
+      'Todos os meses, depois de lançar: em "DPR (XML)" exporte a Declaração Periódica de Rendimentos (folha de rosto, anexo de salários e, quando houver retenções, anexos de fornecedores e de clientes) e carregue o ZIP no Porton di Nos Ilha até ao dia 15. Precisa da repartição de finanças nos dados da empresa e do NIF de cada trabalhador.',
     ],
     terms: [
       ['Tabela de retenção', 'Fórmula do IRPS para trabalho dependente: taxa × rendimento mensal − parcela a abater, por escalão.'],
@@ -502,16 +502,18 @@ export const HELP = {
   },
   'pessoal/dpr': {
     title: 'DPR em XML',
-    what: 'Prepara a Declaração Periódica de Rendimentos do mês a partir do processamento lançado: a folha de rosto e o anexo de salários, em XML, para carregar no portal das Finanças.',
+    what: 'Prepara a Declaração Periódica de Rendimentos do mês: a folha de rosto, o anexo de salários (do processamento lançado), o anexo de fornecedores (retenções que fez nos pagamentos de Compras) e o anexo de clientes (retenções que os clientes lhe fizeram nos recebimentos), em XML, para carregar no portal das Finanças.',
     steps: [
-      'Lance primeiro o processamento de salários do mês.',
-      'Escolha o mês. O ecrã mostra uma linha por trabalhador (e uma por cada subsídio com retenção autónoma) e o total.',
+      'Lance primeiro o processamento de salários do mês (se tiver trabalhadores).',
+      'Escolha o mês. O ecrã mostra uma linha por trabalhador (e uma por cada subsídio com retenção autónoma), uma linha por pagamento a fornecedor ou recebimento de cliente com retenção, e os totais G1 a G7.',
+      'Nos anexos de fornecedores e de clientes, escolha a tipologia de cada linha que diga "por indicar" (ex.: B.1 profissional liberal, C.1 renda). Para não repetir, indique-a na ficha do fornecedor.',
       'Corrija o que aparecer em "Antes de exportar": NIF da empresa ou de um trabalhador inválido (a ligação abre a ficha), repartição de finanças em falta.',
       'Carregue em "Exportar": o programa valida os ficheiros e guarda-os no histórico. Carregue o ZIP no portal.',
       'Se já entregou o mês e precisa de corrigir, exporte outra vez como substituição.',
     ],
     terms: [
-      ['DPR', 'Declaração mensal das remunerações pagas e do IRPS retido, entregue às Finanças até ao dia 15 do mês seguinte.'],
+      ['DPR', 'Declaração mensal das retenções na fonte (salários, fornecedores e clientes), entregue às Finanças até ao dia 15 do mês seguinte. Aparece no Calendário e nas obrigações do dia 15 até ser exportada.'],
+      ['Tipologia', 'Categoria do rendimento de cada retenção a terceiros: B rendimentos profissionais e empresariais, C rendas, D capitais, E ganhos patrimoniais. B.3 e C.3 (TEU) vão para o G7.'],
       ['Retenção autónoma', 'Subsídio de Natal, prémio e subsídio de férias pagos no mesmo mês têm o IRPS calculado em separado e linha própria na DPR.'],
       ['Substituição', 'Nova entrega do mesmo mês, que substitui a anterior quando é preciso corrigir.'],
     ],

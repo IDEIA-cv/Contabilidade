@@ -1187,6 +1187,10 @@ final class Payroll
             $out[$k] = ['kind' => $k, 'label' => $label, 'amount' => $amount, 'due' => $due, 'status' => $status, 'entry' => $entry,
                 'late' => $entry !== null && $entry['date'] > $due];
         }
+        // v0.29: a DPR do mês (declaração, não pagamento): por exportar / exportada, com o mesmo prazo do IRPS
+        $d = Dpr::monthStatus($db, (int) $r['year'], (int) $r['month'], $today, $out['irps']['due']);
+        $out['dpr'] = ['kind' => 'dpr', 'label' => 'DPR (declaração de rendimentos e retenções)', 'amount' => null, 'due' => $d['due'],
+            'status' => $r['status'] !== 'lancado' ? 'rascunho' : $d['status'], 'entry' => null, 'late' => $d['late'], 'exported_at' => $d['exported_at']];
         return $out;
     }
 
@@ -1197,14 +1201,14 @@ final class Payroll
         foreach ($db->all("SELECT id FROM payroll_runs WHERE status = 'lancado'" . ($year ? ' AND year = ?' : '') . ' ORDER BY year, month', $year ? [$year] : []) as $x) {
             $r = self::get($db, (int) $x['id']);
             foreach ($r['obligations'] as $o) {
-                if ($o['status'] === 'sem_valor') {
+                if ($o['status'] === 'sem_valor' || $o['status'] === 'rascunho') {
                     continue;
                 }
                 $rows[] = $o + ['run_id' => (int) $r['id'], 'year' => (int) $r['year'], 'month' => (int) $r['month']];
             }
         }
-        $order = ['atraso' => 0, 'por_pagar' => 1, 'pago' => 2];
-        $kindOrder = ['salarios' => 0, 'inps' => 1, 'irps' => 2];
+        $order = ['atraso' => 0, 'por_pagar' => 1, 'por_exportar' => 1, 'pago' => 2, 'exportada' => 2];
+        $kindOrder = ['salarios' => 0, 'inps' => 1, 'irps' => 2, 'dpr' => 3];
         usort($rows, static fn($a, $b) => [$order[$a['status']] ?? 3, $a['due'], $kindOrder[$a['kind']] ?? 3] <=> [$order[$b['status']] ?? 3, $b['due'], $kindOrder[$b['kind']] ?? 3]);
         return $rows;
     }

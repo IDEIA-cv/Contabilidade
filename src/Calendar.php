@@ -10,6 +10,8 @@ namespace Ideia;
  * - Pessoal (só para quem tem acesso): salários por pagar até ao último dia útil do mês (art. 200.º do Código Laboral),
  *   INPS e IRPS do mês até ao dia 15 do mês seguinte, e o processamento do mês ainda não criado ou não lançado
  *   (a partir do dia 25, e o do mês anterior).
+ * - DPR (v0.29): cada mês com salários lançados ou retenções a fornecedores/clientes e ainda sem exportação, até ao dia 15
+ *   do mês seguinte (Dpr::calendarItems; só para quem tem acesso ao Pessoal, onde a DPR se exporta).
  * - IVA: meses já terminados com movimento nas contas de IVA (243…) e ainda sem apuramento. O prazo de entrega não está
  *   confirmado, por isso aparece sem data-limite.
  * - Contas anuais (v0.16): aprovar as contas do exercício anterior até 31/03 (art. 56.º do Código Comercial; arts. 71.º,
@@ -40,7 +42,8 @@ final class Calendar
         $status = static fn(?string $due) => $due === null ? 'sem_prazo' : ($due < $today ? 'atraso' : ($due <= $soon ? 'proximo' : 'futuro'));
         if ($payroll) {
             foreach (Payroll::obligations($db) as $o) {
-                if (!in_array($o['status'], ['atraso', 'por_pagar'], true) || ($o['due'] > $until)) {
+                // a DPR sai de Dpr::calendarItems (também os meses sem salários, só com retenções a fornecedores)
+                if ($o['kind'] === 'dpr' || !in_array($o['status'], ['atraso', 'por_pagar'], true) || ($o['due'] > $until)) {
                     continue;
                 }
                 $period = sprintf('%02d/%d', $o['month'], $o['year']);
@@ -49,6 +52,7 @@ final class Calendar
                     'link' => 'pessoal/processamento/' . $o['run_id'], 'run_id' => (int) $o['run_id']];
             }
             $items = array_merge($items, self::missingRuns($db, $today, $status));
+            $items = array_merge($items, Dpr::calendarItems($db, $today, $until, $status));
         }
         $items = array_merge($items, self::vatPending($db, $today));
         $items = array_merge($items, self::annualAccounts($db, $today, $until, $status));

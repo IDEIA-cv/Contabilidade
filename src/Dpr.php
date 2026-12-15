@@ -11,7 +11,10 @@ namespace Ideia;
  * - uma linha por trabalhador com o salário do mês (base, acessórios, isentos, tributável, IRPS, INPS e outras retenções);
  * - linhas próprias aaaa-13 (Natal), aaaa-14 (prémio de produtividade) e aaaa-15 (férias), com a retenção autónoma de cada um;
  * - valores em escudos inteiros (arredondamento comum: 0,5 para cima), sem negativos; totais a partir das linhas já arredondadas;
- * - G1 = total retido da categoria A; G2 a G7 ficam a 0 (os anexos de fornecedores e clientes ainda não são gerados).
+ * - G1 = total retido da categoria A.
+ * Desde a v0.29 (fase 2) gera também o anexo de fornecedores (dpr_for.xml: retenções feitas nos pagamentos de Compras, que
+ * dão G2 a G7) e o anexo de clientes (dpr_cli.xml: retenções feitas pelos clientes nos recebimentos de Vendas, que não
+ * entram no total a pagar), cada um só quando há linhas. A DPR de um mês sem salários também se gera.
  * Cada exportação fica guardada (dpr_declarations) tal como foi gerada.
  *
  * Por confirmar: XSD oficiais (nosiapps.gov.cv/grexsd/2015/dpr/), pagamentos fracionados dos subsídios (a coluna "base"
@@ -26,6 +29,36 @@ final class Dpr
         '224' => 'Santa Catarina', '225' => 'Santa Cruz', '226' => 'Tarrafal', '232' => 'São Filipe', '233' => 'Mosteiros',
         '240' => 'Grandes Contribuintes',
     ];
+
+    /**
+     * Tipologias dos anexos de fornecedores e de clientes (categorias B a E), com a taxa de referência da matriz da FAQ da
+     * DPR v6 (DNRE, valores de 2015: confirmar as taxas em vigor) e o grupo da folha de rosto (G2 a G7). Nas categorias C
+     * segue-se a matriz da FAQ (C.4 pessoa coletiva, C.5 não residente, C.6 retenção especial); a especificação V07 só
+     * lista C.1 a C.5. O grupo D de pessoas coletivas (G5) é escolhido pelo NIF do beneficiário (ver groupOf()).
+     */
+    public const THIRD_TYPES = [
+        'B.1' => ['label' => 'B.1 · Rend. empresariais/profissionais: pessoa singular sem contabilidade organizada', 'rate' => '20'],
+        'B.2' => ['label' => 'B.2 · Rend. empresariais/profissionais: pessoa singular com contabilidade organizada', 'rate' => '20'],
+        'B.3' => ['label' => 'B.3 · Rend. empresariais/profissionais: contribuinte no TEU (REMPE)', 'rate' => '2,8; 3,2; 4'],
+        'B.4' => ['label' => 'B.4 · Rend. empresariais/profissionais: pessoa coletiva', 'rate' => '0'],
+        'B.5' => ['label' => 'B.5 · Rend. empresariais/profissionais: não residente', 'rate' => '20'],
+        'B.6' => ['label' => 'B.6 · Rend. empresariais/profissionais: retenção especial', 'rate' => '0 a 100'],
+        'C.1' => ['label' => 'C.1 · Rendas: pessoa singular sem contabilidade organizada', 'rate' => '20'],
+        'C.2' => ['label' => 'C.2 · Rendas: pessoa singular com contabilidade organizada', 'rate' => '20'],
+        'C.3' => ['label' => 'C.3 · Rendas: contribuinte no TEU (REMPE)', 'rate' => '2,8; 3,2; 4'],
+        'C.4' => ['label' => 'C.4 · Rendas: pessoa coletiva', 'rate' => '0'],
+        'C.5' => ['label' => 'C.5 · Rendas: não residente', 'rate' => '20'],
+        'C.6' => ['label' => 'C.6 · Rendas: retenção especial', 'rate' => '0 a 100'],
+        'D.1' => ['label' => 'D.1 · Rendimentos de capitais (art. 14.º, n.º 2, do CIRPS)', 'rate' => '20'],
+        'D.2' => ['label' => 'D.2 · Rendimentos de capitais (art. 14.º, n.º 2, f) e j), do CIRPS)', 'rate' => '10'],
+        'D.3' => ['label' => 'D.3 · Rendimentos de capitais: retenção especial', 'rate' => '0 a 100'],
+        'E.1' => ['label' => 'E.1 · Ganhos patrimoniais (taxa de 20 %)', 'rate' => '20'],
+        'E.2' => ['label' => 'E.2 · Ganhos patrimoniais (taxa de 1 %)', 'rate' => '1'],
+        'E.3' => ['label' => 'E.3 · Ganhos patrimoniais: retenção especial', 'rate' => '0 a 100'],
+    ];
+
+    /** Grupos da folha de rosto (G1 a G7). */
+    public const GROUPS = [1 => 'Categoria A (salários)', 2 => 'Categoria B', 3 => 'Categoria C', 4 => 'Categoria D', 5 => 'Categoria D (pessoas coletivas)', 6 => 'Categoria E', 7 => 'TEU'];
 
     /** Tipos de entrega (atributo dec). */
     public const DEC = [1 => 'No prazo', 2 => 'Fora do prazo', 4 => 'Substituição'];
@@ -73,8 +106,13 @@ final class Dpr
         $run = $db->one('SELECT * FROM payroll_runs WHERE year = ? AND month = ?', [$year, $month]);
         $lines = [];
         $missingNif = [];
+        $first = sprintf('%04d-%02d-01', $year, $month);
+        $last = date('Y-m-t', strtotime($first));
+        $staff = (bool) $db->value('SELECT 1 FROM employees WHERE (start_date IS NULL OR start_date <= ?) AND (end_date IS NULL OR end_date >= ?) AND active = 1', [$last, $first]);
         if (!$run) {
-            $errors[] = sprintf('Não há processamento de salários de %02d/%d.', $month, $year);
+            if ($staff) {
+                $errors[] = sprintf('Não há processamento de salários de %02d/%d: crie-o e lance-o em Pessoal antes de exportar a DPR.', $month, $year);
+            }
         } elseif ($run['status'] !== 'lancado') {
             $errors[] = sprintf('O processamento de %02d/%d ainda está em rascunho: lance-o antes de exportar a DPR.', $month, $year);
         } else {
@@ -82,26 +120,35 @@ final class Dpr
             $errors = array_merge($errors, $lineErrors);
             $warnings = array_merge($warnings, $lineWarnings);
         }
-        // retenções feitas a fornecedores e sofridas de clientes no mês: pertencem a anexos que ainda não são gerados
+        // v0.29: anexos de fornecedores (retenções que a empresa fez nos pagamentos) e de clientes (retenções que os clientes
+        // lhe fizeram nos recebimentos), pela data do pagamento ou recebimento (FAQ da DPR)
         $ym = sprintf('%04d-%02d', $year, $month);
-        $supplier = (int) $db->value("SELECT COUNT(*) FROM purchase_docs WHERE status = 'registado' AND withholding_cents > 0 AND type IN ('PG','FP') AND substr(date, 1, 7) = ?", [$ym]);
-        if ($supplier) {
-            $warnings[] = "Há {$supplier} pagamento(s) a fornecedores com retenção na fonte neste mês. A DPR também precisa do anexo de fornecedores, que o programa ainda não gera: preencha-o no portal e some o valor à folha de rosto.";
+        [$forLines, $forWarnings] = self::purchaseLines($db, $ym);
+        [$cliLines, $cliWarnings] = self::salesLines($db, $ym);
+        $warnings = array_merge($warnings, $forWarnings, $cliWarnings);
+        $unclassified = count(array_filter($forLines, static fn($l) => $l['tipologia'] === null)) + count(array_filter($cliLines, static fn($l) => $l['tipologia'] === null));
+        if ($unclassified) {
+            $errors[] = "Falta a tipologia (categoria de rendimento) de {$unclassified} linha(s) dos anexos de fornecedores ou de clientes: escolha-a nas tabelas abaixo.";
         }
-        $customer = (int) $db->value("SELECT COUNT(*) FROM sales_docs WHERE status = 'emitido' AND withholding_cents > 0 AND type IN ('RC','FR') AND substr(date, 1, 7) = ?", [$ym]);
-        if ($customer) {
-            $warnings[] = "Há {$customer} recebimento(s) de clientes com retenção na fonte neste mês: declare-os no anexo de clientes no portal (o programa ainda não o gera).";
+        if (!$run && !$staff && !$forLines && !$cliLines) {
+            $errors[] = sprintf('Não há processamento de salários lançado nem pagamentos ou recebimentos com retenção na fonte em %02d/%d: não há DPR a entregar.', $month, $year);
         }
         // REMPE: a DPR continua (IRPS e INPS do trabalhador; o INPS da entidade está no TEU). A Portaria 6/2015, art. 2.º,
         // obriga à entrega eletrónica as pequenas empresas do REMPE; as micro não são referidas.
         $periodEnd0 = date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
         $regime = Regime::entryAt($db, $periodEnd0);
-        if ($regime['regime'] === Regime::REMPE) {
+        if ($lines && $regime['regime'] === Regime::REMPE) {
             $warnings[] = $regime['category'] === 'micro'
                 ? 'Empresa no REMPE (micro): a DPR declara o IRPS e o INPS do trabalhador (o da entidade está incluído no TEU). A Portaria n.º 6/2015 só obriga à entrega eletrónica as pequenas empresas do REMPE; confirme com a repartição se a micro pode entregar em papel.'
                 : 'Empresa no REMPE: a DPR declara o IRPS e o INPS do trabalhador; o INPS da entidade está incluído no TEU e não entra aqui.';
         }
         $totals = self::totals($lines);
+        $groups = [1 => $totals['ir_teu'], 2 => 0, 3 => 0, 4 => 0, 5 => 0, 6 => 0, 7 => 0];
+        foreach ($forLines as $l) {
+            if ($l['grupo'] !== null) {
+                $groups[$l['grupo']] += self::sign($l) * $l['ir_teu'];
+            }
+        }
         if ($run && $lines) {
             $posted = self::escudos((int) $db->value('SELECT COALESCE(SUM(irps_cents), 0) FROM payroll_lines WHERE run_id = ?', [(int) $run['id']]));
             if ($posted !== $totals['ir_teu']) {
@@ -110,13 +157,18 @@ final class Dpr
             }
         }
         $due = ($run['irps_due_date'] ?? null) ?: Payroll::dueDate($year, $month, $db);
-        $history = $db->all('SELECT id, dec, issued_on, g1, total, lines, notes, created_at, created_by FROM dpr_declarations WHERE year = ? AND month = ? ORDER BY id DESC', [$year, $month]);
-        $periodEnd = date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
+        $history = $db->all('SELECT id, dec, issued_on, g1, g2, g3, g4, g5, g6, g7, total, lines, for_lines, cli_lines, cli_total, notes, created_at, created_by,
+            xml_sal <> \'\' AS has_sal, xml_for IS NOT NULL AS has_for, xml_cli IS NOT NULL AS has_cli FROM dpr_declarations WHERE year = ? AND month = ? ORDER BY id DESC', [$year, $month]);
+        $periodEnd = $last;
         return [
             'year' => $year, 'month' => $month, 'period' => sprintf('%02d', $month),
             'company' => ['nif' => $nif, 'name' => (string) $db->meta('company_name'), 'tax_office' => $office ?: null, 'tax_office_name' => self::TAX_OFFICES[$office] ?? null],
             'run_id' => $run ? (int) $run['id'] : null,
-            'lines' => $lines, 'totals' => $totals, 'g1' => $totals['ir_teu'], 'total' => $totals['ir_teu'],
+            'lines' => $lines, 'totals' => $totals, 'g1' => $groups[1], 'groups' => $groups, 'total' => array_sum($groups),
+            'suppliers' => ['lines' => $forLines, 'totals' => self::thirdTotals($forLines)],
+            'customers' => ['lines' => $cliLines, 'totals' => self::thirdTotals($cliLines)],
+            'cli_default' => $db->meta('company_dpr_cli_type'),
+            'types' => self::THIRD_TYPES,
             'errors' => $errors, 'warnings' => $warnings,
             'missing_nif' => $missingNif, // [{id, name}] para abrir a ficha de cada um
             'due_date' => $due, 'period_end' => $periodEnd,
@@ -124,6 +176,68 @@ final class Dpr
             'issued_on' => $today > $periodEnd ? $today : date('Y-m-d', strtotime($periodEnd . ' +1 day')),
             'history' => $history,
         ];
+    }
+
+    /**
+     * Estado da DPR de um mês para as obrigações do dia 15: exportada (com a data da primeira exportação e se foi depois
+     * do prazo), em atraso ou por exportar. O prazo é o do IRPS do mês (dia 15 do mês seguinte, ou o dia útil seguinte).
+     * @return array{status:string, due:string, exported_at:?string, late:bool, id:?int}
+     */
+    public static function monthStatus(Db $db, int $year, int $month, ?string $today = null, ?string $due = null): array
+    {
+        $today ??= date('Y-m-d');
+        $due ??= Payroll::dueDate($year, $month, $db);
+        $first = $db->one('SELECT id, created_at FROM dpr_declarations WHERE year = ? AND month = ? ORDER BY id LIMIT 1', [$year, $month]);
+        if ($first) {
+            return ['status' => 'exportada', 'due' => $due, 'exported_at' => (string) $first['created_at'], 'late' => substr((string) $first['created_at'], 0, 10) > $due, 'id' => (int) $first['id']];
+        }
+        return ['status' => $today > $due ? 'atraso' : 'por_exportar', 'due' => $due, 'exported_at' => null, 'late' => false, 'id' => null];
+    }
+
+    /**
+     * Há alguma coisa a declarar na DPR do mês? Processamento de salários lançado, ou pagamentos a fornecedores e recebimentos
+     * de clientes com retenção (ou com tipologia indicada à taxa 0). Conta rápida para o calendário; a pré-visualização é que
+     * decide as linhas.
+     */
+    public static function hasContent(Db $db, int $year, int $month): bool
+    {
+        $ym = sprintf('%04d-%02d', $year, $month);
+        return (bool) $db->value("SELECT 1 FROM payroll_runs WHERE year = ? AND month = ? AND status = 'lancado'", [$year, $month])
+            || (bool) $db->value("SELECT 1 FROM purchase_docs d WHERE d.status = 'registado' AND substr(d.date, 1, 7) = ? AND (
+                    (d.type = 'FP' AND (d.withholding_cents > 0 OR d.dpr_type IS NOT NULL))
+                    OR (d.type = 'PG' AND EXISTS (SELECT 1 FROM purchase_settlements s JOIN purchase_docs f ON f.id = s.invoice_id
+                        WHERE s.payment_id = d.id AND (f.withholding_cents > 0 OR f.dpr_type IS NOT NULL))))", [$ym])
+            || (bool) $db->value("SELECT 1 FROM sales_docs d WHERE d.status = 'emitido' AND substr(d.date, 1, 7) = ? AND (
+                    (d.type IN ('FR','TV') AND (d.withholding_cents > 0 OR d.dpr_type IS NOT NULL))
+                    OR (d.type = 'RC' AND EXISTS (SELECT 1 FROM sales_settlements s JOIN sales_docs f ON f.id = s.invoice_id
+                        WHERE s.receipt_id = d.id AND (f.withholding_cents > 0 OR f.dpr_type IS NOT NULL))))", [$ym]);
+    }
+
+    /**
+     * DPR por exportar para o Calendário: meses com alguma coisa a declarar e sem exportação, desde que a aplicação passou a
+     * acompanhar a DPR (meta dpr_calendar_since, posta na migração v26: os meses anteriores podem ter sido entregues no
+     * portal à mão) e nunca mais de 12 meses para trás. O mês corrente só entra quando o processamento já está lançado.
+     */
+    public static function calendarItems(Db $db, string $today, string $until, callable $status): array
+    {
+        $out = [];
+        $t = strtotime(substr($today, 0, 7) . '-01');
+        $from = max((string) ($db->meta('dpr_calendar_since') ?? ''), date('Y-m', strtotime('-12 months', $t)), '2015-01');
+        for ($m = strtotime($from . '-01'); $m <= $t; $m = strtotime('+1 month', $m)) {
+            [$y, $mo] = [(int) date('Y', $m), (int) date('n', $m)];
+            $current = $m === $t;
+            if ($current ? !$db->value("SELECT 1 FROM payroll_runs WHERE year = ? AND month = ? AND status = 'lancado'", [$y, $mo]) : !self::hasContent($db, $y, $mo)) {
+                continue;
+            }
+            $s = self::monthStatus($db, $y, $mo, $today);
+            if ($s['status'] === 'exportada' || $s['due'] > $until) {
+                continue;
+            }
+            $period = sprintf('%02d/%d', $mo, $y);
+            $out[] = ['kind' => 'dpr', 'group' => 'pessoal', 'label' => "DPR de {$period}: exportar o XML e entregar no Porton di Nos Ilha", 'period' => $period,
+                'amount' => null, 'due' => $s['due'], 'status' => $status($s['due']), 'link' => sprintf('pessoal/dpr?ano=%d&mes=%d', $y, $mo), 'run_id' => null];
+        }
+        return $out;
     }
 
     /**
@@ -229,6 +343,324 @@ final class Dpr
         return json_decode((string) $calc['separate_detail'], true) ?: [];
     }
 
+    /**
+     * Anexo de fornecedores de um mês: retenções feitas pela empresa nos pagamentos (PG) de faturas de fornecedor (FC) e nas
+     * faturas-recibo / despesas pagas no ato (FP). Pela FAQ da DPR, a data e o valor são os do pagamento e a base é sem IVA:
+     * cada pagamento entra com a parte paga do valor sem IVA das linhas com retenção, uma linha por taxa. Entra também, à
+     * taxa 0, a fatura sem retenção a que se indicou expressamente uma tipologia (FAQ: "mesmo que a taxa seja 0").
+     * @return array{0: list<array<string,mixed>>, 1: list<string>}
+     */
+    private static function purchaseLines(Db $db, string $ym): array
+    {
+        $out = [];
+        $warnings = [];
+        $docs = [];
+        $doc = static function (int $id) use ($db, &$docs): ?array {
+            if (!array_key_exists($id, $docs)) {
+                $d = $db->one('SELECT d.*, t.name AS party_name, t.nif AS party_nif, t.country AS party_country, t.dpr_type AS party_type
+                    FROM purchase_docs d LEFT JOIN third_parties t ON t.id = d.third_party WHERE d.id = ?', [$id]);
+                $docs[$id] = $d ? self::declarable($d, $db->all('SELECT withholding_bp AS bp, SUM(net_cents) AS net FROM purchase_doc_lines WHERE doc_id = ? GROUP BY withholding_bp', [$id])) : null;
+            }
+            return $docs[$id];
+        };
+        $line = static function (array $d, array $rate, string $date, int $base, int $ir, string $label): array {
+            [$tp, $serie, $num] = self::splitDocNumber((string) ($d['supplier_doc'] ?? ''));
+            if ($num === '') {
+                [, $serie, $num] = self::splitDocNumber((string) $d['doc_no']);
+            }
+            $type = $d['dpr_type'] ?: $d['party_type'];
+            $nif = self::thirdNif((string) ($d['party_nif'] ?? ''));
+            return ['source' => 'compra', 'doc_id' => (int) $d['id'], 'party_id' => $d['third_party'] !== null ? (int) $d['third_party'] : null, 'doc_label' => $label,
+                'origem' => self::country((string) ($d['party_country'] ?? '')), 'nif' => $nif, 'designacao' => self::name((string) ($d['party_name'] ?? '')),
+                'tp_doc' => $tp ?? ($d['type'] === 'FP' ? 'FR' : 'FT'), 'serie' => $serie, 'num_doc' => $num, 'dt_recibo' => $date,
+                'vl_recibo' => self::escudos($base), 'tipologia' => $type ?: null, 'tipologia_de' => $d['dpr_type'] ? 'documento' : ($d['party_type'] ? 'fornecedor' : null),
+                'tx_ret' => self::rateText((int) $rate['bp']), 'ir_teu' => self::escudos($ir), 'tp_oper' => 'N',
+                'grupo' => $type ? self::groupOf($type, $nif) : null, 'suggested' => self::suggest((int) $rate['bp'], $nif)];
+        };
+        // faturas-recibo e despesas pagas no ato: a retenção é a do documento, repartida pelas taxas
+        foreach ($db->all("SELECT id FROM purchase_docs WHERE type = 'FP' AND status = 'registado' AND substr(date, 1, 7) = ? ORDER BY date, id", [$ym]) as $r) {
+            $d = $doc((int) $r['id']);
+            if (!$d) {
+                continue;
+            }
+            $irs = self::distribute((int) $d['withholding_cents'], array_map(static fn($x) => $x['net'] * $x['bp'], $d['rates']));
+            foreach ($d['rates'] as $i => $rate) {
+                $out[] = $line($d, $rate, (string) $d['date'], (int) $rate['net'], $irs[$i], (string) $d['doc_no']);
+            }
+        }
+        // pagamentos: cada fatura liquidada entra com a parte paga; a retenção do pagamento reparte-se pelas faturas e taxas
+        foreach ($db->all("SELECT id, doc_no, date, withholding_cents FROM purchase_docs WHERE type = 'PG' AND status = 'registado' AND substr(date, 1, 7) = ? ORDER BY date, id", [$ym]) as $pg) {
+            $parts = [];
+            foreach ($db->all('SELECT invoice_id, amount_cents FROM purchase_settlements WHERE payment_id = ? ORDER BY invoice_id', [(int) $pg['id']]) as $st) {
+                $d = $doc((int) $st['invoice_id']);
+                if (!$d || !(int) $d['total_cents']) {
+                    continue;
+                }
+                foreach ($d['rates'] as $rate) {
+                    $paid = intdiv((int) $rate['net'] * (int) $st['amount_cents'] + intdiv((int) $d['total_cents'], 2), (int) $d['total_cents']);
+                    $parts[] = [$d, $rate, $paid, $paid * (int) $rate['bp']];
+                }
+            }
+            if (!$parts) {
+                if ((int) $pg['withholding_cents'] > 0) {
+                    $warnings[] = "O pagamento {$pg['doc_no']} tem retenção na fonte, mas as faturas que liquida não têm taxa de retenção nas linhas: não entra no anexo de fornecedores. Corrija a fatura ou declare-o no portal.";
+                }
+                continue;
+            }
+            $irs = self::distribute((int) $pg['withholding_cents'], array_column($parts, 3));
+            foreach ($parts as $i => [$d, $rate, $paid]) {
+                $out[] = $line($d, $rate, (string) $pg['date'], $paid, $irs[$i], $pg['doc_no'] . ' → ' . $d['doc_no']);
+            }
+        }
+        $nf = (int) $db->value("SELECT COUNT(*) FROM purchase_docs n JOIN purchase_docs f ON f.id = n.origin_id WHERE n.type = 'NF' AND n.status = 'registado' AND substr(n.date, 1, 7) = ? AND f.withholding_cents > 0", [$ym]);
+        if ($nf) {
+            $warnings[] = "Há {$nf} nota(s) de crédito de fornecedor neste mês sobre faturas com retenção. Se deram lugar a devolução de dinheiro, declare-as no anexo de fornecedores no portal (tipo NC): o programa ainda não as gera.";
+        }
+        return [self::byDate($out), $warnings];
+    }
+
+    /**
+     * Anexo de clientes de um mês: retenções feitas pelos clientes nos recebimentos (RC) de faturas e notas de débito, e nas
+     * faturas-recibo e talões com retenção. A tipologia é a do documento ou, por omissão, a da empresa (indicada no ecrã da
+     * DPR); no REMPE, B.3.
+     * @return array{0: list<array<string,mixed>>, 1: list<string>}
+     */
+    private static function salesLines(Db $db, string $ym): array
+    {
+        $out = [];
+        $warnings = [];
+        $docs = [];
+        $default = $db->meta('company_dpr_cli_type') ?: null;
+        $doc = static function (int $id) use ($db, &$docs): ?array {
+            if (!array_key_exists($id, $docs)) {
+                $d = $db->one('SELECT d.*, t.name AS party_name, t.nif AS party_nif, t.country AS party_country
+                    FROM sales_docs d LEFT JOIN third_parties t ON t.id = d.third_party WHERE d.id = ?', [$id]);
+                $docs[$id] = $d ? self::declarable($d, $db->all("SELECT withholding_bp AS bp, SUM(net_cents) AS net FROM sales_doc_lines WHERE doc_id = ? AND line_type = 'N' GROUP BY withholding_bp", [$id])) : null;
+            }
+            return $docs[$id];
+        };
+        $line = static function (array $d, array $rate, string $date, int $base, int $ir, string $label) use ($db, $default): array {
+            $type = $d['dpr_type'] ?: $default;
+            $from = $d['dpr_type'] ? 'documento' : ($default ? 'empresa' : null);
+            if (!$type && Regime::isRempe($db, $date)) {
+                [$type, $from] = ['B.3', 'regime'];
+            }
+            $nif = self::thirdNif((string) (($d['customer_nif'] ?? '') ?: ($d['party_nif'] ?? '')));
+            return ['source' => 'venda', 'doc_id' => (int) $d['id'], 'party_id' => $d['third_party'] !== null ? (int) $d['third_party'] : null, 'doc_label' => $label,
+                'origem' => self::country((string) ($d['party_country'] ?? '')), 'nif' => $nif,
+                'designacao' => self::name((string) (($d['customer_name'] ?? '') ?: ($d['party_name'] ?? '')), 'Consumidor final'),
+                'tp_doc' => $d['type'] === 'TV' ? 'FR' : (string) $d['type'], 'serie' => mb_substr((string) ($d['series'] ?? ''), 0, 50), 'num_doc' => (string) $d['number'],
+                'dt_recibo' => $date, 'vl_recibo' => self::escudos($base), 'tipologia' => $type ?: null, 'tipologia_de' => $from,
+                'tx_ret' => self::rateText((int) $rate['bp']), 'ir_teu' => self::escudos($ir), 'tp_oper' => 'N', 'grupo' => null, 'suggested' => null];
+        };
+        foreach ($db->all("SELECT id FROM sales_docs WHERE type IN ('FR','TV') AND status = 'emitido' AND substr(date, 1, 7) = ? ORDER BY date, id", [$ym]) as $r) {
+            $d = $doc((int) $r['id']);
+            if (!$d) {
+                continue;
+            }
+            $irs = self::distribute((int) $d['withholding_cents'], array_map(static fn($x) => $x['net'] * $x['bp'], $d['rates']));
+            foreach ($d['rates'] as $i => $rate) {
+                $out[] = $line($d, $rate, (string) $d['date'], (int) $rate['net'], $irs[$i], (string) $d['doc_no']);
+            }
+        }
+        foreach ($db->all("SELECT id, doc_no, date, withholding_cents FROM sales_docs WHERE type = 'RC' AND status = 'emitido' AND substr(date, 1, 7) = ? ORDER BY date, id", [$ym]) as $rc) {
+            $parts = [];
+            foreach ($db->all('SELECT invoice_id, amount_cents FROM sales_settlements WHERE receipt_id = ? ORDER BY invoice_id', [(int) $rc['id']]) as $st) {
+                $d = $doc((int) $st['invoice_id']);
+                if (!$d || !(int) $d['total_cents']) {
+                    continue;
+                }
+                foreach ($d['rates'] as $rate) {
+                    $paid = intdiv((int) $rate['net'] * (int) $st['amount_cents'] + intdiv((int) $d['total_cents'], 2), (int) $d['total_cents']);
+                    $parts[] = [$d, $rate, $paid, $paid * (int) $rate['bp']];
+                }
+            }
+            if (!$parts) {
+                if ((int) $rc['withholding_cents'] > 0) {
+                    $warnings[] = "O recibo {$rc['doc_no']} tem retenção feita pelo cliente, mas as faturas que liquida não têm taxa de retenção nas linhas: não entra no anexo de clientes. Declare-o no portal.";
+                }
+                continue;
+            }
+            $irs = self::distribute((int) $rc['withholding_cents'], array_column($parts, 3));
+            foreach ($parts as $i => [$d, $rate, $paid]) {
+                $out[] = $line($d, $rate, (string) $rc['date'], $paid, $irs[$i], $rc['doc_no'] . ' → ' . $d['doc_no']);
+            }
+        }
+        return [self::byDate($out), $warnings];
+    }
+
+    /** Linhas pela data do pagamento/recebimento (estável: na mesma data, pela ordem em que foram geradas). */
+    private static function byDate(array $lines): array
+    {
+        $keys = array_keys($lines);
+        usort($keys, static fn($a, $b) => [$lines[$a]['dt_recibo'], $a] <=> [$lines[$b]['dt_recibo'], $b]);
+        return array_map(static fn($k) => $lines[$k], $keys);
+    }
+
+    /**
+     * Um documento entra nos anexos se tiver linhas com taxa de retenção (só essas contam para a base) ou, à taxa 0, se lhe
+     * foi indicada expressamente uma tipologia. Devolve o documento com as taxas (rates: [{bp, net}]) ou null.
+     */
+    private static function declarable(array $d, array $rates): ?array
+    {
+        $with = array_values(array_filter($rates, static fn($r) => (int) $r['bp'] > 0 && (int) $r['net'] > 0));
+        if (!$with && empty($d['dpr_type'])) {
+            return null;
+        }
+        $d['rates'] = $with ?: [['bp' => 0, 'net' => (int) $d['net_cents']]];
+        return $d;
+    }
+
+    /** Reparte um valor inteiro pelos pesos (o resto vai para os maiores restos); pesos nulos = tudo a 0 menos o primeiro. */
+    public static function distribute(int $total, array $weights): array
+    {
+        $weights = array_values(array_map(static fn($w) => max(0, (int) $w), $weights));
+        $n = count($weights);
+        $sum = array_sum($weights);
+        if (!$n) {
+            return [];
+        }
+        if ($sum === 0) {
+            return array_replace(array_fill(0, $n, 0), [0 => $total]);
+        }
+        $out = [];
+        $rest = [];
+        foreach ($weights as $i => $w) {
+            $exact = $total * $w;
+            $out[$i] = intdiv($exact, $sum);
+            $rest[$i] = $exact % $sum;
+        }
+        arsort($rest);
+        $left = $total - array_sum($out);
+        foreach (array_keys($rest) as $i) {
+            if ($left <= 0) {
+                break;
+            }
+            $out[$i]++;
+            $left--;
+        }
+        return $out;
+    }
+
+    /**
+     * Separa o número de um documento do fornecedor em tipo (FT, FR, ND, NC, se vier no início), série e número:
+     * "FT A/123" → [FT, A, 123]; "2025/45" → [null, 2025, 45]; "R1" → [null, R, 1].
+     * @return array{0: ?string, 1: string, 2: string}
+     */
+    public static function splitDocNumber(string $s): array
+    {
+        $s = trim(preg_replace('/\s+/', ' ', $s) ?? '');
+        $tp = null;
+        if (preg_match('/^(FT|FR|ND|NC|DV)E?(?=[\s.\-\/]|\d|$)[\s.\-\/]*/i', $s, $m)) {
+            $tp = strtoupper($m[1]);
+            $s = substr($s, strlen($m[0]));
+        }
+        if (preg_match('/^(.*?)[\s\/\-.]*(\d+)$/u', $s, $m)) {
+            return [$tp, mb_substr(trim($m[1], " /-."), 0, 50), mb_substr($m[2], 0, 50)];
+        }
+        return [$tp, '', mb_substr($s, 0, 50)];
+    }
+
+    /** Grupo da folha de rosto de uma tipologia: TEU (B.3, C.3) G7; B G2; C G3; D G4 (pessoa singular, NIF 1…) ou G5; E G6. */
+    public static function groupOf(string $type, string $nif): int
+    {
+        if ($type === 'B.3' || $type === 'C.3') {
+            return 7;
+        }
+        return match ($type[0]) {
+            'B' => 2,
+            'C' => 3,
+            'D' => str_starts_with($nif, '1') ? 4 : 5,
+            default => 6,
+        };
+    }
+
+    /** Tipologia provável pela taxa (só uma sugestão no ecrã: a escolha é sempre do utilizador). */
+    private static function suggest(int $bp, string $nif): ?string
+    {
+        return match (true) {
+            in_array($bp, [280, 320, 400], true) => 'B.3',
+            $bp === 2000 => str_starts_with($nif, '1') ? 'B.1' : 'B.5',
+            $bp === 1000 => 'D.2',
+            $bp === 100 => 'E.2',
+            $bp === 0 => 'B.4',
+            default => null,
+        };
+    }
+
+    private static function rateText(int $bp): string
+    {
+        return rtrim(rtrim(number_format($bp / 100, 2, '.', ''), '0'), '.');
+    }
+
+    /** NIF de terceiro como a DPR o aceita; sem NIF, o agrupamento 000000000 da FAQ. */
+    private static function thirdNif(string $nif): string
+    {
+        $nif = preg_replace('/[^0-9A-Za-z\-]/', '', $nif) ?? '';
+        return $nif !== '' ? substr($nif, 0, 20) : '000000000';
+    }
+
+    private static function country(string $c): string
+    {
+        $c = strtoupper(trim($c));
+        return preg_match('/^[A-Z]{2}$/', $c) ? $c : 'CV';
+    }
+
+    private static function name(string $n, string $fallback = 'Sem nome'): string
+    {
+        $n = trim($n);
+        return mb_substr($n !== '' ? $n : $fallback, 0, 255);
+    }
+
+    /** Sinal de uma linha nos totais (FAQ v6): NC e DV subtraem; as correções C e as anulações A invertem. */
+    private static function sign(array $l): int
+    {
+        return (in_array($l['tp_doc'] ?? '', ['NC', 'DV'], true) ? -1 : 1) * (in_array($l['tp_oper'] ?? 'N', ['C', 'A'], true) ? -1 : 1);
+    }
+
+    /** @return array{vl_recibo:int, ir_teu:int} */
+    private static function thirdTotals(array $lines): array
+    {
+        $t = ['vl_recibo' => 0, 'ir_teu' => 0];
+        foreach ($lines as $l) {
+            $t['vl_recibo'] += self::sign($l) * $l['vl_recibo'];
+            $t['ir_teu'] += self::sign($l) * $l['ir_teu'];
+        }
+        return $t;
+    }
+
+    /**
+     * Indica a tipologia da DPR: de um documento de compra (kind compra) ou de venda (venda), de um fornecedor (fornecedor:
+     * passa a ser a das suas faturas sem tipologia própria) ou a da empresa para as retenções dos clientes (clientes).
+     * Tipologia vazia = tirar. Não muda valores nem a cadeia de integridade dos documentos.
+     */
+    public static function classify(Db $db, array $in): array
+    {
+        $kind = (string) ($in['kind'] ?? '');
+        $type = trim((string) ($in['dpr_type'] ?? ''));
+        if ($type !== '' && !isset(self::THIRD_TYPES[$type])) {
+            throw new UserError('Tipologia da DPR inválida (B.1 a E.3).');
+        }
+        $id = (int) ($in['id'] ?? 0);
+        $table = match ($kind) {
+            'compra' => 'purchase_docs',
+            'venda' => 'sales_docs',
+            'fornecedor' => 'third_parties',
+            'clientes' => null,
+            default => throw new UserError('Indique o que classificar.'),
+        };
+        if ($table === null) {
+            $db->setMeta('company_dpr_cli_type', $type !== '' ? $type : null);
+        } else {
+            if (!$db->value("SELECT 1 FROM {$table} WHERE id = ?", [$id])) {
+                throw new UserError('Documento ou terceiro não encontrado.');
+            }
+            $db->run("UPDATE {$table} SET dpr_type = ? WHERE id = ?", [$type !== '' ? $type : null, $id]);
+        }
+        $db->audit('dpr.tipologia', ['kind' => $kind, 'id' => $id ?: null, 'tipologia' => $type ?: null]);
+        return ['ok' => true];
+    }
+
     /** Totais de controlo do anexo (somas das linhas já arredondadas). */
     private static function totals(array $lines): array
     {
@@ -267,22 +699,33 @@ final class Dpr
         if (mb_strlen($notes) > 500) {
             throw new UserError('As observações não podem passar de 500 caracteres.');
         }
-        $xmlSal = self::xmlSal($p, $dec, $issued);
+        $xmlSal = $p['lines'] ? self::xmlSal($p, $dec, $issued) : '';
+        $xmlFor = $p['suppliers']['lines'] ? self::xmlThird('dpr_for', $p, $p['suppliers'], $dec, $issued) : null;
+        $xmlCli = $p['customers']['lines'] ? self::xmlThird('dpr_cli', $p, $p['customers'], $dec, $issued) : null;
         $xmlMod = self::xmlMod($p, $dec, $issued, $notes);
-        $problems = array_merge(self::validate($xmlMod), self::validate($xmlSal));
+        $problems = self::validate($xmlMod);
+        foreach ([$xmlSal, $xmlFor, $xmlCli] as $x) {
+            if ($x !== null && $x !== '') {
+                $problems = array_merge($problems, self::validate($x));
+            }
+        }
         if ($problems) {
             throw new UserError('Os ficheiros da DPR não passam na validação e não foram gerados: ' . implode(' ', array_slice($problems, 0, 5))
                 . (count($problems) > 5 ? ' (e mais ' . (count($problems) - 5) . ')' : ''));
         }
-        $id = $db->transaction(static function () use ($db, $p, $dec, $issued, $notes, $xmlSal, $xmlMod): int {
+        $id = $db->transaction(static function () use ($db, $p, $dec, $issued, $notes, $xmlSal, $xmlMod, $xmlFor, $xmlCli): int {
+            $g = $p['groups'];
             $id = $db->insert('dpr_declarations', ['year' => $p['year'], 'month' => $p['month'], 'dec' => $dec, 'issued_on' => $issued,
-                'tax_office' => $p['company']['tax_office'], 'g1' => $p['g1'], 'total' => $p['total'], 'lines' => count($p['lines']),
-                'notes' => $notes ?: null, 'xml_mod' => $xmlMod, 'xml_sal' => $xmlSal,
+                'tax_office' => $p['company']['tax_office'], 'g1' => $g[1], 'g2' => $g[2], 'g3' => $g[3], 'g4' => $g[4], 'g5' => $g[5], 'g6' => $g[6], 'g7' => $g[7],
+                'total' => $p['total'], 'lines' => count($p['lines']), 'for_lines' => count($p['suppliers']['lines']), 'cli_lines' => count($p['customers']['lines']),
+                'cli_total' => $p['customers']['totals']['ir_teu'], 'notes' => $notes ?: null, 'xml_mod' => $xmlMod, 'xml_sal' => $xmlSal, 'xml_for' => $xmlFor, 'xml_cli' => $xmlCli,
                 'created_at' => date('Y-m-d H:i:s'), 'created_by' => Auth::author()]); // hora de Cabo Verde (bootstrap), não a UTC do SQLite
-            $db->audit('pessoal.dpr_exportada', ['id' => $id, 'periodo' => sprintf('%02d/%d', $p['month'], $p['year']), 'dec' => $dec, 'g1' => $p['g1']]);
+            $db->audit('pessoal.dpr_exportada', ['id' => $id, 'periodo' => sprintf('%02d/%d', $p['month'], $p['year']), 'dec' => $dec, 'g1' => $g[1], 'total' => $p['total'],
+                'anexos' => implode(',', array_keys(array_filter(['sal' => $xmlSal !== '', 'for' => $xmlFor !== null, 'cli' => $xmlCli !== null])))]);
             return $id;
         });
-        return ['id' => $id, 'g1' => $p['g1'], 'total' => $p['total'], 'lines' => count($p['lines']), 'validated' => true];
+        return ['id' => $id, 'g1' => $p['g1'], 'total' => $p['total'], 'lines' => count($p['lines']), 'for_lines' => count($p['suppliers']['lines']),
+            'cli_lines' => count($p['customers']['lines']), 'validated' => true];
     }
 
     /**
@@ -344,8 +787,8 @@ final class Dpr
             if ($root === 'dpr_sal' && $num($l, 'trib') !== $num($l, 'base') + $num($l, 'aces')) {
                 $errors[] = "{$root}.xml, linha " . ($i + 1) . ' do anexo: o tributável não é a base mais os acessórios.';
             }
-            // Correções a favor do contribuinte (C) e anulações (A) subtraem nos totais (FAQ v6).
-            $sign = in_array($l->getAttribute('tp_oper'), ['C', 'A'], true) ? -1 : 1;
+            // Correções a favor do contribuinte (C) e anulações (A) subtraem nos totais; NC e DV dos anexos de terceiros também (FAQ v6).
+            $sign = self::sign(['tp_doc' => $l->getAttribute('tp_doc'), 'tp_oper' => $l->getAttribute('tp_oper')]);
             foreach ($fields as $f) {
                 $sums[$f] += $sign * $num($l, $f);
             }
@@ -359,25 +802,31 @@ final class Dpr
         return $errors;
     }
 
-    /** Ficheiros de uma exportação guardada: zip com os dois XML, ou só um deles ($which = mod | sal). */
+    /** Ficheiros de uma exportação guardada: zip com os XML gerados, ou só um deles ($which = mod | sal | for | cli). */
     public static function download(Db $db, int $id, string $which = 'zip'): Download
     {
         $d = $db->one('SELECT * FROM dpr_declarations WHERE id = ?', [$id]);
         if (!$d) {
             throw new UserError('Exportação da DPR não encontrada.');
         }
+        $files = array_filter(['mod' => $d['xml_mod'], 'sal' => $d['xml_sal'], 'for' => $d['xml_for'] ?? null, 'cli' => $d['xml_cli'] ?? null],
+            static fn($x) => $x !== null && $x !== '');
         $stem = sprintf('dpr_%s_%04d-%02d', preg_replace('/\D/', '', (string) $db->meta('company_nif')), (int) $d['year'], (int) $d['month']);
-        if ($which === 'mod' || $which === 'sal') {
-            return new Download((string) $d['xml_' . $which], "{$stem}_{$which}.xml", 'application/xml; charset=utf-8');
+        if ($which !== 'zip') {
+            if (!isset($files[$which])) {
+                throw new UserError('Esta exportação não tem esse anexo.');
+            }
+            return new Download((string) $files[$which], "{$stem}_{$which}.xml", 'application/xml; charset=utf-8');
         }
         if (!class_exists(\ZipArchive::class)) {
-            throw new UserError('A extensão zip do PHP não está ativa: descarregue os dois ficheiros XML em separado.');
+            throw new UserError('A extensão zip do PHP não está ativa: descarregue os ficheiros XML em separado.');
         }
         $tmp = tempnam(sys_get_temp_dir(), 'dpr');
         $z = new \ZipArchive();
         $z->open($tmp, \ZipArchive::OVERWRITE);
-        $z->addFromString('dpr_mod.xml', (string) $d['xml_mod']);
-        $z->addFromString('dpr_sal.xml', (string) $d['xml_sal']);
+        foreach ($files as $k => $x) {
+            $z->addFromString("dpr_{$k}.xml", (string) $x);
+        }
         $z->close();
         $data = (string) file_get_contents($tmp);
         @unlink($tmp);
@@ -408,15 +857,34 @@ final class Dpr
         return $x;
     }
 
-    /** Modelo DPR / folha de rosto (dpr_mod.xml): só com o anexo de salários (G2 a G7 a 0). */
+    /** Anexo de fornecedores (dpr_for.xml) ou de clientes (dpr_cli.xml), na ordem de atributos do exemplo da especificação. */
+    public static function xmlThird(string $root, array $p, array $annex, int $dec, string $issued): string
+    {
+        $a = static fn(string $k, mixed $v): string => $k . '="' . self::attr($v) . '"';
+        $c = $p['company'];
+        $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n<{$root}>\n";
+        $x .= '  <header ' . implode(' ', [$a('ano', $p['year']), $a('periodo', $p['period']), $a('cd_af', $c['tax_office']), $a('nif', $c['nif']),
+            $a('nome', $c['name']), $a('dec', $dec), $a('dt_emissao', $issued)]) . " />\n  <linhas>\n";
+        foreach ($annex['lines'] as $l) {
+            $x .= '    <linha ' . implode(' ', [$a('origem', $l['origem']), $a('nif', $l['nif']), $a('designacao', $l['designacao']), $a('tp_doc', $l['tp_doc']),
+                $a('serie', $l['serie']), $a('num_doc', $l['num_doc']), $a('dt_recibo', $l['dt_recibo']), $a('vl_recibo', $l['vl_recibo']),
+                $a('tipologia', $l['tipologia']), $a('tx_ret', $l['tx_ret']), $a('ir_teu', $l['ir_teu']), $a('tp_oper', $l['tp_oper'])]) . " />\n";
+        }
+        $t = $annex['totals'];
+        $x .= "  </linhas>\n  <totais " . implode(' ', [$a('vl_recibo', $t['vl_recibo']), $a('ir_teu', $t['ir_teu'])]) . " />\n</{$root}>\n";
+        return $x;
+    }
+
+    /** Modelo DPR / folha de rosto (dpr_mod.xml): anexos entregues, G1 (salários) e G2 a G7 (fornecedores); tp = G1 + … + G7. */
     public static function xmlMod(array $p, int $dec, string $issued, string $notes = ''): string
     {
         $a = static fn(string $k, mixed $v): string => $k . '="' . self::attr($v) . '"';
         $c = $p['company'];
+        $flags = ['sal' => $p['lines'] ? 1 : 0, 'cli' => ($p['customers']['lines'] ?? []) ? 1 : 0, 'for' => ($p['suppliers']['lines'] ?? []) ? 1 : 0];
         $x = '<?xml version="1.0" encoding="UTF-8" standalone="no"?>' . "\n<dpr_mod>\n";
-        $x .= '  <header ' . implode(' ', [$a('dec', $dec), $a('sal', 1), $a('cli', 0), $a('for', 0), $a('ano', $p['year']), $a('periodo', $p['period']),
+        $x .= '  <header ' . implode(' ', [$a('dec', $dec), $a('sal', $flags['sal']), $a('cli', $flags['cli']), $a('for', $flags['for']), $a('ano', $p['year']), $a('periodo', $p['period']),
             $a('cd_af', $c['tax_office']), $a('nif', $c['nif']), $a('nome', $c['name'])]) . " />\n";
-        $g = [1 => $p['g1'], 2 => 0, 3 => 0, 4 => 0, 5 => 0, 6 => 0, 7 => 0];
+        $g = $p['groups'] ?? [1 => $p['g1'], 2 => 0, 3 => 0, 4 => 0, 5 => 0, 6 => 0, 7 => 0];
         foreach ($g as $k => $v) {
             $x .= "  <g{$k}>{$v}</g{$k}>\n";
         }

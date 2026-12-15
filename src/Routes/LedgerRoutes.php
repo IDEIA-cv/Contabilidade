@@ -8,6 +8,7 @@ use Ideia\Attachments;
 use Ideia\Closing;
 use Ideia\Company;
 use Ideia\Db;
+use Ideia\Dpr;
 use Ideia\Download;
 use Ideia\Inventory;
 use Ideia\Ledger;
@@ -39,6 +40,7 @@ final class LedgerRoutes
             'accounts.list' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Ledger::accounts($db)],
             'accounts.save' => [Route::ADMIN, static fn(Request $req, ?Db $db, array $in): mixed => Ledger::saveAccount($db, $in)],
             'thirdparties.list' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Ledger::thirdParties($db, (string) ($in['q'] ?? ''))],
+            'thirdparties.dpr_types' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::THIRD_TYPES],
             'thirdparties.save' => [Route::WRITE, static fn(Request $req, ?Db $db, array $in): mixed => Ledger::saveThirdParty($db, $in)],
             'years.create' => [Route::ADMIN, static fn(Request $req, ?Db $db, array $in): mixed => Ledger::createFiscalYear($db, Request::int($in, 'year', 0))],
             'years.lock' => [Route::ADMIN, static function (Request $req, ?Db $db, array $in): mixed {

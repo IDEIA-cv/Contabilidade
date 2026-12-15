@@ -223,6 +223,14 @@ final class Ledger
             'phone' => $d['phone'] ?? null,
             'account' => ($d['account'] ?? '') !== '' ? $d['account'] : null,
         ];
+        if (array_key_exists('dpr_type', $d)) {
+            // v26: tipologia da DPR das retenções feitas a este fornecedor (anexo de fornecedores)
+            $t = trim((string) $d['dpr_type']);
+            if ($t !== '' && !isset(Dpr::THIRD_TYPES[$t])) {
+                throw new UserError('Tipologia da DPR inválida (B.1 a E.3).');
+            }
+            $row['dpr_type'] = $t !== '' ? $t : null;
+        }
         if (array_key_exists('related', $d)) {
             $row['related'] = in_array($d['related'], [true, 1, '1', 'true', 'on'], true) ? 1 : 0; // v19: sócio / parte relacionada
         }
