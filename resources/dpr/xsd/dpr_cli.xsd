@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Anexo de clientes. Derivado da especificação técnica V07 (2.3); ver comum.xsd. NÃO é o XSD oficial.
-     A aplicação ainda não gera este anexo (fase 2): fica pronto para quando gerar. -->
+     Gerado pela aplicação desde a v0.29 (DPR fase 2). -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
   <xs:include schemaLocation="comum.xsd"/>
   <xs:element name="dpr_cli">

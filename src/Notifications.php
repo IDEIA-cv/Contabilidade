@@ -371,7 +371,7 @@ final class Notifications
                     return null;
                 }
                 return ['pessoal.obrigacoes', $late ? "{$late} prazo(s) do Pessoal em atraso" : "{$due} prazo(s) do Pessoal nos próximos 7 dias",
-                    'Processamento e pagamento dos salários (até ao último dia útil do mês), INPS e IRPS (até ao dia 15). Veja o Calendário no Painel.', 'calendario', $late ? 'urgente' : 'atencao', ['admin', 'pessoal']];
+                    'Processamento e pagamento dos salários (até ao último dia útil do mês), INPS, IRPS e DPR (até ao dia 15). Veja o Calendário no Painel.', 'calendario', $late ? 'urgente' : 'atencao', ['admin', 'pessoal']];
             },
             // v0.16: Código Comercial e Código das Sociedades Comerciais (Company, Calendar)
             'estado:dados-legais' => static function () use ($db) {
