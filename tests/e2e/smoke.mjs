@@ -38,7 +38,9 @@ const notices = () => page.locator('#pp-notificacoes > .alert, #pp-notificacoes 
 if (Number(await page.innerText('#pt-count')) !== await notices()) errors.push('[painel] número de avisos errado no separador');
 await page.keyboard.press('ArrowLeft');
 if (!(await page.isVisible('#pp-resumo')) || page.url().includes('tab=')) errors.push('[painel] a seta não voltou ao Resumo');
-await page.keyboard.press('ArrowRight');
+await page.goBack();
+await page.waitForSelector('#pp-notificacoes', { state: 'visible' });
+if (await page.isVisible('#pp-resumo')) errors.push('[painel] "Voltar" não regressou ao separador anterior');
 // aviso do uso por várias pessoas: visível na primeira vez, fecha e não volta depois de recarregar
 if (!(await page.isVisible('#shared-notice')) || !(await page.innerText('#shared-notice')).includes('pasta partilhada')) errors.push('[painel] aviso de uso partilhado em falta');
 await page.click('#shared-notice-ok');

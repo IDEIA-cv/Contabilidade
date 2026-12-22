@@ -165,7 +165,7 @@ function countNotices(view) {
   view.querySelector('#pn-none').hidden = notices.length > 0;
 }
 
-/** Troca de separador sem voltar a pedir os dados; o endereço acompanha, para recarregar ou voltar atrás no mesmo separador. */
+/** Troca de separador sem voltar a pedir os dados; o endereço acompanha: recarregar mantém o separador e "Voltar" regressa ao anterior, como nos outros ecrãs. */
 function bindTabs(view, initial) {
   const tabs = [...view.querySelectorAll('[role="tab"]')];
   const show = (key) => tabs.forEach((t) => {
@@ -175,8 +175,9 @@ function bindTabs(view, initial) {
     view.querySelector(`#pp-${t.dataset.tab}`).hidden = !on;
   });
   const open = (t) => {
+    if (t.getAttribute('aria-selected') === 'true') return;
     show(t.dataset.tab);
-    history.replaceState(history.state, '', `#/${cpath('painel')}${t.dataset.tab === 'resumo' ? '' : `?tab=${t.dataset.tab}`}`);
+    history.pushState(null, '', `#/${cpath('painel')}${t.dataset.tab === 'resumo' ? '' : `?tab=${t.dataset.tab}`}`);
   };
   tabs.forEach((t, i) => {
     t.onclick = () => open(t);
