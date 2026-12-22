@@ -17,6 +17,8 @@ KPIs com variação face ao ano anterior: volume de negócios, margem bruta, EBI
 
 ### Indicadores do painel (`stats.panel`, `BusinessStats::panel`)
 
+O Resumo mostra as vendas do mês e as dívidas vencidas. Os cartões dos orçamentos e dos prazos médios estão escondidos para reduzir a informação no ecrã (`SHOW_QUOTES_AND_TERMS` em `assets/js/views/dashboard.js`); a API continua a devolvê-los. Os prazos médios veem-se em Estatísticas > Prazos de pagamento e os orçamentos em aberto em Vendas.
+
 - **Vendas do mês**: contas 71 e 72 do último mês com movimentos, comparadas com o mês anterior (dezembro do ano anterior quando é janeiro) e com o mesmo mês do ano anterior. Num mês em curso conta de 1 até hoje e compara com os mesmos dias.
 - **Dívidas vencidas de clientes**: faturas e notas de débito em aberto (`Sales::debtors`) já vencidas, por escalão de dias depois do vencimento (1-30, 31-60, 61-90, >90), e os 3 maiores devedores em atraso. Data de referência: hoje, ou 31/12 num exercício passado.
 - **Orçamentos do ano**: emitidos, convertidos (há um documento feito a partir dele não anulado, ou uma fatura associada), caducados (validade passada) e em aberto. Taxa de conversão = convertidos / (convertidos + caducados), em número e em valor.

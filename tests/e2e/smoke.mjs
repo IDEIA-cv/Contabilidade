@@ -32,6 +32,8 @@ await visit('', '01-empresas');
 await visit(`${c}/painel`, '02-painel', '.kpi');
 // separadores do Painel: abre no Resumo; as Notificações trocam sem recarregar, com o rato ou as setas, e ficam no endereço
 if (!(await page.isVisible('#pp-resumo .kpi')) || await page.isVisible('#pp-notificacoes')) errors.push('[painel] devia abrir no separador Resumo');
+// Resumo com menos informação: ficam as vendas do mês e as dívidas vencidas; orçamentos e prazos médios estão escondidos
+if (!(await page.isVisible('#pn-month')) || !(await page.isVisible('#pn-overdue')) || await page.$('#pn-quotes, #pn-terms')) errors.push('[painel] cartões do Resumo errados');
 await page.click('#pt-notificacoes');
 if (await page.isVisible('#pp-resumo') || !(await page.isVisible('#pp-notificacoes')) || !page.url().endsWith('painel?tab=notificacoes')) errors.push('[painel] separador Notificações não abriu');
 const notices = () => page.locator('#pp-notificacoes > .alert, #pp-notificacoes > .card').count();
