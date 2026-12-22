@@ -236,7 +236,7 @@ final class Vendus
             // apareceu aqui numa leitura anterior e já não vem na lista: não se apaga, mas avisa-se
             $gone = array_column($db->all('SELECT number FROM ext_docs WHERE source = ? AND date BETWEEN ? AND ? AND seen_at < ? ORDER BY date LIMIT 20', [self::SRC, $from, $to, $now]), 'number');
             return ['read' => count($rows), 'todo' => self::todo($db, $from, $to), 'gone' => $gone,
-                'ignored' => $db->all("SELECT type, COUNT(*) AS n FROM ext_docs WHERE source = ? AND state = 'ignorado' AND date BETWEEN ? AND ? GROUP BY type ORDER BY type", [self::SRC, $from, $to])];
+                'ignored' => self::counts($db->all("SELECT type, COUNT(*) AS n FROM ext_docs WHERE source = ? AND state = 'ignorado' AND date BETWEEN ? AND ? GROUP BY type ORDER BY type", [self::SRC, $from, $to]))];
         });
     }
 
@@ -258,6 +258,12 @@ final class Vendus
             AND x.date BETWEEN ? AND ? ORDER BY x.date DESC, " . str_replace('type', 'x.type', $case) . ' DESC', [self::SRC, $from, $to]);
         $new = $db->all("SELECT ext_id FROM ext_docs WHERE source = ? AND state IN ('pendente','erro') AND date BETWEEN ? AND ? ORDER BY date, $case, CAST(ext_id AS INTEGER)", [self::SRC, $from, $to]);
         return array_map('strval', [...array_column($cancel, 'ext_id'), ...array_column($new, 'ext_id')]);
+    }
+
+    /** O PHP 8.0 devolve os números do SQLite como texto. */
+    private static function counts(array $rows): array
+    {
+        return array_map(static fn($r) => ['type' => $r['type'], 'n' => (int) $r['n']], $rows);
     }
 
     private static function period(Db $db, string $from, string $to): void
@@ -663,6 +669,7 @@ final class Vendus
     {
         self::period($db, $from, $to);
         $zero = ['v_n' => 0, 'v_net' => 0, 'v_vat' => 0, 'v_total' => 0, 'n' => 0, 'net' => 0, 'vat' => 0, 'total' => 0, 'l_net' => 0, 'l_vat' => 0, 'v_rec' => 0, 'rec' => 0];
+        /** @var array<int, array<string, mixed>> $months */
         $months = [];
         for ($m = (int) substr($from, 5, 2); $m <= (int) substr($to, 5, 2); $m++) {
             $months[$m] = ['month' => $m] + $zero;
@@ -731,7 +738,7 @@ final class Vendus
         $missing = $by("x.state IN ('pendente','erro')");
         return ['from' => $from, 'to' => $to, 'rows' => array_values($months), 'totals' => $tot, 'debt' => $debt, 'missing' => $missing,
             'warnings' => $by("x.state = 'importado' AND x.message IS NOT NULL"),
-            'ignored' => $db->all("SELECT type, COUNT(*) AS n FROM ext_docs WHERE source = ? AND date BETWEEN ? AND ? AND state = 'ignorado' GROUP BY type ORDER BY type", $p),
+            'ignored' => self::counts($db->all("SELECT type, COUNT(*) AS n FROM ext_docs WHERE source = ? AND date BETWEEN ? AND ? AND state = 'ignorado' GROUP BY type ORDER BY type", $p)),
             'diffs' => $db->all("SELECT x.number, x.date, x.gross_cents, x.net_cents, d.id AS doc_id, d.total_cents, d.net_cents AS own_net FROM ext_docs x JOIN sales_docs d ON d.id = x.doc_id
                 WHERE x.source = ? AND x.date BETWEEN ? AND ? AND ((x.cancelled = 1) <> (d.status = 'anulado') OR (x.cancelled = 0 AND (d.total_cents <> x.gross_cents
                     OR (d.type <> 'RC' AND x.net_cents IS NOT NULL AND d.net_cents <> x.net_cents)))) ORDER BY x.date LIMIT 200", $p),
