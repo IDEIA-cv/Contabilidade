@@ -48,13 +48,16 @@ Os documentos importados ficam lançados e não se apagam: use primeiro uma empr
 | FT, FR, ND, NC | o mesmo tipo |
 | FS (talão de venda) | TV |
 | RG (recibo) | RC |
-| OT, PF, EC, DC, guias | ignorados (não mexem nas contas); a comparação diz quantos são |
+| OT (orçamento) | OR (v0.33) |
+| PF (pró-forma) | PF (v0.33) |
+| EC, DC, guias | ignorados (não mexem nas contas); a comparação diz quantos são |
 
 - **Clientes**: liga ao que tem o mesmo NIF; sem NIF, ao que tem o mesmo nome e também não tem NIF; senão cria. Consumidor final fica sem ficha.
 - **IVA**: pela taxa. Sem um código com essa taxa, o documento não entra e a mensagem diz o que criar. Taxa 0: `ISE` (ou `TEU` no REMPE).
 - **Totais**: valem os do documento. Arredondamentos e desconto global são repartidos pelas linhas; se a diferença for maior do que 1 ECV por linha, o documento é recusado.
 - **Notas de crédito**: ligadas à fatura indicada nas linhas (`reference_document`) ou em `related_docs`.
 - **Recibos**: cada linha do recibo traz a fatura (`reference_document`) e o valor pago; sem linhas usam-se os `related_docs`. Se a soma não der o valor do recibo, paga-se da mais antiga para a mais recente, com aviso.
+- **Orçamentos e pró-formas** (v0.33): sem lançamento, fora da comparação de valores e do SAF-T. Ficam associados às faturas e aos outros orçamentos do mesmo cliente que o Vendus indica em `related_docs`, seja qual for a ordem de entrada, e contam na taxa de conversão. Quem importou com uma versão anterior só tem de importar o ano outra vez: entram apenas os que faltam.
 - **IUD**: lido das observações, se for válido.
 
 ## Comparação
@@ -65,7 +68,7 @@ Um recibo posterior à data de fim já conta no Vendus e aqui não: para compara
 
 ## Limites e por confirmar
 
-- Testado com respostas fingidas (`tests/unit/VendusTest.php`, `tests/e2e/vendus.mjs`) e com três anos de uma conta real de Cabo Verde, 36 meses iguais ao Vendus (FT, NC e RG; FR, FS e ND só com a documentação).
+- Testado com respostas fingidas (`tests/unit/VendusTest.php`, `tests/e2e/vendus.mjs`) e com três anos de uma conta real de Cabo Verde, 36 meses iguais ao Vendus (FT, NC, RG, OT e PF; FR, FS e ND só com a documentação).
 - Importar por ordem de datas: um recibo importado antes da fatura fica na conta do cliente e não se liga a ela depois.
 - A API não devolve o IUD da e-Fatura nos documentos vistos: fica vazio.
 - A conta de rendimentos vem do tipo do artigo no Vendus (produto 711, serviço 721).

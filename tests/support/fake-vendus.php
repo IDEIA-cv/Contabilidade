@@ -29,6 +29,7 @@ for ($i = 1; $i <= 12; $i++) {
 }
 $doc(13, 'RG', "$y-01-20", 0, ['amount_gross' => '1150.00', 'items' => [], 'related_docs' => [['number' => 'FT 01P/1', 'amount' => '1150.00']], 'payments' => [['id' => 7, 'amount' => '1150.00']]]);
 $doc(14, 'FT', "$y-01-21", 1000, ['amount_gross' => '7000.00', 'debt' => ['unpaid' => '7000']]); // não bate com as linhas
+$doc(15, 'OT', "$y-01-11", 12000, ['date_due' => "$y-02-10", 'related_docs' => [['number' => 'FT 01P/12', 'amount' => '13800.00']]]);
 
 $clients = [$client];
 $demo = (int) getenv('VENDUS_DEMO');

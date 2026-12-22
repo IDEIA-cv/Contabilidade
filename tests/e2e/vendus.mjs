@@ -60,9 +60,10 @@ try {
   await page.click('#vd-run');
   await page.waitForSelector('#vd-out .alert.warn', { timeout: 60000 });
   const done = await page.innerText('#vd-out');
-  expect(done.includes('13 documento(s) importado(s), 1 com erro'), `importa e conta o erro: ${done.split('\n')[0]}`);
+  expect(done.includes('14 documento(s) importado(s), 1 com erro'), `importa e conta o erro: ${done.split('\n')[0]}`);
   await page.waitForSelector('#vd-table');
   const cmp = await page.innerText('#vd-cmp');
+  expect(cmp.includes('1 orçamento(s)'), 'orçamento importado, sem contar nos valores');
   expect(cmp.includes('Há diferenças') && cmp.includes('FT 01P/14') && cmp.includes('não batem'), 'a comparação aponta o documento que falta e o motivo');
   await page.screenshot({ path: `${OUT}vendus-01-comparacao.png`, fullPage: true });
   if (AXE) {

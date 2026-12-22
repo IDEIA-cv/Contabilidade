@@ -191,7 +191,7 @@ export const HELP = {
       'Veja a comparação: a verde o que está igual, a vermelho o que falta ou é diferente, com o motivo de cada documento.',
     ],
     terms: [
-      ['O que vem do Vendus', 'Clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e de débito e recibos, com o número e a data originais e já lançados na contabilidade. Não vêm compras, fornecedores, orçamentos, pró-formas nem guias.'],
+      ['O que vem do Vendus', 'Clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e de débito e recibos, com o número e a data originais e já lançados na contabilidade. Também vêm os orçamentos e as pró-formas, ligados às faturas que deles nasceram; não mexem nas contas e podem converter-se em fatura. Não vêm compras, fornecedores nem guias.'],
       ['Importado com aviso', 'O documento entrou, mas há algo a rever. O mais comum é um recibo de uma fatura anterior ao período importado: fica na conta do cliente, sem fatura.'],
       ['Chave da API', 'Palavra-passe que deixa outro programa ler os seus dados do Vendus. Não a partilhe nem a envie por mensagem. Se a guardar, fica encriptada só neste computador, fora do ficheiro da empresa e das cópias; apaga-se em "Esquecer a chave".'],
       ['Por receber', 'Valor das faturas ainda não pagas. Compare com a data de fim no dia de hoje: um recibo posterior ao período conta no Vendus e aqui ainda não.'],

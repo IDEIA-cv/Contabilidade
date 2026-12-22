@@ -83,7 +83,7 @@ return [
             ['client' => ['id' => 50, 'name' => 'Hotel Exemplo', 'fiscal_id' => '123456789']] + vendusDoc(4, 'RG', '2025-05-20', [], ['amount_gross' => '5750.00', 'items' => [], 'payments' => [['id' => 7, 'amount' => '5750.00']],
                 'related_docs' => [['id' => 1, 'type' => 'FT', 'number' => 'FT 01P2025/1', 'amount' => '11500.00']]]),
             vendusDoc(5, 'FS', '2025-06-01', [['Café', 3, 300, 15]], ['client' => ['name' => 'Consumidor Final', 'fiscal_id' => '999999990'], 'payments' => [['id' => 7, 'amount' => '345.00']]]),
-            vendusDoc(6, 'OT', '2025-06-02', [['Proposta', 1, 9000, 15]]),
+            vendusDoc(6, 'GT', '2025-06-02', [['Guia', 1, 9000, 15]]),
             vendusDoc(7, 'FT', '2025-06-03', [['Engano', 1, 100, 15]], ['status' => ['id' => 'A']]),
         ];
         $api = fakeVendus($docs, $log, [['id' => 50, 'name' => 'Hotel Exemplo', 'fiscal_id' => '123456789', 'country' => 'CV'], ['id' => 51, 'name' => 'Sem Nif', 'fiscal_id' => '', 'email' => 'nao-e-email']],
@@ -107,7 +107,7 @@ return [
         $c = Vendus::compare($db, '2025-04-01', '2025-06-30');
         check($c['sales_ok'] && $c['debt_ok'], json_encode($c));
         same([4, 1380000, 1587000, 575000], [$c['totals']['n'], $c['totals']['net'], $c['totals']['total'], $c['totals']['rec']]);
-        same([['type' => 'OT', 'n' => 1]], $c['ignored']);
+        same([['type' => 'GT', 'n' => 1]], $c['ignored']);
         same([], $c['missing']);
 
         same([], \Ideia\Saft\Exporter::validate(\Ideia\Saft\Exporter::export($db, 2025, 'F')), 'SAF-T válido com documentos importados');
@@ -141,6 +141,50 @@ return [
         $c = Vendus::compare($db, '2025-04-01', '2025-06-30');
         same([0, 0, 0], [$c['totals']['v_n'], $c['totals']['n'], $c['totals']['l_net']]);
         check($c['sales_ok'], 'os dois sem o documento');
+    },
+
+    'Vendus: orçamentos e pró-formas entram sem contas, ligados às faturas, e uma lista antiga que os saltou é retomada' => function () {
+        [$db] = salesSetup();
+        $log = [];
+        $rel = fn(string ...$n) => ['related_docs' => array_map(fn($x) => ['number' => $x, 'amount' => '1.00'], $n)];
+        $docs = [
+            vendusDoc(1, 'OT', '2025-04-02', [['Proposta', 1, 1000, 15]], ['date_due' => '2025-05-02'] + $rel('FT 01P2025/3')),
+            vendusDoc(2, 'PF', '2025-04-03', [['Pró-forma', 1, 2000, 15]], ['date_due' => '2025-05-03']),
+            vendusDoc(3, 'FT', '2025-04-04', [['Proposta', 1, 1000, 15]], ['debt' => ['unpaid' => '1150.00']] + $rel('OT 01P2025/1')),
+            vendusDoc(4, 'OT', '2025-04-05', [['Anulado', 1, 500, 15]], ['status' => ['id' => 'A']]),
+        ];
+        $api = fakeVendus($docs, $log);
+        Vendus::listing($db, $api, '2025-04-01', '2025-06-30');
+        // como ficou numa versão anterior: só a fatura entrou
+        Vendus::import($db, $api, ['3']);
+        $db->run("UPDATE ext_docs SET state = 'ignorado' WHERE type IN ('OT','PF')");
+        $entries = (int) $db->value('SELECT COUNT(*) FROM entries');
+        $done = vendusRun($db, $api);
+        same([true, true, true], array_column($done, 'ok'), json_encode($done));
+        same($entries, (int) $db->value('SELECT COUNT(*) FROM entries'), 'sem lançamentos');
+        $or = Sales::get($db, (int) $db->value("SELECT id FROM sales_docs WHERE doc_no = 'OT 01P2025/1'"));
+        same(['OR', 'emitido', '2025-05-02', 115000, null, null], [$or['type'], $or['status'], $or['due_date'], (int) $or['total_cents'], $or['efatura_status'], $or['number']]);
+        same(['FT 01P2025/3'], array_column($or['links'], 'doc_no'), 'ligado à fatura que entrou antes');
+        same('anulado', $db->value("SELECT status FROM sales_docs WHERE doc_no = 'OT 01P2025/4'"));
+        $c = Vendus::compare($db, '2025-04-01', '2025-06-30');
+        check($c['sales_ok'] && $c['debt_ok'] && !$c['diffs'], json_encode($c));
+        same([1, 115000], [$c['totals']['n'], $c['totals']['total']], 'só a fatura conta');
+        same([['type' => 'OT', 'n' => 2], ['type' => 'PF', 'n' => 1]], $c['quotes']);
+        same([], Vendus::listing($db, $api, '2025-04-01', '2025-06-30')['todo'], 'repetir não duplica');
+        $saft = \Ideia\Saft\Exporter::export($db, 2025, 'F');
+        same([], \Ideia\Saft\Exporter::validate($saft));
+        check(!str_contains($saft, '<WorkDocument>'), 'constam do SAF-T do programa que os emitiu');
+        check(\Ideia\Integrity::check($db)['ok'], 'integridade');
+        // converte-se como um daqui e a numeração própria começa do princípio
+        $ft = Sales::derive($db, (int) $db->value("SELECT id FROM sales_docs WHERE doc_no = 'PF 01P2025/2'"), 'FT');
+        same(230000, (int) $ft['total_cents']);
+        // numa empresa nova, o orçamento entra antes da fatura e fica ligado na mesma; um que falhe não estraga a comparação das vendas
+        [$db2] = salesSetup();
+        $docs[1]['amount_gross'] = '9999.00';
+        vendusRun($db2, fakeVendus($docs, $log));
+        same(1, (int) $db2->value('SELECT COUNT(*) FROM sales_doc_links'));
+        $c = Vendus::compare($db2, '2025-04-01', '2025-06-30');
+        same([true, 1], [$c['sales_ok'], count($c['missing'])]);
     },
 
     'Vendus: arredondamentos e desconto global acertam aos totais do documento; valores que não batem são recusados' => function () {
