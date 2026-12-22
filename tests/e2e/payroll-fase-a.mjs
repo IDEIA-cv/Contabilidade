@@ -172,7 +172,7 @@ await page.click('.modal footer button.primary');
 await page.waitForSelector('.badge.good');
 await page.waitForLoadState('networkidle');
 const runId = Number(page.url().split('/').pop());
-await goto(`${c}/painel`);
+await goto(`${c}/painel?tab=notificacoes`);
 check(await page.isVisible('#cal-late'), 'alerta de prazos ultrapassados no Painel');
 check((await text('#cal-late')).includes('Salários de 11/2025'), 'salários de novembro em atraso no Painel');
 await shot('painel-prazos');

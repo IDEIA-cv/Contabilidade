@@ -30,11 +30,21 @@ async function visit(hash, name, waitFor = '.content h1') {
 const c = `c/${COMPANY}`;
 await visit('', '01-empresas');
 await visit(`${c}/painel`, '02-painel', '.kpi');
+// separadores do Painel: abre no Resumo; as Notificações trocam sem recarregar, com o rato ou as setas, e ficam no endereço
+if (!(await page.isVisible('#pp-resumo .kpi')) || await page.isVisible('#pp-notificacoes')) errors.push('[painel] devia abrir no separador Resumo');
+await page.click('#pt-notificacoes');
+if (await page.isVisible('#pp-resumo') || !(await page.isVisible('#pp-notificacoes')) || !page.url().endsWith('painel?tab=notificacoes')) errors.push('[painel] separador Notificações não abriu');
+const notices = () => page.locator('#pp-notificacoes > .alert, #pp-notificacoes > .card').count();
+if (Number(await page.innerText('#pt-count')) !== await notices()) errors.push('[painel] número de avisos errado no separador');
+await page.keyboard.press('ArrowLeft');
+if (!(await page.isVisible('#pp-resumo')) || page.url().includes('tab=')) errors.push('[painel] a seta não voltou ao Resumo');
+await page.keyboard.press('ArrowRight');
 // aviso do uso por várias pessoas: visível na primeira vez, fecha e não volta depois de recarregar
 if (!(await page.isVisible('#shared-notice')) || !(await page.innerText('#shared-notice')).includes('pasta partilhada')) errors.push('[painel] aviso de uso partilhado em falta');
 await page.click('#shared-notice-ok');
+if (Number((await page.textContent('#pt-count')) || 0) !== await notices()) errors.push('[painel] número de avisos não desceu ao fechar o aviso');
 await page.reload();
-await page.waitForSelector('.kpi');
+await page.waitForSelector('#pp-notificacoes', { state: 'visible' });
 if (await page.isVisible('#shared-notice')) errors.push('[painel] o aviso de uso partilhado voltou depois de fechado');
 await visit(`${c}/lancamentos`, '03-lancamentos', 'tbody#rows tr');
 await visit(`${c}/contas`, '04-contas');
