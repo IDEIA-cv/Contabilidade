@@ -85,6 +85,19 @@ await page.waitForSelector('#att-list a[target=_blank]');
 console.log('ok', '14-anexo:', await page.innerText('#att-list a[target=_blank]'));
 await page.screenshot({ path: `${OUT}14-anexo.png`, fullPage: true });
 
+// compras por folha: pré-visualização com totais, importação e a mesma folha outra vez (tudo saltado)
+await visit(`${cNew}/importar`, '16-importar-compras');
+await page.selectOption('#csv-type', 'compras');
+if (await page.isVisible('#csv-year-wrap')) errors.push('[importar] exercício dos saldos visível nas compras');
+const folha = `tipo;data;documento;fornecedor;nif;pais;total;iva;moeda;cambio\nfatura;${new Date().toLocaleDateString('pt-PT')};FT 1;Gráfica Inventada;234567891;;1.150,00;150,00;;\nfatura-recibo;${new Date().toLocaleDateString('pt-PT')};INV-1;Cloud Example;;US;10,00;;USD;101,5\n`;
+await page.setInputFiles('#csv-file', { name: 'compras.csv', mimeType: 'text/csv', buffer: Buffer.from(folha) });
+for (const [btn, want] of [['#csv-preview', 'A importar: 2, total 2 165,00'], ['#csv-import', 'Importação concluída: 2'], ['#csv-import', 'saltadas: 2']]) {
+  await page.click(btn);
+  try { await page.waitForFunction((t) => (document.querySelector('#csv-out .alert')?.innerText || '').replace(/[\u00a0\u202f.]/g, ' ').includes(t), want, { timeout: 8000 }); } catch { errors.push(`[importar compras] esperava "${want}": ${await page.innerText('#csv-out')}`); }
+}
+await page.screenshot({ path: `${OUT}16-importar-compras.png`, fullPage: true });
+console.log('ok', '16-importar-compras');
+
 // reconciliação: importar extrato, conciliação automática do depósito e lançamento da comissão
 await visit(`${cNew}/reconciliacao?account=121`, '17-reconciliacao-vazia', '#tab .alert');
 await page.click('#import');

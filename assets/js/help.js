@@ -173,6 +173,7 @@ export const HELP = {
     steps: [
       'Escolha o ficheiro: aparece primeiro uma pré-visualização com o que vai ser criado.',
       'Se houver erros, nada é gravado; corrija o ficheiro e tente de novo.',
+      'Para importar faturas de fornecedores, escolha o tipo "Compras e despesas" e use o modelo: uma linha por documento, em CVE ou noutra moeda com o câmbio. As que já estiverem registadas são saltadas.',
       'Para exportar o SAF-T, escolha o exercício e o tipo (C contabilidade, F faturação) e valide antes de enviar.',
     ],
     terms: [['SAF-T CV', 'Ficheiro normalizado (XML) com a contabilidade ou a faturação, exigido pela DNRE.']],

@@ -15,6 +15,7 @@ use Ideia\UserError;
  *  - terceiros:   nif; nome; tipo (C/F/A/O); morada; cidade; pais; email; telefone; conta
  *  - saldos:      conta; debito; credito                       (gera o lançamento de abertura)
  *  - lancamentos: data; diario; documento; descricao; conta; debito; credito; nif; descricao_linha; codigo_iva; base_iva; lancamento
+ *  - compras:     uma linha por fatura ou despesa de fornecedor (ver PurchaseSheet)
  *
  * Os lançamentos são agrupados pela coluna "lancamento" (se existir) ou por data + diário + documento.
  */
@@ -25,6 +26,7 @@ final class Csv
         'terceiros' => ['nif', 'nome', 'tipo', 'morada', 'cidade', 'pais', 'email', 'telefone', 'conta'],
         'saldos' => ['conta', 'debito', 'credito'],
         'lancamentos' => ['lancamento', 'data', 'diario', 'documento', 'descricao', 'conta', 'debito', 'credito', 'nif', 'descricao_linha', 'codigo_iva', 'base_iva'],
+        'compras' => ['tipo', 'data', 'documento', 'fornecedor', 'nif', 'pais', 'total', 'iva', 'codigo_iva', 'conta', 'descricao', 'moeda', 'cambio', 'vencimento', 'pago_em', 'meio_pagamento', 'conta_pagamento', 'retencao', 'iud'],
     ];
 
     private const ALIASES = [
@@ -48,6 +50,17 @@ final class Csv
         'codigo_iva' => ['codigo_iva', 'iva', 'vat_code'],
         'base_iva' => ['base_iva', 'base', 'vat_base'],
         'lancamento' => ['lancamento', 'entry', 'n_lancamento', 'id'],
+        'fornecedor' => ['fornecedor', 'supplier', 'nome', 'name'],
+        'total' => ['total', 'valor', 'amount'],
+        'iva' => ['iva', 'valor_iva', 'vat_amount'],
+        'moeda' => ['moeda', 'currency'],
+        'cambio' => ['cambio', 'taxa_de_cambio', 'exchange_rate'],
+        'vencimento' => ['vencimento', 'data_de_vencimento', 'due_date'],
+        'pago_em' => ['pago_em', 'data_de_pagamento', 'paid_at'],
+        'meio_pagamento' => ['meio_pagamento', 'meio_de_pagamento', 'payment_method'],
+        'conta_pagamento' => ['conta_pagamento', 'conta_de_pagamento', 'caixa_banco'],
+        'retencao' => ['retencao', 'retencao_na_fonte', 'withholding'],
+        'iud' => ['iud'],
     ];
 
     public static function template(string $type): string
@@ -63,6 +76,10 @@ final class Csv
                 ['1', '2025-01-15', 'VEN', 'FTE 2025/1', 'Venda serviços', '211', '11500,00', '', '123456789', '', '', ''],
                 ['1', '2025-01-15', 'VEN', 'FTE 2025/1', 'Venda serviços', '721', '', '10000,00', '', '', '', ''],
                 ['1', '2025-01-15', 'VEN', 'FTE 2025/1', 'Venda serviços', '2433', '', '1500,00', '', 'IVA', 'NOR', '10000,00'],
+            ],
+            'compras' => [
+                ['fatura', '2025-01-10', 'FT 2025/12', 'Fornecedor Exemplo Lda', '234567891', 'CV', '11500,00', '1500,00', '', '622', 'Serviços de contabilidade', '', '', '2025-02-09', '2025-01-31', 'TB', '', '', ''],
+                ['fatura-recibo', '2025-01-15', 'INV-0042', 'Software Example Inc', '', 'US', '20,00', '', '', '622', 'Subscrição mensal', 'USD', '101,50', '', '', 'CC', '', '', ''],
             ],
         ];
         $out = fopen('php://temp', 'w+');
@@ -114,6 +131,7 @@ final class Csv
             'terceiros' => ['nome'],
             'saldos' => ['conta', 'debito', 'credito'],
             'lancamentos' => ['data', 'conta', 'debito', 'credito'],
+            'compras' => ['data', 'documento', 'fornecedor', 'total'],
         };
         $missing = array_diff($required, $cols);
         if ($missing) {
@@ -317,6 +335,10 @@ final class Csv
                     $result['entries'] = count($groups);
                     $result['imported'] = $n;
                     break;
+
+                case 'compras':
+                    $result = PurchaseSheet::run($db, $rows, !array_key_exists('validate', $options) || !empty($options['validate']), $errors) + $result;
+                    break;
             }
             if ($commit && $errors) {
                 throw new ImportFailed($errors);
@@ -335,6 +357,16 @@ final class Csv
                 return $result;
             }
             $result['committed'] = true;
+        } elseif ($type === 'compras') {
+            // a pré-visualização faz a importação completa e desfaz tudo: mostra os mesmos erros e totais que a gravação
+            try {
+                $db->transaction(static function () use ($run): void {
+                    $run();
+                    throw new PreviewDone();
+                });
+            } catch (PreviewDone) {
+                $result['committed'] = false;
+            }
         } else {
             $run();
         }
