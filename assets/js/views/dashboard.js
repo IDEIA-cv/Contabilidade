@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { state, go, cpath, setCrumbs } from '../main.js';
 import { barChart, hbars, pieChart } from '../charts.js';
-import { esc, money, MONTHS, pct, signClass } from '../util.js';
+import { carriedText, esc, money, MONTHS, pct, signClass } from '../util.js';
 import { calItem } from './calendar.js';
 
 /** Aviso sobre o uso por várias pessoas (pasta partilhada, rede local, gravações em simultâneo); fecha-se uma vez por browser. */
@@ -85,6 +85,7 @@ export async function render({ view, query }) {
   const vat = vatLabels(d.kpis.some((k) => k.key === 'teu'));
   const note = (key) => (vat[key] ? `<span class="title-note" data-vat="${key}" title="${esc(vat[key][1])}">${vat[key][0]}</span>` : '');
   const title = (text, key) => `<span>${text} ${note(key)}</span>`;
+  const carried = d.carried_years || [];
   const pending = steps.filter(([done]) => !done);
   const noData = d.monthly.vendas.every((v) => !v) && d.monthly.gastos.every((v) => !v);
   view.innerHTML = `
@@ -115,7 +116,7 @@ export async function render({ view, query }) {
         <div class="value ${signClass(k.value)}">${money(k.value)}</div>
         <div class="delta muted">${k.change !== null ? `<span class="${k.change >= 0 ? 'pos' : 'neg'}">${k.change >= 0 ? '▲' : '▼'} ${pct(Math.abs(k.change))}</span> vs ${y - 1}` : esc(k.hint)}${vat[k.key] ? `${k.change !== null || k.hint ? ' · ' : ''}${note(k.key)}` : ''}</div></div>`).join('')}</div>
     <div class="grid cols-2">
-      <div class="card"><h2>${title('Dívidas em aberto', 'debts')} <span class="muted small">saldos das contas 21 e 22 em ${y}</span></h2>${debtTiles(debts, sales, buys)}</div>
+      <div class="card"><h2>${title('Dívidas em aberto', 'debts')} <span class="muted small">saldos das contas 21 e 22 ${carried.length ? `até ${y}` : `em ${y}`}</span></h2>${debtTiles(debts, sales, buys)}</div>
       <div class="card"><h2>${title('Produtos e serviços mais vendidos', 'sold')} <a class="small" href="#/${cpath('estatisticas/vendas')}">detalhe</a></h2><div id="sold"></div></div>
     </div>
     ${panel ? `<div class="grid cols-2">
@@ -128,7 +129,7 @@ export async function render({ view, query }) {
     </div>` : ''}` : ''}
     <div class="grid cols-2">
       <div class="card"><h2>${title('Vendas e gastos por mês', 'flow')} <span class="muted small">clique para ver os lançamentos</span></h2><div id="ch-sales"></div></div>
-      <div class="card"><h2>${title('Meios financeiros no fim do mês', 'mfl')}</h2><div id="ch-cash"></div></div>
+      <div class="card"><h2>${title('Meios financeiros no fim do mês', 'mfl')} <span class="muted small">saldo em caixa e bancos</span></h2><div id="ch-cash"></div></div>
     </div>
     <div class="grid cols-2">
       <div class="card"><h2>${title('Estrutura de gastos', 'costs')} <a class="small" href="#/${cpath('estatisticas/gastos')}">detalhe</a></h2><div id="costs"></div></div>
@@ -139,7 +140,7 @@ export async function render({ view, query }) {
       <div class="kpi"><div class="label">Depreciações de ${y}</div><div class="value">${money(d.assets.depreciation)}</div><div class="small muted">${d.assets.depreciation_pct_costs !== null ? pct(d.assets.depreciation_pct_costs) + ' dos gastos' : ''}${d.assets.pending ? ` · <a class="underline" href="#/${cpath('imobilizado')}">${d.assets.pending} por lançar</a>` : ''}</div></div>
       <div class="kpi"><div class="label">Valor líquido dos bens</div><div class="value">${money(d.assets.net)}</div><div class="small muted">custo ${money(d.assets.cost)}</div></div>
     </div></div>` : ''}
-    <div class="card small muted">Margem bruta: <b>${pct(d.margin_pct)}</b> · Margem líquida: <b>${pct(d.net_margin_pct)}</b> · Indicadores calculados neste computador a partir dos lançamentos validados.</div>
+    <div class="card small muted">Margem bruta: <b>${pct(d.margin_pct)}</b> · Margem líquida: <b>${pct(d.net_margin_pct)}</b> · Indicadores calculados neste computador a partir dos lançamentos validados.${carried.length ? `<p class="mt-10" id="pn-carried">${esc(carriedText(carried, y))}</p>` : ''}</div>
     </div>`;
 
   view.querySelector('#shared-notice-ok')?.addEventListener('click', () => { dismissNotice(); view.querySelector('#shared-notice').remove(); countNotices(view); });
