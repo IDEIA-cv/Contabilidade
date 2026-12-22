@@ -186,6 +186,8 @@ button, .btn { font: inherit; border: 1px solid var(--border); background: var(-
 button:hover, .btn:hover { border-color: var(--primary); text-decoration: none; }
 button.primary, .btn.primary { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
 button.danger, .btn.danger { color: var(--bad); }
+/* confirmação de apagar, anular ou desligar: é a ação da janela (a última), por isso fica cheia */
+.modal footer button.danger:last-child { background: var(--bad); border-color: var(--bad); color: var(--on-status); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .icon-btn { padding: var(--space-4) var(--space-8); }
 input, select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field-border); border-radius: var(--radius-field); padding: 7px 9px; min-width: 0; }

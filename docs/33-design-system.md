@@ -81,7 +81,7 @@ Formulários longos: campos em `form`, agrupados em cartões, e os botões em `s
 - Português europeu, frases curtas, sem “por favor”. Fale com o utilizador na terceira pessoa: “Escolha o cliente”.
 - Só a primeira letra em maiúscula: “Fatura de fornecedor”.
 - Botões com verbo: “Guardar”, “Registar pagamento”. As mesmas palavras em todo o lado: **Guardar** (não Gravar), **Apagar** (rascunhos e registos), **Anular** (documentos já emitidos), **Imprimir / PDF** (a janela do browser também guarda em PDF), **Voltar à lista**.
-- Confirmação: título em pergunta (“Apagar rascunho?”), a consequência no texto, e o verbo no botão. Se apaga, anula ou desliga, `confirmDialog(…, { danger: true })`: o botão fica vermelho. O texto não repete a pergunta.
+- Confirmação: título em pergunta (“Apagar rascunho?”), a consequência no texto, e o verbo no botão. Se apaga, anula ou desliga, `confirmDialog(…, { danger: true })`: o botão fica todo vermelho (num ecrã, `danger` tem só as letras vermelhas). O texto não repete a pergunta.
 - Erro: o que falhou e como resolver. “O NIF tem de ter 9 algarismos.”
 - Lista vazia: “Ainda não há…” e o passo seguinte; ou “Não há … com este filtro.”
 - Dinheiro `115 000,00` com `money()`, datas `22/12/2026` com `fmtDate()`, percentagens `15%`. A moeda (ECV) só no total ou na etiqueta.
