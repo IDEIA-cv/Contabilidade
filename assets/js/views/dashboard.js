@@ -1,4 +1,5 @@
-// Painel de gestão: indicadores do ano até ao último mês com movimentos, séries mensais e atalhos.
+// Painel de gestão em dois separadores: "Resumo" (indicadores do ano até ao último mês com movimentos, gráficos e tabelas)
+// e "Notificações" (avisos do que está por fazer). O separador aberto fica no endereço (?tab=notificacoes).
 import { api } from '../api.js';
 import { state, go, cpath, setCrumbs } from '../main.js';
 import { barChart, hbars, pieChart } from '../charts.js';
@@ -24,7 +25,7 @@ const sharedNotice = (remote) => `<div class="alert info" id="shared-notice" rol
 
 const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: 'relatorios/dr', rl: 'relatorios/dr', mfl: 'relatorios/razao?account=1', iva: 'iva', teu: 'teu' };
 
-export async function render({ view }) {
+export async function render({ view, query }) {
   setCrumbs('Painel');
   const y = state.year;
   const [d, costs, top, info, sales, items, buys, rec, rem, debts, sold, cal, fp, ob, panel] = await Promise.all([
@@ -63,6 +64,10 @@ export async function render({ view }) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Painel ${y}</h1><p class="muted">Acumulado de janeiro a ${MONTHS[d.to - 1].toLowerCase()}${d.has_previous ? `, comparado com o mesmo período de ${y - 1}` : ''}.</p></div>
       <div class="toolbar"><a class="btn primary" href="#/${cpath('vendas/novo?type=FT')}">Nova fatura</a><a class="btn" href="#/${cpath('vendas/novo?type=OR')}">Novo orçamento</a><a class="btn" href="#/${cpath('lancamento/novo')}">Novo lançamento</a></div></div>
+    <div class="tabs no-print" role="tablist" aria-label="Painel">
+      <button type="button" role="tab" id="pt-resumo" data-tab="resumo" aria-controls="pp-resumo">Resumo</button>
+      <button type="button" role="tab" id="pt-notificacoes" data-tab="notificacoes" aria-controls="pp-notificacoes">Notificações <span class="badge" id="pt-count" hidden></span></button></div>
+    <div role="tabpanel" id="pp-notificacoes" aria-labelledby="pt-notificacoes">
     ${noticeDismissed() ? '' : sharedNotice(Boolean(info.allow_remote))}
     ${pending.length || (ob && !ob.finished && (ob.later || ob.auto_open)) ? `<div class="card"><h2>Primeiros passos</h2>${ob && !ob.finished ? `<p><a class="btn" data-admin href="#/${cpath('arranque')}">Abrir o assistente de arranque</a> <span class="small muted">dados da empresa, regime, parâmetros fiscais, saldos de abertura e faturação, passo a passo</span></p>` : ''}<ol class="steps">${steps.map(([done, label, href]) => `<li class="${done ? 'done' : ''}">${done ? '✓ ' : ''}<a href="#/${cpath(href)}">${esc(label)}</a></li>`).join('')}</ol></div>` : ''}
     ${late.length ? `<div class="alert warn" id="cal-late"><b>Prazos ultrapassados</b><ul class="cal-list">${late.map(calItem).join('')}</ul>${calLink}</div>` : ''}
@@ -73,9 +78,12 @@ export async function render({ view }) {
     ${rem.due ? `<div class="alert warn">${rem.due} cliente(s) com faturas vencidas (${money(rem.overdue_cents)}) não recebem um lembrete há mais de ${rem.after_days} dias. <a href="#/${cpath('dividas?overdue=1')}">Enviar lembretes de cobrança</a></div>` : ''}
     ${buys.overdue || buys.week ? `<div class="alert ${buys.overdue ? 'warn' : 'info'}">${buys.overdue ? `Tem <b>${money(buys.overdue)}</b> de faturas de fornecedores vencidas` : ''}${buys.overdue && buys.week ? ' e ' : ''}${buys.week ? `${buys.overdue ? '' : 'Tem '}${money(buys.week)} a pagar nos próximos 7 dias` : ''}. <a href="#/${cpath('pagamentos')}">Ver mapa de pagamentos</a></div>` : ''}
     ${(d.negative_cash || []).map((c) => `<div class="alert warn">A conta <b>${esc(c.account)}${c.name ? ' · ' + esc(c.name) : ''}</b> tem saldo credor de <b>${money(-c.balance)}</b>: saiu mais dinheiro do que entrou. Verifique se algum pagamento foi registado na conta errada (por exemplo, em numerário em vez de transferência). <a href="#/${cpath('relatorios/razao?account=' + encodeURIComponent(c.account))}">Ver extrato da conta</a></div>`).join('')}
-    ${noData ? `<div class="alert info">Ainda não há lançamentos validados em ${y}. Comece por <a href="#/${cpath('lancamento/novo')}">criar um lançamento</a> ou <a href="#/${cpath('importar')}">importar o histórico</a>.</div>` : ''}
     ${d.inventory_pending > 0 ? `<div class="alert warn">Há <b>${money(d.inventory_pending)}</b> de compras de mercadorias ou matérias por passar ao inventário: a margem bruta ainda não desconta o custo do que foi vendido. <a href="#/${cpath('exercicios')}">Fazer o apuramento do inventário</a></div>` : ''}
     ${info.drafts ? `<div class="alert warn">Há ${info.drafts} lançamento(s) em rascunho que não entram nos relatórios. <a href="#/${cpath('lancamentos?status=rascunho')}">Ver rascunhos</a></div>` : ''}
+    <div class="empty" id="pn-none" hidden>Sem avisos: não há nada por fazer.</div>
+    </div>
+    <div role="tabpanel" id="pp-resumo" aria-labelledby="pt-resumo">
+    ${noData ? `<div class="alert info">Ainda não há lançamentos validados em ${y}. Comece por <a href="#/${cpath('lancamento/novo')}">criar um lançamento</a> ou <a href="#/${cpath('importar')}">importar o histórico</a>.</div>` : ''}
     <div class="kpis">${d.kpis.map((k) => `<div class="kpi" data-href="${LINKS[k.key] || ''}" title="${esc(k.hint)}">
         <div class="label">${esc(k.label)}</div>
         <div class="value ${signClass(k.value)}">${money(k.value)}</div>
@@ -105,9 +113,10 @@ export async function render({ view }) {
       <div class="kpi"><div class="label">Depreciações de ${y}</div><div class="value">${money(d.assets.depreciation)}</div><div class="small muted">${d.assets.depreciation_pct_costs !== null ? pct(d.assets.depreciation_pct_costs) + ' dos gastos' : ''}${d.assets.pending ? ` · <a style="text-decoration:underline" href="#/${cpath('imobilizado')}">${d.assets.pending} por lançar</a>` : ''}</div></div>
       <div class="kpi"><div class="label">Valor líquido dos bens</div><div class="value">${money(d.assets.net)}</div><div class="small muted">custo ${money(d.assets.cost)}</div></div>
     </div></div>` : ''}
-    <div class="card small muted">Margem bruta: <b>${pct(d.margin_pct)}</b> · Margem líquida: <b>${pct(d.net_margin_pct)}</b> · Indicadores calculados neste computador a partir dos lançamentos validados.</div>`;
+    <div class="card small muted">Margem bruta: <b>${pct(d.margin_pct)}</b> · Margem líquida: <b>${pct(d.net_margin_pct)}</b> · Indicadores calculados neste computador a partir dos lançamentos validados.</div>
+    </div>`;
 
-  view.querySelector('#shared-notice-ok')?.addEventListener('click', () => { dismissNotice(); view.querySelector('#shared-notice').remove(); });
+  view.querySelector('#shared-notice-ok')?.addEventListener('click', () => { dismissNotice(); view.querySelector('#shared-notice').remove(); countNotices(view); });
   view.querySelectorAll('.kpi[data-href]').forEach((k) => { if (k.dataset.href) k.onclick = () => go(cpath(k.dataset.href)); });
   const cut = (arr) => arr.map((v, i) => (i < d.to ? v : null));
   const series = [
@@ -141,6 +150,46 @@ export async function render({ view }) {
   } else {
     soldEl.innerHTML = `<div class="empty">Ainda não há faturas emitidas em ${y}. <a href="#/${cpath('vendas/novo?type=FT')}">Emitir uma fatura</a></div>`;
   }
+  // só no fim: os gráficos medem a largura disponível, que é zero num separador escondido
+  countNotices(view);
+  bindTabs(view, query.tab === 'notificacoes' ? 'notificacoes' : 'resumo');
+}
+
+/** Número de avisos no separador (amarelo quando algum é urgente); sem avisos, mostra a mensagem de lista vazia. */
+function countNotices(view) {
+  const notices = view.querySelectorAll('#pp-notificacoes > .alert, #pp-notificacoes > .card');
+  const badge = view.querySelector('#pt-count');
+  badge.textContent = notices.length;
+  badge.hidden = !notices.length;
+  badge.classList.toggle('warn', [...notices].some((n) => n.classList.contains('warn')));
+  view.querySelector('#pn-none').hidden = notices.length > 0;
+}
+
+/** Troca de separador sem voltar a pedir os dados; o endereço acompanha: recarregar mantém o separador e "Voltar" regressa ao anterior, como nos outros ecrãs. */
+function bindTabs(view, initial) {
+  const tabs = [...view.querySelectorAll('[role="tab"]')];
+  const show = (key) => tabs.forEach((t) => {
+    const on = t.dataset.tab === key;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    view.querySelector(`#pp-${t.dataset.tab}`).hidden = !on;
+  });
+  const open = (t) => {
+    if (t.getAttribute('aria-selected') === 'true') return;
+    show(t.dataset.tab);
+    history.pushState(null, '', `#/${cpath('painel')}${t.dataset.tab === 'resumo' ? '' : `?tab=${t.dataset.tab}`}`);
+  };
+  tabs.forEach((t, i) => {
+    t.onclick = () => open(t);
+    t.onkeydown = (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      open(next);
+    };
+  });
+  show(initial);
 }
 
 /** Dívida atual: o que os clientes devem, o que se deve a fornecedores e a diferença (lançamentos validados). */

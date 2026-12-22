@@ -123,7 +123,7 @@ await page.click('[data-goto="5"]');
 await page.click('#wz-finish-panel');
 await page.waitForURL(/\/painel/, { timeout: 15000 });
 await page.waitForSelector('.kpi');
-expect(!(await page.isVisible('a[href$="/arranque"]')), 'Painel sem o botão do assistente depois de concluído');
+expect(!(await page.locator('#pp-notificacoes a[href$="/arranque"]').count()), 'Painel sem o botão do assistente depois de concluído');
 st = (await api('onboarding.status', { c })).data;
 expect(st.finished, 'assistente concluído');
 
@@ -134,6 +134,7 @@ await page.waitForSelector('#wz-step');
 await page.click('#wz-later');
 await page.waitForURL(/\/painel/, { timeout: 15000 });
 await page.waitForSelector('.kpi');
+await page.click('#pt-notificacoes');
 expect(await page.isVisible('a[href$="/arranque"]'), 'Painel com "Abrir o assistente de arranque"');
 await page.click('a[href$="/arranque"]');
 await page.waitForSelector('#wz-step[data-step="empresa"]');
