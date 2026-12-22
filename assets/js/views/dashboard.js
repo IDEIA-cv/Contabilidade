@@ -28,6 +28,26 @@ const SHOW_QUOTES_AND_TERMS = false;
 
 const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: 'relatorios/dr', rl: 'relatorios/dr', mfl: 'relatorios/razao?account=1', iva: 'iva', teu: 'teu' };
 
+/**
+ * Indicação discreta "com IVA" / "sem IVA" de cada cartão. Vendas, gastos e bens vêm dos lançamentos, sem o IVA dedutível; as dívidas
+ * e o dinheiro contam o total das faturas. No REMPE as vendas não têm IVA e o IVA das compras não se deduz: fica nos gastos e nos bens.
+ */
+function vatLabels(rempe) {
+  const COM = 'com IVA', SEM = 'sem IVA';
+  const cost = 'O IVA que não é dedutível conta como gasto.';
+  const mixed = rempe ? ['compras com IVA', 'No REMPE o IVA das compras não é dedutível e conta como gasto.'] : [SEM, cost];
+  const spent = rempe ? [COM, mixed[1]] : [SEM, cost];
+  const sales = [SEM, 'Vendas e serviços sem IVA (contas 71 e 72).'];
+  return {
+    vn: sales, mb: mixed, ebitda: mixed, rl: mixed,
+    mfl: [COM, 'Dinheiro em caixa e nos bancos: os recebimentos e pagamentos incluem o IVA das faturas.'],
+    debts: [rempe ? 'fornecedores com IVA' : COM, 'Total das faturas por receber e por pagar, com o IVA.'],
+    overdue: rempe ? null : [COM, 'Total das faturas por receber, com o IVA.'],
+    month: sales, sold: sales, top: sales, flow: mixed, costs: spent,
+    assets: rempe ? [COM, 'No REMPE o IVA dos bens não é dedutível e faz parte do custo.'] : [SEM, 'O IVA que não é dedutível faz parte do custo do bem.'],
+  };
+}
+
 export async function render({ view, query }) {
   setCrumbs('Painel');
   const y = state.year;
@@ -62,6 +82,9 @@ export async function render({ view, query }) {
   const soon = cal.items.filter((o) => o.status === 'proximo');
   const undated = cal.items.filter((o) => o.status === 'sem_prazo');
   const calLink = `<a href="#/${cpath('calendario')}">Ver calendário</a>`;
+  const vat = vatLabels(d.kpis.some((k) => k.key === 'teu'));
+  const note = (key) => (vat[key] ? `<span class="title-note" data-vat="${key}" title="${esc(vat[key][1])}">${vat[key][0]}</span>` : '');
+  const title = (text, key) => `<span>${text} ${note(key)}</span>`;
   const pending = steps.filter(([done]) => !done);
   const noData = d.monthly.vendas.every((v) => !v) && d.monthly.gastos.every((v) => !v);
   view.innerHTML = `
@@ -90,28 +113,28 @@ export async function render({ view, query }) {
     <div class="kpis">${d.kpis.map((k) => `<div class="kpi" data-href="${LINKS[k.key] || ''}" title="${esc(k.hint)}">
         <div class="label">${esc(k.label)}</div>
         <div class="value ${signClass(k.value)}">${money(k.value)}</div>
-        <div class="delta muted">${k.change !== null ? `<span class="${k.change >= 0 ? 'pos' : 'neg'}">${k.change >= 0 ? '▲' : '▼'} ${pct(Math.abs(k.change))}</span> vs ${y - 1}` : esc(k.hint)}</div></div>`).join('')}</div>
+        <div class="delta muted">${k.change !== null ? `<span class="${k.change >= 0 ? 'pos' : 'neg'}">${k.change >= 0 ? '▲' : '▼'} ${pct(Math.abs(k.change))}</span> vs ${y - 1}` : esc(k.hint)}${vat[k.key] ? `${k.change !== null || k.hint ? ' · ' : ''}${note(k.key)}` : ''}</div></div>`).join('')}</div>
     <div class="grid cols-2">
-      <div class="card"><h2>Dívidas em aberto <span class="muted small">saldos das contas 21 e 22 em ${y}</span></h2>${debtTiles(debts, sales, buys)}</div>
-      <div class="card"><h2>Produtos e serviços mais vendidos <a class="small" href="#/${cpath('estatisticas/vendas')}">detalhe</a></h2><div id="sold"></div></div>
+      <div class="card"><h2>${title('Dívidas em aberto', 'debts')} <span class="muted small">saldos das contas 21 e 22 em ${y}</span></h2>${debtTiles(debts, sales, buys)}</div>
+      <div class="card"><h2>${title('Produtos e serviços mais vendidos', 'sold')} <a class="small" href="#/${cpath('estatisticas/vendas')}">detalhe</a></h2><div id="sold"></div></div>
     </div>
     ${panel ? `<div class="grid cols-2">
-      <div class="card" id="pn-month"><h2>Vendas do mês <span class="muted small">contas 71 e 72</span></h2>${monthSalesCard(panel.month_sales)}</div>
-      <div class="card" id="pn-overdue"><h2>Dívidas vencidas de clientes <a class="small" href="#/${cpath('dividas?overdue=1')}">detalhe</a></h2>${overdueCard(panel.overdue)}</div>
+      <div class="card" id="pn-month"><h2>${title('Vendas do mês', 'month')} <span class="muted small">contas 71 e 72</span></h2>${monthSalesCard(panel.month_sales)}</div>
+      <div class="card" id="pn-overdue"><h2>${title('Dívidas vencidas de clientes', 'overdue')} <a class="small" href="#/${cpath('dividas?overdue=1')}">detalhe</a></h2>${overdueCard(panel.overdue)}</div>
     </div>
     ${SHOW_QUOTES_AND_TERMS ? `<div class="grid cols-2">
       <div class="card" id="pn-quotes"><h2>Orçamentos de ${y} <a class="small" href="#/${cpath('vendas?type=OR')}">ver orçamentos</a></h2>${quotesCard(panel.quotes, y)}</div>
       <div class="card" id="pn-terms"><h2>Prazos médios <a class="small" href="#/${cpath('estatisticas/prazos')}">detalhe</a></h2>${termsCard(panel.terms, y)}</div>
     </div>` : ''}` : ''}
     <div class="grid cols-2">
-      <div class="card"><h2>Vendas e gastos por mês <span class="muted small">clique numa barra para ver os lançamentos</span></h2><div id="ch-sales"></div></div>
-      <div class="card"><h2>Meios financeiros no fim do mês</h2><div id="ch-cash"></div></div>
+      <div class="card"><h2>${title('Vendas e gastos por mês', 'flow')} <span class="muted small">clique para ver os lançamentos</span></h2><div id="ch-sales"></div></div>
+      <div class="card"><h2>${title('Meios financeiros no fim do mês', 'mfl')}</h2><div id="ch-cash"></div></div>
     </div>
     <div class="grid cols-2">
-      <div class="card"><h2>Estrutura de gastos <a class="small" href="#/${cpath('estatisticas/gastos')}">detalhe</a></h2><div id="costs"></div></div>
-      <div class="card"><h2>Maiores clientes <a class="small" href="#/${cpath('estatisticas/terceiros')}">detalhe</a></h2><div id="top"></div></div>
+      <div class="card"><h2>${title('Estrutura de gastos', 'costs')} <a class="small" href="#/${cpath('estatisticas/gastos')}">detalhe</a></h2><div id="costs"></div></div>
+      <div class="card"><h2>${title('Maiores clientes', 'top')} <a class="small" href="#/${cpath('estatisticas/terceiros')}">detalhe</a></h2><div id="top"></div></div>
     </div>
-    ${d.assets ? `<div class="card"><h2>Imobilizado <a class="small" href="#/${cpath('imobilizado')}">ver bens</a></h2><div class="kpis">
+    ${d.assets ? `<div class="card"><h2>${title('Imobilizado', 'assets')} <a class="small" href="#/${cpath('imobilizado')}">ver bens</a></h2><div class="kpis">
       <div class="kpi"><div class="label">Investimento em ${y}</div><div class="value">${money(d.assets.investment)}</div><div class="small muted">${d.assets.acquired} bem(ns) adquirido(s)</div></div>
       <div class="kpi"><div class="label">Depreciações de ${y}</div><div class="value">${money(d.assets.depreciation)}</div><div class="small muted">${d.assets.depreciation_pct_costs !== null ? pct(d.assets.depreciation_pct_costs) + ' dos gastos' : ''}${d.assets.pending ? ` · <a class="underline" href="#/${cpath('imobilizado')}">${d.assets.pending} por lançar</a>` : ''}</div></div>
       <div class="kpi"><div class="label">Valor líquido dos bens</div><div class="value">${money(d.assets.net)}</div><div class="small muted">custo ${money(d.assets.cost)}</div></div>

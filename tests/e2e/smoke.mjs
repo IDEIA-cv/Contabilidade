@@ -34,6 +34,11 @@ await visit(`${c}/painel`, '02-painel', '.kpi');
 if (!(await page.isVisible('#pp-resumo .kpi')) || await page.isVisible('#pp-notificacoes')) errors.push('[painel] devia abrir no separador Resumo');
 // Resumo com menos informação: ficam as vendas do mês e as dívidas vencidas; orçamentos e prazos médios estão escondidos
 if (!(await page.isVisible('#pn-month')) || !(await page.isVisible('#pn-overdue')) || await page.$('#pn-quotes, #pn-terms')) errors.push('[painel] cartões do Resumo errados');
+// "com IVA" / "sem IVA" em cada cartão (a empresa de demonstração está no regime normal)
+const vat = await page.$$eval('#pp-resumo [data-vat]', (els) => Object.fromEntries(els.map((e) => [e.dataset.vat, e.textContent])));
+for (const [text, keys] of [['sem IVA', ['vn', 'mb', 'ebitda', 'rl', 'sold', 'month', 'flow', 'costs', 'top', 'assets']], ['com IVA', ['mfl', 'debts', 'overdue']]]) {
+  for (const k of keys) if (vat[k] !== text) errors.push(`[painel] cartão ${k}: "${vat[k]}" em vez de "${text}"`);
+}
 await page.click('#pt-notificacoes');
 if (await page.isVisible('#pp-resumo') || !(await page.isVisible('#pp-notificacoes')) || !page.url().endsWith('painel?tab=notificacoes')) errors.push('[painel] separador Notificações não abriu');
 const notices = () => page.locator('#pp-notificacoes > .alert, #pp-notificacoes > .card').count();
