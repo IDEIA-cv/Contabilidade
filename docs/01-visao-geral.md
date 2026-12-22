@@ -6,10 +6,11 @@ Dar às micro, pequenas e médias empresas de Cabo Verde (e aos gabinetes de con
 
 - funciona sem internet, no próprio computador, ou (desde a v0.12) num servidor próprio, com HTTPS e utilizadores obrigatórios ([21-servidor](21-servidor.md));
 - guarda cada empresa num único ficheiro (`.ideia`) que se copia para outro PC ou Mac;
+- traz a faturação do **Vendus** pela API e compara os totais dos dois programas mês a mês ([31](31-importacao-vendus.md));
 - importa o histórico de outros programas (SAF-T do Primavera, PHC, Sage, Vendus; folhas Excel);
 - exporta o SAF-T CV de contabilidade e, numa fase seguinte, liga-se ao e-Fatura.
 
-## Módulos (versão 0.26)
+## Módulos (versão 0.30)
 
 | Área | O que existe |
 |------|--------------|
@@ -21,7 +22,7 @@ Dar às micro, pequenas e médias empresas de Cabo Verde (e aos gabinetes de con
 | Pessoal | Trabalhadores, processamento de salários (INPS, IRPS pela tabela ou taxa, abonos, faltas, horas extra, férias, 13.º mês), recibos, pagamentos e obrigações do dia 15, mapa anual, simulador de custo, importação de trabalhadores |
 | Relatórios | Balancete, extrato de conta, diário, balanço e demonstração dos resultados com o ano anterior; apuramento do IVA e do TEU; Excel, CSV e PDF |
 | Estatísticas | Rácios, vendas e artigos, compras, prazos de pagamento, gastos, clientes e fornecedores, orçamento, previsão, indicadores próprios, **Pessoal** (custo, efetivo, absentismo, horas extra) e relatório de atividade |
-| Dados e configuração | Importação SAF-T e Excel/CSV, exportação SAF-T CV, exercícios e fecho, fecho do mês, prestação de contas (pacote e ata), códigos de IVA, parâmetros fiscais com datas, histórico de atividade, calendário de prazos e feriados |
+| Dados e configuração | **Importação do Vendus com comparação dos totais**, importação SAF-T e Excel/CSV, exportação SAF-T CV, exercícios e fecho, fecho do mês, prestação de contas (pacote e ata), códigos de IVA, parâmetros fiscais com datas, histórico de atividade, calendário de prazos e feriados |
 | Programa | Utilizadores e perfis, notificações, atualizações assinadas dentro do programa, envio de erros, ajuda "?" em cada ecrã, pesquisa global (Ctrl+K), tema claro/escuro, versão portátil (sem instalação) e modo servidor |
 
 A história de cada versão está no [roadmap](10-roadmap.md).

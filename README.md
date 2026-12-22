@@ -4,7 +4,20 @@
 
 Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF), que funciona **no seu computador** (PC ou Mac), sem cloud. Cada empresa é um único ficheiro `.ideia` que se copia para outro computador.
 
-## Funcionalidades (v0.26)
+## Usa o Vendus? Traga a faturação e confira os totais
+
+**Novo na v0.30.** O programa liga-se ao Vendus, copia clientes, artigos, faturas, notas de crédito e recibos, lança tudo na contabilidade e compara os dois programas **mês a mês**: documentos, IVA, total, recibos e o que falta receber.
+
+- **Só lê do Vendus**: nada é criado, alterado ou anulado lá
+- Mantém os **números e as datas originais**, e nada é comunicado outra vez à e-Fatura
+- O que não bate certo aparece a vermelho, com o documento e o motivo
+- A chave de acesso não fica guardada
+
+<p align="center"><img src="assets/img/ajuda/importar-vendus.png" alt="Comparação mês a mês entre o Vendus e o IDEIA Contabilidade, com dados fictícios" width="760"></p>
+
+Testado com três anos de uma conta real: 36 meses iguais ao Vendus. [Como funciona](docs/31-importacao-vendus.md). <sub>O IDEIA Contabilidade é independente e não tem ligação à empresa que faz o Vendus.</sub>
+
+## Funcionalidades (v0.30)
 
 - **Assistente de arranque** para empresas novas (dados, regime, parâmetros fiscais, saldos de abertura, faturação) e **pesquisa global** na barra do topo (Ctrl+K)
 - **Vendas**: artigos (produtos e serviços), faturas, faturas-recibo, orçamentos, pró-formas, guias de entrega e de transporte, notas de crédito e de débito, recibos — numeração automática por tipo e série, impressão A4/PDF, lançamento contabilístico automático (a comunicação e-Fatura à DNRE será ligada quando houver credenciais)
@@ -25,6 +38,7 @@ Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF
 - Apuramento do IVA com mapas por código e por cliente/fornecedor
 - **Imobilizado**: fichas dos bens, depreciações e amortizações lançadas por exercício, abate e venda, mapa de depreciações
 - Fecho do exercício e abertura do seguinte
+- **Importação do Vendus** pela API, com comparação dos totais mês a mês (v0.30)
 - **Importação** do histórico por SAF-T (Primavera, PHC, Sage…) e por folhas Excel/CSV; **exportação** SAF-T CV 1.01_01 (contabilidade ou completo), validada com o XSD oficial
 - **Estatísticas**: painel (com imobilizado), rácios, vendas por artigo e por tipo de artigo com margem, compras por fornecedor e conta, prazos reais de recebimento e pagamento, gastos, antiguidade de saldos, orçamento, previsão, indicadores próprios, **pessoal** (custo, efetivo, absentismo, horas extra), relatório de gestão
 - Cópias de segurança verificadas (automáticas todos os dias) e restauro
@@ -67,7 +81,7 @@ Em cada push corre a CI de qualidade (`.github/workflows/qualidade.yml`: PHPStan
 
 ## Estado
 
-Versão 0.26, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
+Versão 0.30, em validação. O plano de contas e os mapas devem ser revistos por um contabilista certificado, a exportação SAF-T (já conforme o XSD 1.01_01) validada no SAFTPRO e a e-Fatura homologada com a DNRE antes de uso em produção ([roadmap](docs/10-roadmap.md)).
 
 ## Ramos
 

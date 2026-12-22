@@ -2,6 +2,21 @@
 
 Traz a faturação do Vendus para uma empresa e compara os resultados dos dois programas (v0.30). Ecrã: **Importar e exportar → Vendus**. Código: `src/Import/Vendus.php` e `src/Import/VendusClient.php`. API: <https://www.vendus.cv/ws/v1.1/>.
 
+![Comparação mês a mês, com dados fictícios](../assets/img/ajuda/importar-vendus.png)
+
+## Como usar
+
+1. No Vendus, copie a chave em **APPS > API**.
+2. Escolha o exercício no topo do programa e abra **Importar e exportar → Vendus**.
+3. Cole a chave, carregue em **Ligar ao Vendus**, confirme o nome e o NIF da conta e carregue em **Importar**.
+4. Veja a comparação. Pode repetir a importação sem duplicar.
+
+**Vários anos:** cada importação é de um só ano. Crie primeiro os exercícios (Exercícios e fecho) e importe do mais antigo para o mais recente, para os recibos se ligarem às faturas do ano anterior.
+
+O mesmo guia está dentro do programa: Ajuda → **Usa o Vendus?**, e no botão "Ver o guia" do ecrã.
+
+Textos para publicidade: [32](32-divulgacao-vendus.md).
+
 ## Garantias
 
 - **Só leitura no Vendus**: `VendusClient` só sabe fazer pedidos GET.
@@ -36,7 +51,7 @@ Um recibo posterior à data de fim já conta no Vendus e aqui não: para compara
 
 ## Limites e por confirmar
 
-- Testado com respostas fingidas (`tests/unit/VendusTest.php`, `tests/e2e/vendus.mjs`) e com uma conta real de Cabo Verde (FT, NC e RG; FR, FS e ND só com a documentação).
+- Testado com respostas fingidas (`tests/unit/VendusTest.php`, `tests/e2e/vendus.mjs`) e com três anos de uma conta real de Cabo Verde, 36 meses iguais ao Vendus (FT, NC e RG; FR, FS e ND só com a documentação).
 - Importar por ordem de datas: um recibo importado antes da fatura fica na conta do cliente e não se liga a ela depois.
 - A API não devolve o IUD da e-Fatura nos documentos vistos: fica vazio.
 - A conta de rendimentos vem do tipo do artigo no Vendus (produto 711, serviço 721).

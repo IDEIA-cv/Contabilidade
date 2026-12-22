@@ -38,7 +38,7 @@ export async function render({ view }) {
       <div class="grid cols-3 small">
         <div><h3>Sem cloud</h3><p class="muted">Os dados ficam no ficheiro da empresa. A internet só será usada para comunicar faturas à e-Fatura.</p></div>
         <div><h3>Portável</h3><p class="muted">Para mudar de computador, faça uma cópia em "Empresa e cópias" e abra-a no outro computador.</p></div>
-        <div><h3>Migração</h3><p class="muted">Importe o histórico por SAF-T (Primavera, PHC, Sage, Vendus…) ou por folhas Excel/CSV.</p></div>
+        <div><h3>Migração</h3><p class="muted">Importe o histórico por SAF-T (Primavera, PHC, Sage…) ou por folhas Excel/CSV. Do Vendus, traga a faturação e confira os totais mês a mês: <a href="#/ajuda/importar/vendus">ver o guia</a>.</p></div>
       </div></div>`;
   probeExposure(view);
   view.querySelectorAll('tr[data-id]').forEach((tr) => { tr.onclick = () => go(`c/${tr.dataset.id}/painel`); });

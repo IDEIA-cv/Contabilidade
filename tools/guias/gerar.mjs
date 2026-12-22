@@ -252,8 +252,9 @@ const USER = [
     shot('orcamento', 'Orçamento contra o real.'),
     shot('previsao', 'Previsão do fecho do ano.'),
   ] },
-  { id: 'dados', title: 'Dados e configuração', subs: ['Importar e exportar', 'Exercícios e fecho', 'Fecho do mês', 'Prestação de contas', 'Códigos de IVA', 'Empresa e cópias', 'Histórico de atividade'], body: [
+  { id: 'dados', title: 'Dados e configuração', subs: ['Importar e exportar', 'Importar do Vendus', 'Exercícios e fecho', 'Fecho do mês', 'Prestação de contas', 'Códigos de IVA', 'Empresa e cópias', 'Histórico de atividade'], body: [
     shot('importar', 'Importar o histórico (SAF-T, Excel) e exportar o SAF-T CV.'), helpBlock('importar'),
+    shot('importar-vendus', 'Importar do Vendus: os totais dos dois programas, mês a mês (dados fictícios).'), helpBlock('importar/vendus'),
     shot('exercicios', 'Exercícios: bloquear períodos, fechar e abrir o seguinte.'), helpBlock('exercicios'),
     shot('fecho-mes', 'Fecho do mês: o que falta fazer em cada mês.'), helpBlock('fecho-mes'),
     shot('prestacao-contas', 'Prestação de contas: quem assina, textos, pacote e ata.'), helpBlock('prestacao-contas'),
@@ -271,6 +272,7 @@ const USER = [
     own('Enganei-me num lançamento validado. Como corrijo?', 'Um lançamento validado não se altera nem se apaga: abra-o e use "Estornar". O programa cria o lançamento inverso e pode fazer o certo a seguir. O histórico fica completo, como a lei exige.'),
     own('Emiti uma fatura errada.', 'Uma fatura emitida não se altera. Emita uma nota de crédito a partir dela (total ou parcial) e, se for o caso, uma fatura nova. Uma fatura ainda não comunicada à DNRE pode ser anulada.'),
     own('Como mudo de computador?', 'Em "Empresa e cópias" descarregue uma cópia (.ideia) e abra-a no outro computador em Empresas → "Abrir cópia". Também pode copiar a pasta inteira do programa.'),
+    own('Uso o Vendus. Tenho de escrever tudo outra vez?', 'Não. Em "Importar e exportar" → "Vendus" o programa copia os clientes, os artigos, as faturas, as notas de crédito e os recibos, e mostra mês a mês se os totais são iguais. Só lê do Vendus: não altera nada lá.'),
     own('Onde estão os meus dados?', 'Na pasta "dados" do programa, um ficheiro por empresa. Faça cópias regularmente para fora do computador; a cópia encriptada só abre com a palavra-passe que escolher.'),
     own('O programa precisa de internet?', 'Não. A internet só é usada para comunicar as faturas à e-Fatura, procurar atualizações e enviar relatórios de erro (se estiver ligado).'),
   ] },
@@ -293,6 +295,7 @@ const TECH = [
   ['Regras contabilísticas', ['docs/05-regras-contabilisticas.md']],
   ['API', ['docs/06-api.md']],
   ['Importação e exportação', ['docs/07-importacao-exportacao.md']],
+  ['Importação do Vendus', ['docs/31-importacao-vendus.md']],
   ['Estatísticas', ['docs/08-estatisticas.md']],
   ['Testes e qualidade', ['docs/09-testes.md']],
   ['Vendas', ['docs/12-vendas.md']],
@@ -326,6 +329,7 @@ function techGuide() {
       md = md.replace(/^# .*\n/, (m) => (files.length > 1 ? m.replace('# ', '## ') : ''));
       let out = marked.parse(md, { gfm: true });
       out = out.replace(/<h([2-4])>(.*?)<\/h\1>/g, (m, n, t) => `<h${n} id="${slug(t.replace(/<[^>]+>/g, ''))}">${t}</h${n}>`);
+      out = out.replace(/src="(?!https?:|data:)([^"]+)"/g, (m, img) => `src="${dataUri(join(ROOT, dirname(f), img))}"`);
       // ligações entre documentos: para o capítulo (ou a secção) dentro do PDF; o resto fica como texto
       out = out.replace(/href="([^"#]*?)(#[^"]*)?"/g, (m, file, anchor) => {
         if (/^https?:/.test(file)) return m;

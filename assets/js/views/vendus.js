@@ -13,7 +13,7 @@ export async function render({ view }) {
   const now = today();
   view.innerHTML = `
     <div class="page-head"><div><h1>Importar do Vendus</h1><p class="muted">Traz a faturação do Vendus e compara os totais dos dois programas. Só lê do Vendus: nada é criado, alterado ou anulado lá, e nada é enviado à e-Fatura.</p></div>
-      <div class="toolbar no-print"><a class="btn" href="#/${cpath('importar')}">Voltar a Importar</a></div></div>
+      <div class="toolbar no-print"><a class="btn" href="#/${cpath('importar')}">Voltar a Importar</a><a class="btn" href="#/${cpath('ajuda/importar/vendus')}">Ver o guia</a></div></div>
     <div class="card" data-admin><h2>1. Ligar e importar</h2>
       <form id="vd-form" autocomplete="off"><div class="form">
         <label class="wide">Chave da API do Vendus (no Vendus: APPS > API)<input type="password" id="vd-key" autocomplete="off" spellcheck="false" required></label>
