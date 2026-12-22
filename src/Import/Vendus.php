@@ -71,9 +71,10 @@ final class Vendus
         }
         $clients = $api->all('clients');
         $products = $api->all('products', ['status' => 'all']);
-        return $db->transaction(static function () use ($db, $rates, $methods, $clients, $products) {
+        $categories = array_column($api->all('products/categories'), 'title', 'id');
+        return $db->transaction(static function () use ($db, $rates, $methods, $clients, $products, $categories) {
             $db->setMeta('vendus_methods', json_encode($methods));
-            $r = ['clients' => ['read' => count($clients), 'new' => 0, 'matched' => 0], 'items' => ['read' => count($products), 'new' => 0, 'matched' => 0], 'warnings' => []];
+            $r = ['clients' => ['read' => count($clients), 'new' => 0, 'matched' => 0], 'items' => ['read' => count($products), 'new' => 0, 'matched' => 0, 'categorised' => 0], 'warnings' => []];
             foreach ($clients as $c) {
                 [, $how] = self::party($db, $c, $r['warnings']);
                 if (isset($r['clients'][$how])) {
@@ -82,6 +83,7 @@ final class Vendus
             }
             foreach ($products as $p) {
                 $r['items'][self::item($db, $p, $rates, $r['warnings'])]++;
+                $r['items']['categorised'] += self::categorise($db, $p, self::text($categories[self::text($p['category_id'] ?? '')] ?? ''));
             }
             $db->audit('importacao.vendus', ['clientes' => $r['clients'], 'artigos' => $r['items']]);
             return $r;
@@ -185,6 +187,19 @@ final class Vendus
         ]);
         self::saveRef($db, 'artigo', $ext, $id);
         return 'new';
+    }
+
+    /** Põe no artigo o tipo de artigo com o nome da categoria do Vendus (cria-o se faltar). O que já tem tipo de artigo fica como está. */
+    private static function categorise(Db $db, array $p, string $category): int
+    {
+        $id = $category === '' ? null : self::ref($db, 'artigo', self::text($p['id'] ?? ''));
+        if ($id === null || $db->value('SELECT family_id FROM items WHERE id = ?', [$id]) !== null) {
+            return 0;
+        }
+        $family = $db->value('SELECT id FROM item_families WHERE name = ? COLLATE NOCASE', [$category])
+            ?? Sales::saveFamily($db, ['name' => $category, 'kind' => strtoupper(self::text($p['type_id'] ?? ''))])['id'];
+        $db->run('UPDATE items SET family_id = ? WHERE id = ?', [(int) $family, $id]);
+        return 1;
     }
 
     /** Código de IVA daqui para uma taxa do Vendus. @return array{0:string,1:int,2:?string} [código, taxa, motivo de isenção] */

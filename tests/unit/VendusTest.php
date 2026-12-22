@@ -8,10 +8,10 @@ use Ideia\Import\VendusKey;
 use Ideia\Sales;
 
 /** Vendus fingido, com o formato da documentação da API (dados inventados). Regista os endereços pedidos em $log. */
-function fakeVendus(array $docs, array &$log, array $clients = [], array $products = []): VendusClient
+function fakeVendus(array $docs, array &$log, array $clients = [], array $products = [], array $categories = []): VendusClient
 {
     $list = static fn(array $rows, array $h = []) => $rows ? [200, $h, json_encode($rows)] : [404, $h, '{"errors":[{"code":"A001","message":"No data"}]}'];
-    return new VendusClient('chaveinventada123', static function (string $url) use ($docs, $clients, $products, &$log, $list): array {
+    return new VendusClient('chaveinventada123', static function (string $url) use ($docs, $clients, $products, $categories, &$log, $list): array {
         $log[] = $url;
         $path = trim(substr((string) parse_url($url, PHP_URL_PATH), strlen('/ws/v1.1/')), '/');
         parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
@@ -30,6 +30,7 @@ function fakeVendus(array $docs, array &$log, array $clients = [], array $produc
             'documents/paymentmethods' => $page([['id' => 7, 'title' => 'Dinheiro', 'type' => 'NU'], ['id' => 8, 'title' => 'Transferência', 'type' => 'TB']]),
             'clients' => $page($clients),
             'products' => $page($products),
+            'products/categories' => $page($categories),
             'documents' => $page(array_values(array_map(static fn($d) => ['total_unpaid' => $d['debt']['unpaid'] ?? null, 'status' => $d['status']['id']] + $d,
                 array_filter($docs, static fn($d) => $d['date'] >= $q['since'] && $d['date'] <= $q['until'] && (!isset($q['type']) || $d['type'] === $q['type']))))),
             default => [500, [], ''],
@@ -119,6 +120,25 @@ return [
         foreach ($log as $u) {
             check(str_starts_with($u, VendusClient::BASE . '/') && !str_contains($u, 'chaveinventada') && !str_contains($u, 'action='), "só leitura e sem a chave no endereço: $u");
         }
+    },
+
+    'Vendus: as categorias passam a tipos de artigo, também nos artigos já importados, sem mudar o que foi escolhido à mão' => function () {
+        [$db] = salesSetup();
+        $log = [];
+        $p = static fn(int $id, string $title, int $cat) => ['id' => $id, 'reference' => "V-$id", 'title' => $title, 'type_id' => 'S', 'tax_id' => 'NOR', 'price_without_tax' => '10.00', 'status' => 'on', 'category_id' => $cat];
+        $products = [$p(1, 'Plano 40GB', 30), $p(2, 'Logótipo', 31), $p(3, 'Plano 100GB', 30), $p(4, 'Avulso', 0), $p(5, 'Categoria apagada', 99)];
+        $family = static fn(string $code) => $db->value('SELECT f.name FROM items i LEFT JOIN item_families f ON f.id = i.family_id WHERE i.code = ?', [$code]);
+        $before = Vendus::masters($db, fakeVendus([], $log, [], $products)); // como numa versão que não lia as categorias
+        same([5, 0], [$before['items']['new'], $before['items']['categorised']]);
+        $own = Sales::saveFamily($db, ['name' => 'Escolhido à mão']);
+        $db->run("UPDATE items SET family_id = ? WHERE code = 'V-3'", [$own['id']]);
+        Sales::saveFamily($db, ['name' => 'ALOJAMENTO']);
+        $api = fakeVendus([], $log, [], $products, [['id' => 30, 'title' => 'Alojamento'], ['id' => 31, 'title' => 'Design | Web Design'], ['id' => 32, 'title' => 'Sem artigos']]);
+        $r = Vendus::masters($db, $api);
+        same([0, 5, 2], [$r['items']['new'], $r['items']['matched'], $r['items']['categorised']]);
+        same(['ALOJAMENTO', 'Design | Web Design', 'Escolhido à mão', null, null], array_map($family, ['V-1', 'V-2', 'V-3', 'V-4', 'V-5']));
+        same(3, (int) $db->value('SELECT COUNT(*) FROM item_families'), 'junta-se ao que já existe e não cria os que não têm artigos');
+        same(0, Vendus::masters($db, $api)['items']['categorised'], 'repetir não muda nada');
     },
 
     'Vendus: documento importado nunca vai à e-Fatura nem se anula aqui; anulado lá, é estornado' => function () {

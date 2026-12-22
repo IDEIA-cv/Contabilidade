@@ -61,6 +61,7 @@ try {
   await page.waitForSelector('#vd-out .alert.warn', { timeout: 60000 });
   const done = await page.innerText('#vd-out');
   expect(done.includes('14 documento(s) importado(s), 1 com erro'), `importa e conta o erro: ${done.split('\n')[0]}`);
+  expect(done.includes('receberam a categoria do Vendus: 1'), 'a categoria do artigo vem do Vendus');
   await page.waitForSelector('#vd-table');
   const cmp = await page.innerText('#vd-cmp');
   expect(cmp.includes('1 orçamento(s)'), 'orçamento importado, sem contar nos valores');
