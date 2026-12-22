@@ -30,11 +30,23 @@ async function visit(hash, name, waitFor = '.content h1') {
 const c = `c/${COMPANY}`;
 await visit('', '01-empresas');
 await visit(`${c}/painel`, '02-painel', '.kpi');
+// separadores do Painel: abre no Resumo; as Notificações trocam sem recarregar, com o rato ou as setas, e ficam no endereço
+if (!(await page.isVisible('#pp-resumo .kpi')) || await page.isVisible('#pp-notificacoes')) errors.push('[painel] devia abrir no separador Resumo');
+await page.click('#pt-notificacoes');
+if (await page.isVisible('#pp-resumo') || !(await page.isVisible('#pp-notificacoes')) || !page.url().endsWith('painel?tab=notificacoes')) errors.push('[painel] separador Notificações não abriu');
+const notices = () => page.locator('#pp-notificacoes > .alert, #pp-notificacoes > .card').count();
+if (Number(await page.innerText('#pt-count')) !== await notices()) errors.push('[painel] número de avisos errado no separador');
+await page.keyboard.press('ArrowLeft');
+if (!(await page.isVisible('#pp-resumo')) || page.url().includes('tab=')) errors.push('[painel] a seta não voltou ao Resumo');
+await page.goBack();
+await page.waitForSelector('#pp-notificacoes', { state: 'visible' });
+if (await page.isVisible('#pp-resumo')) errors.push('[painel] "Voltar" não regressou ao separador anterior');
 // aviso do uso por várias pessoas: visível na primeira vez, fecha e não volta depois de recarregar
 if (!(await page.isVisible('#shared-notice')) || !(await page.innerText('#shared-notice')).includes('pasta partilhada')) errors.push('[painel] aviso de uso partilhado em falta');
 await page.click('#shared-notice-ok');
+if (Number((await page.textContent('#pt-count')) || 0) !== await notices()) errors.push('[painel] número de avisos não desceu ao fechar o aviso');
 await page.reload();
-await page.waitForSelector('.kpi');
+await page.waitForSelector('#pp-notificacoes', { state: 'visible' });
 if (await page.isVisible('#shared-notice')) errors.push('[painel] o aviso de uso partilhado voltou depois de fechado');
 await visit(`${c}/lancamentos`, '03-lancamentos', 'tbody#rows tr');
 await visit(`${c}/contas`, '04-contas');
@@ -84,6 +96,19 @@ await page.setInputFiles('#att-file', { name: 'fatura-teste.pdf', mimeType: 'app
 await page.waitForSelector('#att-list a[target=_blank]');
 console.log('ok', '14-anexo:', await page.innerText('#att-list a[target=_blank]'));
 await page.screenshot({ path: `${OUT}14-anexo.png`, fullPage: true });
+
+// compras por folha: pré-visualização com totais, importação e a mesma folha outra vez (tudo saltado)
+await visit(`${cNew}/importar`, '16-importar-compras');
+await page.selectOption('#csv-type', 'compras');
+if (await page.isVisible('#csv-year-wrap')) errors.push('[importar] exercício dos saldos visível nas compras');
+const folha = `tipo;data;documento;fornecedor;nif;pais;total;iva;moeda;cambio\nfatura;${new Date().toLocaleDateString('pt-PT')};FT 1;Gráfica Inventada;234567891;;1.150,00;150,00;;\nfatura-recibo;${new Date().toLocaleDateString('pt-PT')};INV-1;Cloud Example;;US;10,00;;USD;101,5\n`;
+await page.setInputFiles('#csv-file', { name: 'compras.csv', mimeType: 'text/csv', buffer: Buffer.from(folha) });
+for (const [btn, want] of [['#csv-preview', 'A importar: 2, total 2 165,00'], ['#csv-import', 'Importação concluída: 2'], ['#csv-import', 'saltadas: 2']]) {
+  await page.click(btn);
+  try { await page.waitForFunction((t) => (document.querySelector('#csv-out .alert')?.innerText || '').replace(/[\u00a0\u202f.]/g, ' ').includes(t), want, { timeout: 8000 }); } catch { errors.push(`[importar compras] esperava "${want}": ${await page.innerText('#csv-out')}`); }
+}
+await page.screenshot({ path: `${OUT}16-importar-compras.png`, fullPage: true });
+console.log('ok', '16-importar-compras');
 
 // reconciliação: importar extrato, conciliação automática do depósito e lançamento da comissão
 await visit(`${cNew}/reconciliacao?account=121`, '17-reconciliacao-vazia', '#tab .alert');

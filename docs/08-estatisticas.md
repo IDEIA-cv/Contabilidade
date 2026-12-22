@@ -11,6 +11,8 @@ O período por omissão é de janeiro até ao **último mês com movimentos** (`
 
 ## Painel (`stats.dashboard`)
 
+O ecrã tem dois separadores: **Resumo** (indicadores, gráficos e tabelas; abre por omissão) e **Notificações** (primeiros passos, prazos, dívidas, avenças, rascunhos e outros avisos), com o número de avisos no próprio separador. O endereço guarda o separador aberto (`#/c/<empresa>/painel?tab=notificacoes`).
+
 KPIs com variação face ao ano anterior: volume de negócios, margem bruta, EBITDA, resultado líquido, meios financeiros líquidos, IVA apurado. Séries mensais: vendas, gastos, resultado e tesouraria (meios financeiros no fim de cada mês). Os meses depois do período ficam vazios nos gráficos.
 
 ### Indicadores do painel (`stats.panel`, `BusinessStats::panel`)

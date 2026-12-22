@@ -50,6 +50,19 @@ Ordem recomendada: **contas → terceiros → saldos de abertura → lançamento
 | `terceiros` | `nif; nome; tipo; morada; cidade; pais; email; telefone; conta` (tipo: C, F, A, O ou cliente/fornecedor) |
 | `saldos` | `conta; debito; credito` → cria um lançamento de abertura no exercício escolhido |
 | `lancamentos` | `lancamento; data; diario; documento; descricao; conta; debito; credito; nif; descricao_linha; codigo_iva; base_iva` → linhas com o mesmo valor em `lancamento` formam um lançamento |
+| `compras` (v0.32) | `tipo; data; documento; fornecedor; nif; pais; total; iva; codigo_iva; conta; descricao; moeda; cambio; vencimento; pago_em; meio_pagamento; conta_pagamento; retencao; iud` → uma linha por fatura ou despesa |
+
+### Compras e despesas (`Import\PurchaseSheet`, v0.32)
+
+Obrigatórias: `data`, `documento`, `fornecedor`, `total`.
+
+- **Tipo**: `fatura` fica por pagar (ou paga, com `pago_em`); `fatura-recibo`, `talão`, `recibo` ou `despesa` ficam pagas na data do documento. Notas de crédito registam-se em Compras, a partir da fatura.
+- **Total**: manda sempre o da folha. Com `iva`, a parte tributada calcula-se pelo IVA (código `DED` se `codigo_iva` estiver vazio) e o resto fica como isento (fatura de eletricidade ou água com taxas sem IVA, por exemplo). Diferenças de arredondamento do emitente até 1 CVE, ou 0,2% do total com o máximo de 5 CVE, são aceites.
+- **Moeda estrangeira**: `moeda` (EUR, USD…) e `cambio` (CVE por unidade); no euro, sem câmbio, usa-se o fixo de 110,265. O IVA cobrado por um fornecedor estrangeiro não se deduz e faz parte do gasto. Para autoliquidação, indique em `codigo_iva` um código de autoliquidação.
+- **Fornecedor**: procurado pelo NIF ou, sem NIF, pelo nome; criado se não existir (um estrangeiro precisa de `pais`).
+- **Conta**: vazia, usa a última do fornecedor ou a 6268.
+- **Repetições**: documentos com o mesmo IUD, ou com o mesmo fornecedor e número, já registados são saltados. A mesma folha pode ser importada de novo.
+- A pré-visualização faz a importação completa e desfaz tudo, por isso mostra os mesmos erros e totais que a gravação.
 
 Tolerâncias:
 - separador `;`, `,` ou tabulação detetado automaticamente; codificação Windows-1252 convertida para UTF-8; BOM ignorado;

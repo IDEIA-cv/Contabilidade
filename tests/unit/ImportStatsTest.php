@@ -1,6 +1,7 @@
 <?php
 use Ideia\Companies;
 use Ideia\Ledger;
+use Ideia\Purchases;
 use Ideia\Reports;
 use Ideia\Stats;
 use Ideia\Saft\Exporter;
@@ -39,6 +40,57 @@ return [
         same(25000000 + 1000000 - 500000, $bal['1211']);
         same(500000, $bal['6268']);
         same(0, Reports::balanceSheet($db, 2024)['difference']);
+    },
+    'CSV de compras: nacionais e estrangeiras, IVA misto, câmbio, pagamento, repetição e tudo-ou-nada' => function () {
+        $db = Companies::open(Companies::create(['name' => 'Compras ' . uniqid(), 'nif' => '200000001', 'year' => 2025])['id']);
+        check(str_contains(Csv::template('compras'), 'meio_pagamento'));
+        same([], Csv::import($db, 'compras', Csv::template('compras'), false)['errors'], 'o modelo importa-se sem erros');
+        $head = "tipo;data;documento;fornecedor;nif;pais;total;iva;conta;moeda;cambio;pago_em;meio_pagamento;iud\n";
+        $csv = $head
+            . "fatura;20/02/2025;F2;Gráfica Inventada;234567891;;11.500,00;1.500,00;622;;;05/03/2025;TB;\n"      // toda tributada, paga depois
+            . "fatura;10/02/2025;E1;Energia Inventada;234567892;;5.600,00;600,00;624;;;;;CV1ABC\n"              // 4 600 com IVA + 1 000 sem IVA
+            . "fatura-recibo;11/02/2025;T1;Bomba Inventada;234567893;;1.000,00;130,43;624;;;;NU;\n"              // 1000 / 1,15: arredondamento
+            . "fatura;12/02/2025;INV-1;Cloud Example;;US;20,00;3,00;622;USD;101,5;;;\n"                          // IVA estrangeiro faz parte do gasto
+            . "fatura-recibo;13/02/2025;INV-2;Alojamento Exemplo;PT509000000;PT;10,00;;622;EUR;;;CC;\n";          // câmbio fixo do euro
+        $pre = Csv::import($db, 'compras', $csv, false);
+        same([], $pre['errors']);
+        same([5, 5, 1], [$pre['imported'], $pre['suppliers'], $pre['paid']]);
+        same(0, (int) $db->value('SELECT COUNT(*) FROM purchase_docs'), 'a pré-visualização não grava');
+        same(0, (int) $db->value('SELECT COUNT(*) FROM third_parties'));
+        $r = Csv::import($db, 'compras', $csv, true);
+        same(true, $r['committed']);
+        same(1150000 + 560000 + 100000 + 203000 + 110265, $r['total_cents']);
+        $doc = fn(string $no) => $db->one('SELECT * FROM purchase_docs WHERE supplier_doc = ?', [$no]);
+        same('FC 2025/1', $doc('E1')['doc_no'], 'numeração pela data, não pela ordem da folha');
+        same([560000, 60000], [(int) $doc('E1')['total_cents'], (int) $doc('E1')['vat_cents']]);
+        same('CV1ABC', $doc('E1')['iud']);
+        same(['DED', 'ISE'], array_column($db->all('SELECT vat_code FROM purchase_doc_lines WHERE doc_id = ? ORDER BY line_no', [$doc('E1')['id']]), 'vat_code'));
+        same(100000, (int) $doc('T1')['total_cents'], 'o total é o da folha');
+        same(['USD', 2000, 0, 203000], [$doc('INV-1')['fx_currency'], (int) $doc('INV-1')['fx_total_cents'], (int) $doc('INV-1')['vat_cents'], (int) $doc('INV-1')['total_cents']]);
+        same('110.265', $doc('INV-2')['fx_rate']);
+        same(0, Purchases::openAmount($db, (int) $doc('F2')['id']), 'paga na data indicada');
+        same(203000, Purchases::openAmount($db, (int) $doc('INV-1')['id']));
+        $tb = Reports::trialBalance($db, 2025)['totals'];
+        same($tb['debit'] ?? null, $tb['credit'] ?? null);
+        // a mesma folha outra vez: tudo saltado
+        $again = Csv::import($db, 'compras', $csv, true);
+        same([0, 5], [$again['imported'], $again['skipped']]);
+        // erros por linha e nada gravado
+        $bad = Csv::import($db, 'compras', $head
+            . "fatura;01/03/2025;N1;Novo;234567894;;100;;622;;;;;\n"
+            . "fatura;01/03/2025;N1;Novo;234567894;;100;;622;;;;;\n"
+            . "fatura;01/03/2025;N2;Sem Câmbio;;US;100;;622;USD;;;;\n"
+            . "fatura;01/03/2025;N3;Sem País;;;100;;622;EUR;;;;\n"
+            . "fatura;01/03/2025;N4;Novo;234567894;;1.000,00;500,00;622;;;;;\n"
+            . "fatura;01/03/2024;N5;Novo;234567894;;100;;622;;;;;\n"
+            . "nota;01/03/2025;N6;Novo;234567894;;100;;622;;;;;\n", true);
+        same(false, $bad['committed']);
+        same([3, 4, 5, 6, 7, 8], (function (array $l) { sort($l); return $l; })(array_column($bad['errors'], 'line')));
+        same(0, (int) $db->value("SELECT COUNT(*) FROM purchase_docs WHERE supplier_doc LIKE 'N%'"));
+        // em rascunho: não lança nem paga
+        $draft = Csv::import($db, 'compras', $head . "fatura;01/04/2025;R1;Novo;234567894;;115,00;15,00;622;;;02/04/2025;;\n", true, ['validate' => false]);
+        same([1, 0], [$draft['imported'], $draft['paid']]);
+        same('rascunho', $doc('R1')['status']);
     },
     'CSV: modelos, contas, terceiros, saldos e lançamentos' => function () {
         $db = Companies::open(Companies::create(['name' => 'CSV ' . uniqid(), 'year' => 2025])['id']);

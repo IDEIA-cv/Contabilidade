@@ -287,3 +287,6 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 
 - Proposta (por decidir): aplicação web instalável (PWA) a partir do modo servidor ou da rede local, com ecrãs de consulta e faturação rápida pensados para o telemóvel. Uma app nativa só faz sentido depois, se houver procura.
 
+## Feito — versão 0.32.0 (compras por folha)
+
+- Importar faturas de fornecedores e despesas de uma folha Excel/CSV, nacionais e estrangeiras: IVA misto, moeda e câmbio, pagamento, fornecedores criados e repetidas saltadas. Ver [07](07-importacao-exportacao.md#compras-e-despesas-importpurchasesheet-v032).

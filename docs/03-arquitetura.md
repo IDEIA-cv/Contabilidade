@@ -28,7 +28,7 @@ Não há framework nem dependências: PHP 8 com PDO SQLite no servidor e JavaScr
 | `src/` | Domínio em PHP, namespace `Ideia\` (autoload PSR-4 em `src/bootstrap.php`) |
 | `src/Routes/` | Ações da API, um ficheiro por módulo (v0.26): `SystemRoutes`, `CompanyRoutes`, `SalesRoutes`, `PurchasesRoutes`, `EfaturaRoutes`, `LedgerRoutes`, `BankRoutes`, `ReportsRoutes`, `PayrollRoutes`, `StatsRoutes`, `CorporateRoutes`, `ImportRoutes`; `Route` (tabela e marcas de permissão) e `Request` (parâmetros comuns). Ver [API → Organização do código](06-api.md#organização-do-código-das-ações-v026) |
 | `src/Saft/` | `Exporter` e `Importer` do SAF-T |
-| `src/Import/` | `Csv` (modelos, leitura, validação) e `ImportFailed` |
+| `src/Import/` | `Csv` (modelos, leitura, validação), `PurchaseSheet` (compras por folha), `ImportFailed` e `PreviewDone` |
 | `database/schema.sql` | Esquema SQLite (ficheiros novos; nos antigos é reaplicado pelas migrações, por isso só usa `IF NOT EXISTS`) |
 | `database/sncrf.php` | Plano de contas base |
 | `database/efatura-codes.php` | Listas oficiais da e-Fatura (isenções, unidades, países…) convertidas para PHP |

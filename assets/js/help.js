@@ -173,6 +173,7 @@ export const HELP = {
     steps: [
       'Escolha o ficheiro: aparece primeiro uma pré-visualização com o que vai ser criado.',
       'Se houver erros, nada é gravado; corrija o ficheiro e tente de novo.',
+      'Para importar faturas de fornecedores, escolha o tipo "Compras e despesas" e use o modelo: uma linha por documento, em CVE ou noutra moeda com o câmbio. As que já estiverem registadas são saltadas.',
       'Para exportar o SAF-T, escolha o exercício e o tipo (C contabilidade, F faturação) e valide antes de enviar.',
     ],
     terms: [['SAF-T CV', 'Ficheiro normalizado (XML) com a contabilidade ou a faturação, exigido pela DNRE.']],
@@ -227,7 +228,7 @@ export const HELP = {
     title: 'Assistente de arranque',
     what: 'Os primeiros passos de uma empresa nova, um de cada vez: dados que aparecem nos documentos, regime e trabalhadores, parâmetros fiscais, ponto de partida (empresa nova, saldos de abertura ou importação) e faturação.',
     steps: [
-      'Abre sozinho depois de criar uma empresa. Pode voltar a ele no Painel, em "Primeiros passos", até o concluir.',
+      'Abre sozinho depois de criar uma empresa. Pode voltar a ele no Painel, separador "Notificações", em "Primeiros passos", até o concluir.',
       'Cada passo grava ao carregar em "Guardar e continuar". "Saltar este passo" e "Fazer mais tarde" não apagam nada.',
       'Nos parâmetros fiscais, "Preencher com os valores publicados" põe as taxas em vigor (com a fonte). Confirme-as antes de guardar.',
       'Os saldos de abertura ficam num lançamento em rascunho no diário de abertura: o contabilista confere e valida em Lançamentos.',
@@ -250,7 +251,8 @@ export const HELP = {
     title: 'Painel',
     what: 'Resumo da empresa no exercício escolhido: vendas, resultado, dinheiro em caixa e bancos, dívidas de clientes e a fornecedores, e avisos do que está por fazer.',
     steps: [
-      'Os avisos (rascunhos, faturas de avenças por gerar, clientes por lembrar, inventário por apurar) levam diretamente ao ecrã onde se resolvem.',
+      'O separador "Resumo" mostra os indicadores, os gráficos e as tabelas.',
+      'O separador "Notificações" junta os avisos (primeiros passos, prazos, rascunhos, faturas de avenças por gerar, clientes por lembrar, inventário por apurar), com o número de avisos ao lado do nome. Cada aviso leva diretamente ao ecrã onde se resolve.',
       'Os valores comparam com o mesmo período do ano anterior, quando existe.',
       'Mude o exercício no seletor do topo para ver outro ano.',
       'Vendas do mês: o último mês com movimentos comparado com o mês anterior e com o mesmo mês do ano anterior. Num mês em curso compara só os mesmos dias.',

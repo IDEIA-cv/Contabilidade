@@ -47,7 +47,7 @@ export async function render({ view, query }) {
     });
     view.querySelector('#wz-later').onclick = async () => {
       try { await api.post('onboarding.save', { later: 1 }); } catch { /* perfil sem escrita: sai na mesma */ }
-      toast('Pode voltar ao assistente no Painel, em "Primeiros passos".');
+      toast('Pode voltar ao assistente no Painel, separador "Notificações".');
       go(cpath('painel'));
     };
     view.querySelector('#wz-title').focus({ preventScroll: true });
