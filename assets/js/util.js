@@ -273,3 +273,9 @@ export function bindPager(root, onGo) {
     };
   });
 }
+
+/** Explica os saldos que vêm de anos ainda sem abertura no exercício $year (stats.dashboard e stats.ratios: carried_years). */
+export function carriedText(years, year) {
+  const list = years.length > 1 ? `${years[0]} a ${years[years.length - 1]}` : String(years[0]);
+  return `Os saldos de caixa, bancos e dívidas incluem o que vem de ${list}, porque ${year} ainda não tem lançamento de abertura. O Balanço, o balancete e os extratos de conta só mostram esses saldos depois de fechar ${list} e abrir o ano seguinte, em Exercícios e fecho.`;
+}

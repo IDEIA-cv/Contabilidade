@@ -28,6 +28,12 @@ Cada cartão indica, em letra discreta, se o valor é com ou sem IVA (`vatLabels
 
 IVA apurado e TEU não levam indicação. O regime é o do fim do período: num ano com mudança de regime, os meses anteriores à mudança seguem as regras do regime antigo.
 
+### Saldos de anos ainda sem abertura (`Reports::balanceYears`)
+
+Os saldos (meios financeiros, dívidas em aberto, contas com saldo credor, rácios e antiguidade de saldos) somam os anos anteriores seguidos até ao primeiro que tenha lançamento de abertura validado. A abertura já traz tudo o que está para trás, por isso nada conta duas vezes: o valor é o mesmo antes e depois de fechar e abrir. `carried_years` diz que anos foram somados e o ecrã explica-o. Nos rácios, os resultados desses anos entram em Resultados transitados (56).
+
+O Balanço, o balancete, os extratos de conta e a declaração de IVA continuam a mostrar só o que está lançado no exercício.
+
 ### Indicadores do painel (`stats.panel`, `BusinessStats::panel`)
 
 O Resumo mostra as vendas do mês e as dívidas vencidas. Os cartões dos orçamentos e dos prazos médios estão escondidos para reduzir a informação no ecrã (`SHOW_QUOTES_AND_TERMS` em `assets/js/views/dashboard.js`); a API continua a devolvê-los. Os prazos médios veem-se em Estatísticas > Prazos de pagamento e os orçamentos em aberto em Vendas.

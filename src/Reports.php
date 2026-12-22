@@ -38,6 +38,29 @@ final class Reports
         return $out;
     }
 
+    /**
+     * Anos cujos saldos de balanço têm de se somar aos do exercício $year: o próprio e, enquanto não houver lançamento de abertura
+     * validado, os anteriores seguidos. A abertura já traz tudo o que está para trás, por isso a procura para no ano que a tem.
+     *
+     * @return list<int> do mais antigo para o mais recente; só [$year] quando não há nada por transportar
+     */
+    public static function balanceYears(Db $db, int $year): array
+    {
+        $years = [$year];
+        while (!$db->value("SELECT 1 FROM v_movements WHERE fiscal_year = ? AND journal_kind = 'abertura' GROUP BY account HAVING SUM(debit_cents - credit_cents) <> 0 LIMIT 1", [$years[0]])
+            && $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$years[0] - 1])) {
+            array_unshift($years, $years[0] - 1);
+        }
+        return $years;
+    }
+
+    /** Condição SQL e argumentos dos movimentos que formam o saldo de $year no fim do mês $to, com os anos por transportar. */
+    private static function balanceWhere(Db $db, int $year, int $to, bool $carry): array
+    {
+        $first = $carry ? self::balanceYears($db, $year)[0] : $year;
+        return ["((fiscal_year = ? AND (month <= ? OR journal_kind = 'abertura')) OR (fiscal_year >= ? AND fiscal_year < ?))", [$year, $to, $first, $year]];
+    }
+
     /** Balancete com saldo anterior, movimentos do período e saldo final, agregado por todos os níveis. */
     public static function trialBalance(Db $db, int $year, int $from = 1, int $to = 12, ?int $maxLevel = null): array
     {
@@ -239,13 +262,20 @@ final class Reports
      * Balanço (modelo simplificado SNCRF) à data de fim do mês $to.
      * Os saldos das contas da classe 2 são separados por sinal (devedores no ativo, credores no passivo) por conta e terceiro;
      * os da classe 1 por conta (caixa ou banco com saldo credor vai para o passivo).
+     * Com $carry soma os saldos dos anos anteriores ainda sem abertura (os resultados desses anos vão para a 56), como fará a abertura.
      */
-    public static function balanceSheet(Db $db, int $year, int $to = 12): array
+    public static function balanceSheet(Db $db, int $year, int $to = 12, bool $carry = false): array
     {
         $leaf = self::leafBalances($db, $year, 1, $to, true, ['apuramento']);
+        foreach ($carry ? array_slice(self::balanceYears($db, $year), 0, -1) : [] as $y) {
+            foreach (self::leafBalances($db, $y, 1, 12, true, ['apuramento']) as $acc => $bal) {
+                $acc = in_array(((string) $acc)[0], ['6', '7', '8'], true) ? '56' : $acc;
+                $leaf[$acc] = ($leaf[$acc] ?? 0) + $bal;
+            }
+        }
         // classe 2 separada por terceiro (um cliente com saldo credor vai para o passivo sem esconder a dívida dos outros);
         // classe 1 separada por conta (caixa negativa não fica compensada com o banco)
-        $split = self::splitBalances($db, $year, $to);
+        $split = self::splitBalances($db, $year, $to, $carry);
         $s = static function (array $p, string $m) use ($leaf, $split): int {
             if (($m === 'debit_bal' || $m === 'credit_bal') && $p !== [] && array_filter($p, static fn($x) => $x[0] !== '1' && $x[0] !== '2') === []) {
                 $t = 0;
@@ -324,12 +354,13 @@ final class Reports
     /**
      * Saldos para o balanço: classe 1 por conta e classe 2 por conta e terceiro. Lista de [conta, saldo devedor líquido].
      */
-    private static function splitBalances(Db $db, int $year, int $to): array
+    private static function splitBalances(Db $db, int $year, int $to, bool $carry = false): array
     {
+        [$where, $args] = self::balanceWhere($db, $year, $to, $carry);
         $out = [];
         foreach ($db->all("SELECT account, CASE WHEN substr(account,1,1) = '2' THEN third_party END AS tp, SUM(debit_cents) - SUM(credit_cents) AS bal
-                FROM v_movements WHERE fiscal_year = ? AND (month <= ? OR journal_kind = 'abertura') AND journal_kind <> 'apuramento'
-                  AND substr(account,1,1) IN ('1','2') GROUP BY account, tp", [$year, $to]) as $r) {
+                FROM v_movements WHERE $where AND journal_kind <> 'apuramento'
+                  AND substr(account,1,1) IN ('1','2') GROUP BY account, tp", $args) as $r) {
             $out[] = [(string) $r['account'], (int) $r['bal']];
         }
         return $out;
@@ -338,9 +369,10 @@ final class Reports
     /** Caixas e bancos com saldo credor (ex.: pagamento em numerário sem dinheiro em caixa). */
     public static function negativeCash(Db $db, int $year, int $to = 12): array
     {
+        [$where, $args] = self::balanceWhere($db, $year, $to, true);
         return $db->all("SELECT m.account, a.name, SUM(m.debit_cents) - SUM(m.credit_cents) AS balance FROM v_movements m LEFT JOIN accounts a ON a.code = m.account
-            WHERE m.fiscal_year = ? AND (m.month <= ? OR m.journal_kind = 'abertura') AND substr(m.account,1,1) = '1'
-            GROUP BY m.account HAVING balance < 0 ORDER BY m.account", [$year, $to]);
+            WHERE $where AND substr(m.account,1,1) = '1'
+            GROUP BY m.account HAVING balance < 0 ORDER BY m.account", $args);
     }
 
     /** Demonstração dos resultados por naturezas (meses $from a $to, sem o apuramento). */

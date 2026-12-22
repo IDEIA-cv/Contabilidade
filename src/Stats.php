@@ -45,8 +45,9 @@ final class Stats
             $series['resultado'][$m] = (int) $r['rend'] - (int) $r['gastos'] - (int) $r['irc'];
             $series['iva'][$m] = (int) $r['iva'];
         }
-        // meios financeiros acumulados (abertura + movimentos)
-        $open = (int) $db->value("SELECT COALESCE(SUM(debit_cents - credit_cents),0) FROM v_movements WHERE fiscal_year = ? AND account LIKE '1%' AND journal_kind = 'abertura'", [$year]);
+        // meios financeiros acumulados: saldo que vem de trás (abertura, ou anos anteriores ainda sem ela) + movimentos
+        $open = (int) $db->value("SELECT COALESCE(SUM(debit_cents - credit_cents),0) FROM v_movements WHERE account LIKE '1%'
+            AND ((fiscal_year = ? AND journal_kind = 'abertura') OR (fiscal_year >= ? AND fiscal_year < ?))", [$year, Reports::balanceYears($db, $year)[0], $year]);
         $byMonth = [];
         foreach ($db->all("SELECT month, SUM(debit_cents - credit_cents) AS v FROM v_movements WHERE fiscal_year = ? AND account LIKE '1%' AND journal_kind <> 'abertura' GROUP BY month", [$year]) as $r) {
             $byMonth[(int) $r['month']] = (int) $r['v'];
@@ -105,6 +106,7 @@ final class Stats
         }
         return [
             'year' => $year, 'to' => $to, 'has_previous' => $hasPrev,
+            'carried_years' => array_slice(Reports::balanceYears($db, $year), 0, -1),
             'kpis' => $kpis,
             'monthly' => $cur,
             'monthly_previous' => $prev,
@@ -120,7 +122,7 @@ final class Stats
     public static function ratios(Db $db, int $year, ?int $to = null): array
     {
         $to ??= self::lastMonth($db, $year);
-        $bs = Reports::balanceSheet($db, $year, $to);
+        $bs = Reports::balanceSheet($db, $year, $to, true);
         $is = Reports::incomeStatement($db, $year, 1, $to);
         $sec = [];
         foreach ($bs['sections'] as $s) {
@@ -153,7 +155,7 @@ final class Stats
         $r = static fn(string $group, string $key, string $label, ?float $value, string $unit, string $formula, string $reading) =>
             compact('group', 'key', 'label', 'value', 'unit', 'formula', 'reading');
         return [
-            'year' => $year, 'to' => $to,
+            'year' => $year, 'to' => $to, 'carried_years' => array_slice(Reports::balanceYears($db, $year), 0, -1),
             'ratios' => [
                 $r('Liquidez', 'liq_geral', 'Liquidez geral', $div($ac, $pc), 'x', 'Ativo corrente / Passivo corrente', 'Acima de 1: o ativo corrente cobre as dívidas de curto prazo.'),
                 $r('Liquidez', 'liq_reduzida', 'Liquidez reduzida', $div($ac - $inv, $pc), 'x', '(Ativo corrente − Inventários) / Passivo corrente', 'Capacidade de pagar sem vender stock.'),
@@ -239,11 +241,12 @@ final class Stats
      */
     public static function debts(Db $db, int $year): array
     {
+        $first = Reports::balanceYears($db, $year)[0];
         $out = [];
         foreach (['clients' => ['21', 'm.debit_cents - m.credit_cents'], 'suppliers' => ['22', 'm.credit_cents - m.debit_cents']] as $k => [$prefix, $sign]) {
             $rows = $db->all(
-                "SELECT m.third_party, SUM($sign) AS b FROM v_movements m WHERE m.fiscal_year = ? AND m.account LIKE ? GROUP BY m.third_party",
-                [$year, $prefix . '%']
+                "SELECT m.third_party, SUM($sign) AS b FROM v_movements m WHERE m.fiscal_year BETWEEN ? AND ? AND m.account LIKE ? GROUP BY m.third_party",
+                [$first, $year, $prefix . '%']
             );
             $owed = $advances = $parties = 0;
             foreach ($rows as $r) {
@@ -267,8 +270,8 @@ final class Stats
         $prefix = $kind === 'C' ? '21' : '22';
         $rows = $db->all(
             "SELECT m.third_party, m.date, m.debit_cents, m.credit_cents FROM v_movements m
-             WHERE m.fiscal_year = ? AND m.account LIKE ? AND m.third_party IS NOT NULL ORDER BY m.date",
-            [$year, $prefix . '%']
+             WHERE m.fiscal_year BETWEEN ? AND ? AND m.account LIKE ? AND m.third_party IS NOT NULL ORDER BY m.date",
+            [Reports::balanceYears($db, $year)[0], $year, $prefix . '%']
         );
         $by = [];
         foreach ($rows as $r) {

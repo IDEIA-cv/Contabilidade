@@ -261,7 +261,7 @@ export const HELP = {
     ],
     terms: [
       ['Volume de negócios', 'Vendas e prestações de serviços do período, sem IVA (contas 71 e 72).'],
-      ['Meios financeiros líquidos', 'Dinheiro em caixa e nos bancos no fim do período (classe 1).'],
+      ['Meios financeiros líquidos', 'Dinheiro em caixa e nos bancos no fim do período (classe 1). Inclui o que vem dos anos anteriores.'],
     ],
   },
   vendas: {

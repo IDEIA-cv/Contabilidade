@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { state, go, cpath, setCrumbs } from '../main.js';
 import { barChart, hbars } from '../charts.js';
-import { esc, money, pct, MONTHS, MONTHS_FULL, signClass, toast, modal, tableToCsv, fmtDate, monthOptions } from '../util.js';
+import { carriedText, esc, money, pct, MONTHS, MONTHS_FULL, signClass, toast, modal, tableToCsv, fmtDate, monthOptions } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 
 const TABS = [['racios', 'Rácios'], ['vendas', 'Vendas e artigos'], ['compras', 'Compras'], ['prazos', 'Prazos de pagamento'], ['gastos', 'Gastos'], ['terceiros', 'Clientes e fornecedores'], ['orcamento', 'Orçamento'], ['previsao', 'Previsão'], ['indicadores', 'Indicadores próprios'], ['pessoal', 'Pessoal'], ['relatorio', 'Relatório de atividade']];
@@ -27,7 +27,7 @@ function fmtRatio(r) {
 async function racios(el) {
   const r = await api.get('stats.ratios', { year: state.year });
   const groups = [...new Set(r.ratios.map((x) => x.group))];
-  el.innerHTML = `<p class="muted">Situação no fim de ${MONTHS_FULL[r.to - 1].toLowerCase()} de ${state.year}. Rácios de atividade anualizados pelos meses decorridos.</p>
+  el.innerHTML = `<p class="muted">Situação no fim de ${MONTHS_FULL[r.to - 1].toLowerCase()} de ${state.year}. Rácios de atividade anualizados pelos meses decorridos.${r.carried_years.length ? ` ${esc(carriedText(r.carried_years, state.year))}` : ''}</p>
     <div class="grid cols-2">${groups.map((g) => `<div class="card"><h2>${esc(g)}</h2><table><tbody>
       ${r.ratios.filter((x) => x.group === g).map((x) => `<tr><td><b>${esc(x.label)}</b><div class="muted small">${esc(x.formula)} · ${esc(x.reading)}</div></td><td class="num big">${fmtRatio(x)}</td></tr>`).join('')}
     </tbody></table></div>`).join('')}</div>

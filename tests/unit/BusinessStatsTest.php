@@ -1,7 +1,9 @@
 <?php
 use Ideia\BusinessStats;
+use Ideia\Closing;
 use Ideia\Ledger;
 use Ideia\Purchases;
+use Ideia\Reports;
 use Ideia\Sales;
 use Ideia\Stats;
 use Ideia\Assets;
@@ -82,6 +84,40 @@ return [
         same('62', $p['accounts'][0]['code']);
         same(1000000, $p['accounts'][0]['detail'][0]['net']);
         same(1100000, $p['suppliers'][0]['net']);
+    },
+    'painel e rácios: saldos de anos ainda sem abertura somam-se, e ficam iguais depois de fechar e abrir' => function () {
+        $db = demoCompany();
+        $cli = (int) $db->value("SELECT id FROM third_parties WHERE name = 'Cliente Praia'");
+        $cash25 = Stats::monthly($db, 2025)['tesouraria'][11];
+        same([2025], Reports::balanceYears($db, 2025));
+        Ledger::createFiscalYear($db, 2026);
+        Ledger::saveEntry($db, ['date' => '2026-02-10', 'journal' => 'BCO', 'description' => 'Recebimento', 'validate' => true, 'lines' => [
+            ['account' => '121', 'debit' => '1.000,00'], ['account' => '211', 'credit' => '1.000,00', 'third_party' => $cli]]]);
+        same([2025, 2026], Reports::balanceYears($db, 2026));
+        $snap = static function () use ($db): array {
+            $r = Stats::ratios($db, 2026, 12);
+            return ['cash' => Stats::monthly($db, 2026)['tesouraria'], 'kpi' => array_column(Stats::dashboard($db, 2026, 12)['kpis'], 'value', 'key')['mfl'],
+                'owed' => [Stats::debts($db, 2026)['clients']['owed'], Stats::debts($db, 2026)['suppliers']['owed']],
+                'base' => $r['base'], 'negative' => Reports::negativeCash($db, 2026)];
+        };
+        $before = $snap();
+        same($cash25, $before['cash'][0], 'janeiro começa com o saldo de dezembro');
+        same($cash25 + 100000, $before['cash'][1]);
+        same([2025], Stats::dashboard($db, 2026)['carried_years']);
+        same(0, Reports::balanceSheet($db, 2026, 12, true)['difference'], 'o balanço com transporte fecha');
+        same(100000, Reports::balanceSheet($db, 2026)['sections'][1]['lines'][6]['value'], 'o Balanço oficial não muda');
+        // três anos seguidos sem abertura
+        Ledger::createFiscalYear($db, 2027);
+        same([2025, 2026, 2027], Reports::balanceYears($db, 2027));
+        same($cash25 + 100000, Stats::monthly($db, 2027)['tesouraria'][0]);
+
+        Closing::closeYear($db, 2025);
+        same($before, $snap(), 'fechado mas ainda sem abertura');
+        Closing::openNextYear($db, 2025);
+        same([2026], Reports::balanceYears($db, 2026));
+        same([2026, 2027], Reports::balanceYears($db, 2027), 'para no ano com abertura');
+        same($before, $snap(), 'a abertura não conta duas vezes');
+        same($cash25 + 100000, Stats::monthly($db, 2027)['tesouraria'][0]);
     },
     'painel: imobilizado (investimento e depreciações do ano) só quando há bens' => function () {
         $db = demoCompany();
