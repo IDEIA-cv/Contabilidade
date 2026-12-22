@@ -12,7 +12,7 @@ function noticeDismissed() { try { return localStorage.getItem(NOTICE_KEY) === '
 function dismissNotice() { try { localStorage.setItem(NOTICE_KEY, '1'); } catch { /* sem armazenamento: volta a aparecer */ } }
 const sharedNotice = (remote) => `<div class="alert info" id="shared-notice" role="note">
     <b>Uso por várias pessoas: o que deve saber</b>
-    <ul style="margin:6px 0 8px;padding-left:20px">
+    <ul class="notice-list">
       ${document.body.dataset.mode === 'servidor' ? '' : `<li><b>Não abra os dados numa pasta partilhada</b> (unidade de rede, Dropbox, OneDrive, Google Drive). Se dois computadores abrirem a mesma empresa ao mesmo tempo, o ficheiro pode estragar-se. Guarde cópias de segurança nessas pastas, mas trabalhe numa pasta deste computador.</li>`}
       ${document.body.dataset.mode === 'servidor'
         ? '<li><b>Instalação num servidor.</b> Cada pessoa entra com o seu utilizador e palavra-passe, sempre por HTTPS. Termine a sessão (menu do avatar, no canto superior direito) quando usar um computador partilhado.</li>'
@@ -110,7 +110,7 @@ export async function render({ view, query }) {
     </div>
     ${d.assets ? `<div class="card"><h2>Imobilizado <a class="small" href="#/${cpath('imobilizado')}">ver bens</a></h2><div class="kpis">
       <div class="kpi"><div class="label">Investimento em ${y}</div><div class="value">${money(d.assets.investment)}</div><div class="small muted">${d.assets.acquired} bem(ns) adquirido(s)</div></div>
-      <div class="kpi"><div class="label">Depreciações de ${y}</div><div class="value">${money(d.assets.depreciation)}</div><div class="small muted">${d.assets.depreciation_pct_costs !== null ? pct(d.assets.depreciation_pct_costs) + ' dos gastos' : ''}${d.assets.pending ? ` · <a style="text-decoration:underline" href="#/${cpath('imobilizado')}">${d.assets.pending} por lançar</a>` : ''}</div></div>
+      <div class="kpi"><div class="label">Depreciações de ${y}</div><div class="value">${money(d.assets.depreciation)}</div><div class="small muted">${d.assets.depreciation_pct_costs !== null ? pct(d.assets.depreciation_pct_costs) + ' dos gastos' : ''}${d.assets.pending ? ` · <a class="underline" href="#/${cpath('imobilizado')}">${d.assets.pending} por lançar</a>` : ''}</div></div>
       <div class="kpi"><div class="label">Valor líquido dos bens</div><div class="value">${money(d.assets.net)}</div><div class="small muted">custo ${money(d.assets.cost)}</div></div>
     </div></div>` : ''}
     <div class="card small muted">Margem bruta: <b>${pct(d.margin_pct)}</b> · Margem líquida: <b>${pct(d.net_margin_pct)}</b> · Indicadores calculados neste computador a partir dos lançamentos validados.</div>
@@ -243,7 +243,7 @@ function overdueCard(o) {
   const who = (r) => (r.third_party ? `<a href="#/${cpath('cliente/' + r.third_party)}">${esc(r.name)}</a>` : esc(r.name));
   return `<p><b class="neg">${money(o.total)}</b> vencidos em ${o.customers} cliente(s).</p>
     <div id="pn-aging"></div>
-    <h3 class="small" style="margin:14px 0 6px">Maiores devedores${o.top_pct !== null ? ` <span class="muted">${pct(o.top_pct)} do vencido</span>` : ''}</h3>
+    <h3 class="small sub-head">Maiores devedores${o.top_pct !== null ? ` <span class="muted">${pct(o.top_pct)} do vencido</span>` : ''}</h3>
     <table><tbody>${o.top.map((r, i) => `<tr><td>${i + 1}.</td><td>${who(r)}<div class="small muted">${r.docs} documento(s), o mais antigo vencido há ${r.max_days} dia(s)</div></td><td class="num neg">${money(r.overdue)}</td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -255,7 +255,7 @@ function quotesCard(q, y) {
       <div class="kpi" data-href="vendas?type=OR&status=emitido" title="Válidos e ainda não convertidos em fatura"><div class="label">Em aberto</div><div class="value">${q.open.count}</div><div class="small muted">${money(q.open.value)}</div></div>
       <div class="kpi" title="Convertidos ÷ (convertidos + caducados). Os que ainda estão em aberto não contam, porque podem vir a ser aceites."><div class="label">Taxa de conversão</div><div class="value">${pct(q.rate_count)}</div><div class="small muted">${q.rate_count !== null ? `${q.converted.count} de ${q.converted.count + q.expired.count} decidido(s) · ${pct(q.rate_value)} em valor` : 'nenhum decidido ainda'}</div></div>
     </div>
-    <p class="small muted" style="margin-top:10px">Emitidos: ${n(q.issued)}. Convertidos em venda: ${n(q.converted)}. Caducados sem resposta: ${n(q.expired)}.</p>`;
+    <p class="small muted mt-10">Emitidos: ${n(q.issued)}. Convertidos em venda: ${n(q.converted)}. Caducados sem resposta: ${n(q.expired)}.</p>`;
 }
 
 /** Prazo médio de recebimento (clientes) e de pagamento (fornecedores) pelos documentos, com o ano anterior. */
@@ -268,5 +268,5 @@ function termsCard(t, y) {
   };
   const gap = t.receivable.avg_days !== null && t.payable.avg_days !== null ? t.receivable.avg_days - t.payable.avg_days : null;
   return `<div class="kpis">${one('Recebimento (PMR)', t.receivable, 'recebimentos')}${one('Pagamento (PMP)', t.payable, 'pagamentos')}</div>
-    ${gap !== null ? `<p class="small muted" style="margin-top:10px">${gap > 0 ? `Recebe ${gap} dia(s) depois de pagar: a empresa financia os clientes nesse intervalo.` : gap < 0 ? `Recebe ${-gap} dia(s) antes de pagar: os fornecedores financiam a atividade.` : 'Recebe e paga no mesmo prazo médio.'}</p>` : ''}`;
+    ${gap !== null ? `<p class="small muted mt-10">${gap > 0 ? `Recebe ${gap} dia(s) depois de pagar: a empresa financia os clientes nesse intervalo.` : gap < 0 ? `Recebe ${-gap} dia(s) antes de pagar: os fornecedores financiam a atividade.` : 'Recebe e paga no mesmo prazo médio.'}</p>` : ''}`;
 }

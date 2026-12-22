@@ -85,7 +85,7 @@ export async function render({ view, params, query }) {
     const LIMIT = 200;
     const table = (r) => { let last = null; return r.rows.length ? `<div class="table-wrap"><table>
       <thead><tr><th>Data</th><th>Diário / n.º</th><th>Descrição</th><th>Conta</th><th>Nome</th><th class="num">Débito</th><th class="num">Crédito</th></tr></thead>
-      <tbody>${r.rows.map((x) => { const first = x.entry_id !== last; last = x.entry_id; return `<tr ${first ? 'style="border-top:2px solid var(--border)"' : ''}>
+      <tbody>${r.rows.map((x) => { const first = x.entry_id !== last; last = x.entry_id; return `<tr class="${first ? 'group-start' : ''}">
         <td>${first ? fmtDate(x.date) : ''}</td><td class="mono">${first ? `<a href="#/${cpath('lancamento/' + x.entry_id)}">${esc(x.journal)} / ${x.number}</a>` : ''}</td>
         <td>${first ? esc(x.entry_description) : esc(x.description || '')}</td><td class="mono">${esc(x.account)}</td><td>${esc(x.account_name)}</td>
         <td class="num">${money(x.debit_cents, { blankZero: true })}</td><td class="num">${money(x.credit_cents, { blankZero: true })}</td></tr>`; }).join('')}

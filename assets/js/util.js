@@ -148,11 +148,12 @@ export function modal({ title, body, actions = [], wide = false }) {
   return { el: back, close };
 }
 
-export function confirmDialog(title, message, label = 'Confirmar') {
+/** Confirmação. `message` é HTML (dados por esc()). `danger`: para apagar ou anular (docs/33-design-system.md). */
+export function confirmDialog(title, message, label = 'Confirmar', { danger = false } = {}) {
   return new Promise((resolve) => {
     const m = modal({
       title, body: `<p>${message}</p>`,
-      actions: [{ label: 'Cancelar', onClick: () => resolve(false) }, { label, primary: true, onClick: () => resolve(true) }],
+      actions: [{ label: 'Cancelar', onClick: () => resolve(false) }, { label, primary: !danger, danger, onClick: () => resolve(true) }],
     });
     m.el.querySelector('[data-close]').addEventListener('click', () => resolve(false));
   });

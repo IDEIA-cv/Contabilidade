@@ -40,7 +40,7 @@ const STATUS = {
 /** Ação de uma obrigação: o lançamento do pagamento, registar o pagamento ou, na DPR, exportar / ver a exportação. */
 const dprAction = (o, y, m) => `<a href="#/${cpath('pessoal/dpr')}?ano=${y}&mes=${m}">${o.status === 'exportada' ? `exportada a ${fmtDate(o.exported_at)}` : 'Exportar a DPR'}</a>`;
 const warnBadge = (w) => (w?.length ? ` <span class="badge warn" title="${esc(w.join(' '))}">${w.length} aviso${w.length > 1 ? 's' : ''}</span>` : '');
-const warnList = (w) => (w?.length ? `<div class="small" style="color:var(--warn)">${w.map(esc).join('<br>')}</div>` : '');
+const warnList = (w) => (w?.length ? `<div class="small warn-text">${w.map(esc).join('<br>')}</div>` : '');
 const CONTRACTS = { sem_termo: 'Sem termo', termo: 'A termo', outro: 'Outro' };
 // v0.27: DPR (Declaração Periódica de Rendimentos): tipologia do trabalhador e linha própria dos abonos de retenção autónoma
 const DPR_TYPES = { 'A.1': 'A.1 · Trabalhador dependente', 'A.2': 'A.2 · Pensionista', 'A.3': 'A.3 · Trabalhador isento', 'A.4': 'A.4 · Não residente', 'A.5': 'A.5 · Retenções especiais' };
@@ -134,7 +134,7 @@ async function renderHome({ view, query = {} }) {
     ${setup.rempe ? '<div class="alert info small">Empresa no REMPE: o INPS da entidade empregadora está incluído no Tributo Especial Unificado (art. 24.º da Lei n.º 70/VIII/2014). Os processamentos só calculam a parte do trabalhador e a retenção de IRPS.</div>' : ''}
     ${needsTable && setup.can_save ? `<div class="alert warn">Há trabalhadores com o IRPS pela tabela de retenção, mas a tabela ainda não está definida. Preencha-a com ${params}.</div>` : ''}
     ${fp.min_wage_cents.value === null && setup.can_save ? `<div class="alert info small">Indique o salário mínimo nacional com ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
-    <div class="card" id="obligations"><h2>Pagamentos e declarações: salários, INPS, IRPS e DPR <span class="muted small">${state.year}</span> <a class="btn small" style="float:right" href="#/${cpath('pessoal/dpr')}" title="Declaração Periódica de Rendimentos em XML para o Porton di Nos Ilha">DPR (XML)</a></h2>
+    <div class="card" id="obligations"><h2>Pagamentos e declarações: salários, INPS, IRPS e DPR <span class="muted small">${state.year}</span> <a class="btn small float-right" href="#/${cpath('pessoal/dpr')}" title="Declaração Periódica de Rendimentos em XML para o Porton di Nos Ilha">DPR (XML)</a></h2>
       ${obligations.length ? `<div class="table-wrap"><table>
         <thead><tr><th>Mês</th><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${obligations.map((o, i) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + o.run_id)}">${MONTHS_FULL[o.month - 1]} ${o.year}</a></td><td>${esc(o.label)}</td>
@@ -145,7 +145,7 @@ async function renderHome({ view, query = {} }) {
     <div class="card"><h2>Processamentos de ${state.year}</h2><div class="table-wrap"><table>
       <thead><tr><th>Mês</th><th>Data</th><th class="num">Trabalhadores</th><th class="num">Ilíquido</th><th class="num">Líquido</th><th>Estado</th></tr></thead>
       <tbody>${runs.map((r) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + r.id)}">${MONTHS_FULL[r.month - 1]} ${r.year}</a></td><td>${fmtDate(r.date)}</td><td class="num">${r.employees}</td>
-        <td class="num">${money(r.gross)}</td><td class="num">${money(r.net)}</td><td>${r.status === 'lancado' ? `<span class="badge good">Lançado</span>${r.payment_entry_id ? ' <span class="badge">Pago</span>' : ''}` : '<span class="badge warn">Rascunho</span>'}</td></tr>`).join('')
+        <td class="num">${money(r.gross)}</td><td class="num">${money(r.net)}</td><td>${r.status === 'lancado' ? `<span class="badge good">Lançado</span>${r.payment_entry_id ? ' <span class="badge good">Pago</span>' : ''}` : '<span class="badge warn">Rascunho</span>'}</td></tr>`).join('')
         || '<tr><td colspan="6" class="empty">Ainda não há processamentos neste exercício.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Trabalhadores</h2><div class="table-wrap"><table id="emps">
       <thead><tr><th>Nome</th><th>NIF</th><th>INPS</th><th>Categoria</th><th class="num">Vencimento base</th><th class="num">Abonos fixos</th><th>IRPS</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
@@ -285,7 +285,7 @@ async function renderRun({ view }, id) {
   const obRow = (o) => `<tr><td>${esc(o.label)}</td><td class="num">${o.amount === null ? '—' : money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
     <td>${o.kind === 'dpr' ? (draft ? '' : dprAction(o, r.year, r.month)) : o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : (['por_pagar', 'atraso'].includes(o.status) ? `<button class="link-btn" data-pay data-obk="${o.kind}">Registar pagamento</button>` : '')}</td></tr>`;
   view.innerHTML = `
-    <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge">Pago</span>' : ''}
+    <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge good">Pago</span>' : ''}
       <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${Number(r.inps_employer_bp) === 0 && state.info?.regime === 'rempe' ? '0% (incluído no TEU)' : pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button><button id="slips">Recibos (todos)</button><button id="transfers">Transferências bancárias</button>
         ${draft && r.lines.some((l) => l.end_date && l.end_date.slice(0, 7) === `${r.year}-${String(r.month).padStart(2, '0')}`) ? '<button id="exit-leave" data-edit title="Férias vencidas e não gozadas e proporcionais do ano de quem sai neste mês (art. 62.º)">Propor férias da saída</button>' : ''}${draft ? '<button id="christmas" data-edit title="Põe no abono Subsídio de Natal o 13.º mês de cada trabalhador pela assiduidade dos 12 meses (art. 206.º). Só se a empresa o paga.">Propor 13.º mês</button><button id="sync" data-edit title="Volta a ler as faltas e horas extra registadas">Atualizar faltas e horas</button><button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
@@ -383,7 +383,7 @@ async function renderRun({ view }, id) {
     if (t.transfers.length) {
       const bar = document.createElement('div');
       bar.className = 'toolbar';
-      bar.style.marginTop = '8px';
+      bar.classList.add('mt-8');
       bar.innerHTML = `<a class="btn primary" id="tr-csv" href="${api.href('payroll.transfers_csv', { id })}">Descarregar CSV</a><button id="tr-xlsx">Excel</button>`;
       m.el.querySelector('.body').appendChild(bar);
       bar.querySelector('#tr-xlsx').onclick = () => tableToXlsx(dataTable(['Nome', 'NIF', 'IBAN/NIB', 'Valor', 'Descritivo'], t.transfers.map((x) => [x.name, x.nif || '', fmt(x.iban), +x.amount, t.reference]), [`Total (${t.count})`, '', '', t.total, '']),
@@ -391,7 +391,7 @@ async function renderRun({ view }, id) {
     }
   };
   view.querySelector('#exit-leave')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Propor férias da saída', 'A quem sai neste mês, o abono "Férias pagas na cessação" passa a ter as férias vencidas e não gozadas e as proporcionais do ano (art. 62.º), ao valor de um dia de trabalho (art. 55.º). Substitui o valor que lá estiver; pode alterá-lo depois. Regra a confirmar com o contabilista.', 'Propor'))) return;
+    if (!(await confirmDialog('Propor férias da saída?', 'A quem sai neste mês, o abono "Férias pagas na cessação" passa a ter as férias vencidas e não gozadas e as proporcionais do ano (art. 62.º), ao valor de um dia de trabalho (art. 55.º). Substitui o valor que lá estiver; pode alterá-lo depois. Regra a confirmar com o contabilista.', 'Propor'))) return;
     try {
       const x = await api.post('payroll.exit_leave', { id });
       modal({
@@ -404,7 +404,7 @@ async function renderRun({ view }, id) {
     } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#christmas')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Propor 13.º mês', 'Em cada trabalhador, o abono "Subsídio de Natal" passa ao valor pela assiduidade dos 12 meses até ao fim deste mês (art. 206.º: até 3 faltas 100%, 4 a 6 75%, 7 a 10 50%, mais de 10 nada; injustificadas a dobrar). Substitui o valor que lá estiver; pode alterá-lo depois. O 13.º mês não é obrigatório.', 'Propor'))) return;
+    if (!(await confirmDialog('Propor 13.º mês?', 'Em cada trabalhador, o abono "Subsídio de Natal" passa ao valor pela assiduidade dos 12 meses até ao fim deste mês (art. 206.º: até 3 faltas 100%, 4 a 6 75%, 7 a 10 50%, mais de 10 nada; injustificadas a dobrar). Substitui o valor que lá estiver; pode alterá-lo depois. O 13.º mês não é obrigatório.', 'Propor'))) return;
     try {
       const c = await api.post('payroll.christmas', { id });
       modal({
@@ -421,20 +421,20 @@ async function renderRun({ view }, id) {
     try { await api.post('payroll.sync', { id }); toast('Faltas e horas extra atualizadas.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#refresh')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Atualizar taxas', 'As taxas de INPS, a tabela de IRPS, as horas semanais e os acréscimos dos Parâmetros fiscais são copiados de novo para este processamento e os valores recalculados (com as faltas e horas extra registadas). O IRPS indicado à mão mantém-se.', 'Atualizar'))) return;
+    if (!(await confirmDialog('Atualizar taxas?', 'As taxas de INPS, a tabela de IRPS, as horas semanais e os acréscimos dos Parâmetros fiscais são copiados de novo para este processamento e os valores recalculados (com as faltas e horas extra registadas). O IRPS indicado à mão mantém-se.', 'Atualizar'))) return;
     try { await api.post('payroll.refresh', { id }); toast('Taxas atualizadas.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#del')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Apagar processamento', 'O processamento em rascunho é apagado.', 'Apagar'))) return;
+    if (!(await confirmDialog('Apagar processamento?', 'O processamento em rascunho é apagado.', 'Apagar', { danger: true }))) return;
     await api.post('payroll.delete', { id }); go(cpath('pessoal'));
   });
   view.querySelector('#post')?.addEventListener('click', async () => {
     const warn = r.warnings_count ? ` Há ${r.warnings_count} aviso${r.warnings_count > 1 ? 's' : ''} por rever (ver no topo).` : '';
-    if (!(await confirmDialog('Lançar salários', `É criado e validado o lançamento de ${label} no diário de salários.${warn}`, 'Lançar'))) return;
+    if (!(await confirmDialog('Lançar salários?', `É criado e validado o lançamento de ${label} no diário de salários.${warn}`, 'Lançar'))) return;
     try { await api.post('payroll.post', { id }); toast('Salários lançados.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#unpost')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Anular lançamento', 'O lançamento é estornado e o processamento volta a rascunho.', 'Anular'))) return;
+    if (!(await confirmDialog('Anular lançamento?', 'O lançamento é estornado e o processamento volta a rascunho.', 'Anular', { danger: true }))) return;
     try { await api.post('payroll.unpost', { id }); reload(); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#pay')?.addEventListener('click', () => payModal({
@@ -453,7 +453,7 @@ function daysNote(l, r) {
   const parts = [];
   if (l.start_date && l.start_date > first) parts.push(`Admitido a ${fmtDate(l.start_date).slice(0, 5)}`);
   if (l.end_date && l.end_date.slice(0, 7) === first.slice(0, 7)) parts.push(`Saída a ${fmtDate(l.end_date).slice(0, 5)}`);
-  return `<div class="small" style="color:var(--muted)">${parts.join(' · ')}${parts.length ? ' · ' : ''}${l.days} de ${l.month_days} dias</div>`;
+  return `<div class="small muted">${parts.join(' · ')}${parts.length ? ' · ' : ''}${l.days} de ${l.month_days} dias</div>`;
 }
 
 /** Descontos de uma linha por tipo (art. 203.º do Código Laboral). */
@@ -516,7 +516,7 @@ async function setupWizard(fp, after) {
     body: `<ol class="steps wz-steps">${steps.map((st, i) => `<li data-wz-dot="${i}">${esc(st.title)}</li>`).join('')}</ol>
       ${steps.map((st, i) => `<section data-wz="${i}" ${i ? 'hidden' : ''}><h3>${i + 1}. ${esc(st.title)}</h3>${st.html}
         ${st.keys.length && pub ? `<div class="toolbar"><button type="button" data-wz-fill>Preencher com os valores publicados</button></div><p class="small muted" data-wz-src hidden>Fonte: ${esc(pub.source || '')}</p>` : ''}</section>`).join('')}
-      <div class="toolbar" style="margin-top:12px;justify-content:space-between"><button type="button" data-wz-later>Fazer mais tarde</button>
+      <div class="toolbar mt-12 justify-between"><button type="button" data-wz-later>Fazer mais tarde</button>
         <span><button type="button" data-wz-prev>Anterior</button> <button type="button" class="primary" data-wz-next>Seguinte</button></span></div>`,
   });
   const el = m.el;

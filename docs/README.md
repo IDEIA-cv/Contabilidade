@@ -37,6 +37,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 30 | [Área de Ajuda](30-ajuda.md) | Índice, pesquisa, glossário, guia em PDF e "Comunicar um problema"; onde estão os textos e como acrescentar um tema (v0.28) |
 | 31 | [Importação do Vendus](31-importacao-vendus.md) | Faturação do Vendus pela API (só leitura) e comparação dos totais mês a mês (v0.30) |
 | 32 | [Divulgação: vir do Vendus](32-divulgacao-vendus.md) | Argumentos, textos prontos, imagem e o que não se deve dizer na publicidade da importação do Vendus |
+| 33 | [Design system](33-design-system.md) | Quem cria ou muda ecrãs: cores, letra, componentes, texto da interface, lista de verificação e [galeria](design-system/index.html) |
 | 28 | [DPR — Declaração Periódica de Rendimentos](28-dpr.md) | Exportação em XML da folha de rosto e do anexo de salários para o Porton di Nos Ilha; retenção autónoma por subsídio (v0.27) |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |

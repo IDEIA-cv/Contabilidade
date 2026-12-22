@@ -126,7 +126,7 @@ async function pendentes(el, account, query, link) {
   const refresh = () => {
     const { b, l, sb, sl } = sel();
     const ok = b.length && l.length && sb === sl;
-    bar.innerHTML = `<div class="toolbar" style="justify-content:space-between;width:100%">
+    bar.innerHTML = `<div class="toolbar justify-between w-full">
       <span>Extrato <b>${money(sb)}</b> (${b.length}) · Contabilidade <b>${money(sl)}</b> (${l.length}) · Diferença <b class="${sb - sl ? 'neg' : ''}">${money(sb - sl)}</b></span>
       <span class="toolbar"><button id="create" ${b.length === 1 && !l.length ? '' : 'disabled'} title="Para comissões, juros e outros movimentos que faltam na contabilidade">Criar lançamento</button>
         <button class="primary" id="match" ${ok ? '' : 'disabled'}>Conciliar seleção</button></span></div>`;
@@ -219,7 +219,7 @@ async function extratos(el, account, query, link) {
       || '<tr><td colspan="7" class="empty">Nenhum extrato importado.</td></tr>'}</tbody></table></div>
     <p class="muted small">Apagar um extrato retira os seus movimentos e desfaz as conciliações; os lançamentos contabilísticos não são alterados.</p></div>`;
   el.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
-    if (!(await confirmDialog('Apagar extrato', 'Os movimentos deste extrato e as respetivas conciliações são removidos. Os lançamentos ficam como estão.', 'Apagar'))) return;
+    if (!(await confirmDialog('Apagar extrato?', 'Os movimentos deste extrato e as respetivas conciliações são removidos. Os lançamentos ficam como estão.', 'Apagar', { danger: true }))) return;
     try { await api.post('bank.delete_statement', { id: Number(b.dataset.del) }); toast('Extrato apagado.'); go(link({ r: Date.now() })); } catch (err) { toast(err, 'bad'); }
   }; });
 }

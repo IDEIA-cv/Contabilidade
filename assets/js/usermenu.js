@@ -108,8 +108,8 @@ function accountDialog(a, hooks) {
         <dl class="kv small"><dt>Utilizador</dt><dd class="mono">${esc(u.username)}</dd><dt>Perfil</dt><dd>${esc(u.role_name)}</dd>
         ${u.created_at ? `<dt>Criado em</dt><dd>${esc(fmtDate(u.created_at))}</dd>` : ''}${u.last_login ? `<dt>Última entrada</dt><dd>${esc(fmtDate(u.last_login))}</dd>` : ''}</dl></div>
       <div class="form" id="acc-name"><label class="wide">Nome que aparece no programa e nos registos<input name="name" value="${esc(u.name)}" maxlength="80" autocomplete="name" required></label></div>
-      <h3 style="margin:14px 0 4px">Mudar a palavra-passe</h3>
-      <p class="muted small" style="margin:0 0 6px">Deixe em branco para manter a atual.</p>
+      <h3 class="sub-head">Mudar a palavra-passe</h3>
+      <p class="muted small mb-6">Deixe em branco para manter a atual.</p>
       <div class="form" id="acc-pw"><label class="wide">Palavra-passe atual<input type="password" name="current" autocomplete="current-password"></label>
         <label>Nova palavra-passe<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label>
         <label>Repetir<input type="password" name="password2" autocomplete="new-password"></label></div>

@@ -52,7 +52,7 @@ export async function render({ view, query }) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Apuramento do TEU</h1><p class="muted">Tributo Especial Unificado do REMPE: ${pctTxt(r.quarters.find((x) => x.rate_bp)?.rate_bp || 400)} do volume de negócios de cada trimestre, sem deduzir descontos. Substitui o IRPC, o IVA e o INPS da entidade patronal (Lei n.º 70/VIII/2014, art. 24.º).</p></div>
       <div class="toolbar no-print"><label>Ano<select id="yr">${years.map((y) => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
-        <button data-xlsx>Excel</button><button data-csv>CSV</button><button data-print>Imprimir</button></div></div>
+        <button data-xlsx>Excel</button><button data-csv>CSV</button><button data-print>Imprimir / PDF</button></div></div>
     <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-label="TEU por trimestre"><table id="teu-t">
       <thead><tr><th>Trimestre</th><th class="num">Vendas</th><th class="num">Notas de crédito</th><th class="num">Volume de negócios</th><th class="num">Por cartão</th><th class="num">Reduções</th><th class="num">Taxa</th><th class="num">TEU</th><th>Estado</th><th class="no-print"><span class="sr-only">Ações</span></th></tr></thead>
       <tbody>${r.quarters.map(row).join('')}</tbody></table></div>
@@ -81,7 +81,7 @@ export async function render({ view, query }) {
     const x = r.quarters[Number(b.dataset.post) - 1];
     b.onclick = async () => {
       const msg = x.entry ? `O lançamento de ${money(x.posted_amount)} será estornado e lançado o valor novo, ${money(x.amount)}.` : `Será criado e validado um lançamento a ${fmtDate(x.to)} com o TEU de ${money(x.amount)}.`;
-      if (!(await confirmDialog(`TEU do ${x.quarter}.º trimestre`, msg, x.entry ? 'Corrigir' : 'Lançar'))) return;
+      if (!(await confirmDialog(`${x.entry ? 'Corrigir' : 'Lançar'} o TEU do ${x.quarter}.º trimestre?`, msg, x.entry ? 'Corrigir' : 'Lançar'))) return;
       try { await api.post('teu.post', { year, quarter: x.quarter }); toast('TEU lançado.', 'good'); reload(); } catch (err) { toast(err, 'bad'); }
     };
   });

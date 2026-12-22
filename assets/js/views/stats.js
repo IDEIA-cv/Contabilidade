@@ -29,7 +29,7 @@ async function racios(el) {
   const groups = [...new Set(r.ratios.map((x) => x.group))];
   el.innerHTML = `<p class="muted">Situação no fim de ${MONTHS_FULL[r.to - 1].toLowerCase()} de ${state.year}. Rácios de atividade anualizados pelos meses decorridos.</p>
     <div class="grid cols-2">${groups.map((g) => `<div class="card"><h2>${esc(g)}</h2><table><tbody>
-      ${r.ratios.filter((x) => x.group === g).map((x) => `<tr><td><b>${esc(x.label)}</b><div class="muted small">${esc(x.formula)} · ${esc(x.reading)}</div></td><td class="num" style="font-size:18px">${fmtRatio(x)}</td></tr>`).join('')}
+      ${r.ratios.filter((x) => x.group === g).map((x) => `<tr><td><b>${esc(x.label)}</b><div class="muted small">${esc(x.formula)} · ${esc(x.reading)}</div></td><td class="num big">${fmtRatio(x)}</td></tr>`).join('')}
     </tbody></table></div>`).join('')}</div>
     <div class="card small"><h2>Valores de base</h2><div class="kpis">
       ${[['Ativo', r.base.ativo], ['Capital próprio', r.base.capital_proprio], ['Passivo', r.base.passivo], ['Ativo corrente', r.base.ativo_corrente], ['Passivo corrente', r.base.passivo_corrente], ['Volume de negócios', r.base.vn], ['Resultado líquido', r.base.rl]]
@@ -85,7 +85,7 @@ async function orcamento(el) {
       title: acc ? `Orçamento ${acc}` : 'Orçamentar conta', wide: true,
       body: `<div class="form"><label>Conta (6 ou 7)<input name="account" class="mono" value="${esc(acc || '')}" ${acc ? 'disabled' : ''}></label>
         <label>Valor mensal igual<input id="fill" class="num" placeholder="preenche os 12 meses"></label></div>
-        <div class="form" style="grid-template-columns:repeat(6,1fr);margin-top:12px">${MONTHS.map((m, i) => `<label>${m}<input class="num" data-m="${i}" value="${r ? money(r.budget[i], { blankZero: true }) : ''}"></label>`).join('')}</div>`,
+        <div class="form six mt-12">${MONTHS.map((m, i) => `<label>${m}<input class="num" data-m="${i}" value="${r ? money(r.budget[i], { blankZero: true }) : ''}"></label>`).join('')}</div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (m) => {
         const months = [...m.querySelectorAll('[data-m]')].map((i) => i.value || '0');
         await api.post('stats.budget_save', { year: state.year, account: acc || m.querySelector('[name=account]').value.trim(), months });
@@ -146,7 +146,7 @@ async function relatorio(el) {
   ]);
   const to = d.to;
   const cut = (arr) => arr.map((v, i) => (i < to ? v : null));
-  el.innerHTML = `<div class="toolbar no-print mb-12"><button class="primary ro-ok" data-print>Imprimir / guardar em PDF</button></div>
+  el.innerHTML = `<div class="toolbar no-print mb-12"><button class="primary ro-ok" data-print>Imprimir / PDF</button></div>
     <div class="card"><h2>Relatório de atividade (indicadores) · ${esc(state.info.name)}</h2><p class="small muted">Para o relatório de gestão legal (art. 72.º do Código das Sociedades Comerciais), use Dados e configuração → Prestação de contas.</p>
       <p class="small">${esc(state.info.identity || `NIF ${state.info.nif || '—'}`)}</p>
       <p class="muted">Janeiro a ${MONTHS_FULL[to - 1].toLowerCase()} de ${y} · gerado em ${fmtDate(new Date().toISOString())}</p>
@@ -181,8 +181,8 @@ const change = (c, y) => (c === null || c === undefined ? '' : `<div class="delt
 
 /** Barra de filtros do período (e extras); ao mudar, volta a abrir o separador com os novos parâmetros. */
 function periodBar(tab, q, extra = '') {
-  return `<div class="toolbar no-print" id="pf" style="margin-bottom:14px;align-items:flex-end"><label>De<select name="from">${monthOptions(q.from)}</select></label><label>Até<select name="to">${monthOptions(q.to)}</select></label>${extra}
-    <button data-print class="ro-ok">Imprimir</button></div>`;
+  return `<div class="toolbar no-print mb-12" id="pf"><label>De<select name="from">${monthOptions(q.from)}</select></label><label>Até<select name="to">${monthOptions(q.to)}</select></label>${extra}
+    <button data-print class="ro-ok">Imprimir / PDF</button></div>`;
 }
 function bindPeriod(el, tab) {
   el.querySelectorAll('#pf select').forEach((s) => {

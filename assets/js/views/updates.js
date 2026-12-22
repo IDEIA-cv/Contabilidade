@@ -80,7 +80,7 @@ export async function render({ view, state }) {
     try { await api.post('updates.settings', { check: e.target.checked }); toast(e.target.checked ? 'Verificação automática ligada.' : 'Verificação automática desligada.'); } catch (err) { toast(err, 'bad'); e.target.checked = !e.target.checked; }
   });
   view.querySelector('#up-now')?.addEventListener('click', async (e) => {
-    if (!await confirmDialog('Atualizar agora', `Instalar a versão ${esc(m.versao)}? Os outros utilizadores verão um aviso e não poderão fazer alterações até terminar.`, 'Atualizar')) return;
+    if (!await confirmDialog('Atualizar agora?', `É instalada a versão ${esc(m.versao)}. Os outros utilizadores verão um aviso e não poderão fazer alterações até terminar.`, 'Atualizar')) return;
     e.target.disabled = true;
     // o ecrã de espera aparece já (as cópias podem demorar); o pedido corre por trás
     startWaiting();
@@ -96,7 +96,7 @@ export async function render({ view, state }) {
     try { await api.post('updates.start', { when: 'ao_fechar' }); toast('A versão nova fica instalada da próxima vez que abrir o programa.'); await rerender(); } catch (err) { toast(err, 'bad'); e.target.disabled = false; }
   });
   view.querySelector('#up-rollback')?.addEventListener('click', async (e) => {
-    if (!await confirmDialog('Voltar à versão anterior', `Voltar à versão ${esc(s.previous.version)}? Os dados regressam à cópia feita antes da atualização (o estado atual fica guardado).`, 'Voltar atrás')) return;
+    if (!await confirmDialog('Voltar à versão anterior?', `O programa volta à versão ${esc(s.previous.version)}. Os dados regressam à cópia feita antes da atualização (o estado atual fica guardado).`, 'Voltar atrás')) return;
     e.target.disabled = true;
     startWaiting();
     try { await api.post('updates.rollback'); startWaiting(); } catch (err) { if (!err.updating && !err.offline) { toast(err, 'bad'); e.target.disabled = false; } }

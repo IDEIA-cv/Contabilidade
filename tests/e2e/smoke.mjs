@@ -346,8 +346,8 @@ await visit(`${c}/pessoal`, '30-pessoal', '#new-emp');
     console.log('ok', '27-imobilizado-lancado');
   }
   await page.click('#unpost');
-  await page.waitForSelector('.modal button.primary');
-  await page.click('.modal button.primary');
+  await page.waitForSelector('.modal button.danger');
+  await page.click('.modal button.danger');
   await page.waitForSelector('#post');
   console.log('ok', '27-imobilizado-anulado');
 }

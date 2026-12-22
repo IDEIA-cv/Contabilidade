@@ -18,7 +18,7 @@ export async function render({ view }) {
   const manual = Object.values(a.check).filter((c) => c.manual !== 0);
   view.innerHTML = `
     <div class="page-head"><div><h1>Mapa anual de ${year}</h1><p class="muted">Rendimentos, descontos e retenções de cada trabalhador nos processamentos lançados do ano. Serve para a declaração anual e para conferir a contabilidade (é um mapa de apoio: o modelo oficial da declaração anual ainda não está confirmado).</p></div>
-      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx" ${a.employees.length ? '' : 'disabled'}>Excel</button><button id="print" data-print>Imprimir</button></div></div>
+      <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx" ${a.employees.length ? '' : 'disabled'}>Excel</button><button id="print" data-print>Imprimir / PDF</button></div></div>
     ${a.drafts.length ? `<div class="alert info small">Processamentos em rascunho (não entram no mapa): ${a.drafts.map((m) => MONTHS_FULL[m - 1]).join(', ')}.</div>` : ''}
     <div class="card"><h2>Conferência com a contabilidade</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Conferência"><table id="check">
       <thead><tr><th>O quê</th><th>Conta</th><th class="num">Mapa</th><th class="num">Lançamentos do Pessoal</th><th class="num">Diferença</th><th class="num">Lançado à mão no diário SAL</th></tr></thead>

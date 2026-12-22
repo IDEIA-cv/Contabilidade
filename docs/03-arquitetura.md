@@ -133,7 +133,7 @@ As classes de domínio são `final` com métodos estáticos que recebem a ligaç
 
 ### Acrescentar um ecrã
 
-1. Crie `assets/js/views/<nome>.js` com `export async function render({ view, params, query, state })`; desenhe com `view.innerHTML` (dados sempre por `esc()` ou `money()`) e ligue os eventos depois.
+1. Crie `assets/js/views/<nome>.js` com `export async function render({ view, params, query, state })`; desenhe com as peças do [design system](33-design-system.md), em `view.innerHTML` (dados sempre por `esc()` ou `money()`) e ligue os eventos depois.
 2. Em `main.js`: importe o módulo, acrescente a secção em `ROUTES`, e o item no menu em `NAV` (item simples `{ key, label, href }` ou grupo com `items`; ícone SVG em `ICONS`). Se a secção partilha prefixo com outra, ajuste `navActive`.
 3. Botões que só o contabilista pode usar levam o atributo `data-admin` (escondidos para os outros perfis); a verificação real é a marca `Route::ADMIN` da ação no servidor.
 4. Texto em português europeu (pt-PT), incluindo mensagens de carregamento ("A carregar…").

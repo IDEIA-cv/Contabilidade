@@ -85,7 +85,7 @@ function restoreDialog() {
     title: 'Abrir cópia de uma empresa',
     body: `<p class="muted">Escolha um ficheiro <span class="mono">.ideia</span> (por exemplo, uma cópia trazida de outro computador). É adicionado como uma nova empresa; nada é substituído.</p>
       <input type="file" name="file" accept=".ideia" aria-label="Ficheiro da cópia">
-      <div class="form" id="enc-pw" hidden style="margin-top:12px"><p class="alert info small wide">Esta cópia está encriptada. Indique a palavra-passe escolhida quando a cópia foi feita.</p>
+      <div class="form mt-12" id="enc-pw" hidden><p class="alert info small wide">Esta cópia está encriptada. Indique a palavra-passe escolhida quando a cópia foi feita.</p>
         <label class="wide">Palavra-passe da cópia<input type="password" name="password" autocomplete="off"></label></div>`,
     actions: [
       { label: 'Cancelar' },

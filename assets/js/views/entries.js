@@ -32,7 +32,7 @@ async function list({ view, query }) {
         <thead><tr><th>Data</th><th>Diário / n.º</th><th>Documento</th><th>Descrição</th><th>Origem</th><th>Estado</th><th class="num">Total</th></tr></thead>
         <tbody id="rows"><tr><td colspan="7" class="loading">A carregar…</td></tr></tbody></table></div>
       <div id="pg-bottom"></div>
-      <div class="muted small" id="count" style="margin-top:8px" aria-live="polite"></div>
+      <div class="muted small mt-8" id="count" aria-live="polite"></div>
     </div>`;
   const LIMIT = 100;
   let offset = 0;
@@ -42,7 +42,7 @@ async function list({ view, query }) {
     const tb = view.querySelector('#rows');
     tb.innerHTML = r.rows.map((e) => `<tr class="clickable" data-id="${e.id}">
         <td>${fmtDate(e.date)}</td><td class="mono"><a href="#/${cpath('lancamento/' + e.id)}">${esc(e.journal)}${e.number ? ' / ' + e.number : ' (rascunho)'}</a></td>
-        <td>${esc(e.document || '')}${Number(e.attachments) ? ` <span class="badge" title="${e.attachments} documento(s) anexo(s)">📎 ${e.attachments}</span>` : ''}</td><td>${esc(e.description)}${e.reversed_by ? ' <span class="badge">estornado</span>' : ''}</td>
+        <td>${esc(e.document || '')}${Number(e.attachments) ? ` <span class="badge" title="${e.attachments} documento(s) anexo(s)">${e.attachments} anexo${Number(e.attachments) === 1 ? '' : 's'}</span>` : ''}</td><td>${esc(e.description)}${e.reversed_by ? ' <span class="badge">estornado</span>' : ''}</td>
         <td class="small muted">${esc(e.source)}</td>
         <td>${e.status === 'validado' ? '<span class="badge good">Validado</span>' : '<span class="badge warn">Rascunho</span>'}</td>
         <td class="num">${money(e.total_cents)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nenhum lançamento encontrado.</td></tr>';
@@ -117,7 +117,7 @@ async function editor({ view, params, query }) {
         <span class="muted small">${readonly ? 'Pode acrescentar documentos a um lançamento validado, mas não retirá-los.' : 'Os documentos escolhidos antes de guardar são anexados quando gravar o lançamento.'}</span></div>
     </div>
     <div class="toolbar no-print justify-end">
-      ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted" style="margin-right:auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger" data-admin>Estornar</button>'}<button data-print>Imprimir</button>`
+      ${readonly ? `${e.origin_doc && !e.reversed_by ? `<span class="small muted mr-auto">${esc(e.origin_doc.message)} ${e.origin_doc.path ? `<a href="#/${cpath(e.origin_doc.path)}">Abrir ${esc(e.origin_doc.label)}</a>` : ''}</span>` : ''}${e.reversed_by || e.origin_doc ? '' : '<button id="reverse" class="danger" data-admin>Estornar</button>'}<button data-print>Imprimir / PDF</button>`
         : `${id ? '<button id="delete" class="danger">Apagar rascunho</button>' : ''}<button id="save">Guardar rascunho</button><button class="primary" id="validate">Validar</button>`}
     </div>`;
 
@@ -232,14 +232,14 @@ async function editor({ view, params, query }) {
   btn('#save', () => save(false));
   btn('#validate', () => save(true));
   btn('#delete', async () => {
-    if (!(await confirmDialog('Apagar rascunho', 'O rascunho será apagado definitivamente.', 'Apagar'))) return;
+    if (!(await confirmDialog('Apagar rascunho?', 'O rascunho será apagado definitivamente.', 'Apagar', { danger: true }))) return;
     await api.post('entries.delete', { id });
     await refreshInfo();
     toast('Rascunho apagado.');
     go(cpath('lancamentos'));
   });
   btn('#reverse', async () => {
-    if (!(await confirmDialog('Estornar lançamento', 'É criado e validado um novo lançamento com débitos e créditos trocados, com a mesma data. O original fica marcado como estornado.', 'Estornar'))) return;
+    if (!(await confirmDialog('Estornar lançamento?', 'É criado e validado um novo lançamento com débitos e créditos trocados, com a mesma data. O original fica marcado como estornado.', 'Estornar'))) return;
     const r = await api.post('entries.reverse', { id });
     toast(`Estorno criado: ${r.journal} / ${r.number}`, 'good');
     go(cpath('lancamento/' + r.id));

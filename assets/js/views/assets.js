@@ -48,7 +48,7 @@ async function renderList({ view, query }) {
         <label>Pesquisar<input name="q" value="${esc(f.q)}" placeholder="Código, descrição, fatura, local"></label>
       </form>
     </div>
-    <div class="card"><div class="toolbar" style="justify-content:space-between"><h2 class="m-0">Mapa de depreciações e amortizações ${y}</h2><span class="toolbar"><button id="xlsx">Excel</button><button data-print>Imprimir</button></span></div>
+    <div class="card"><div class="toolbar justify-between"><h2 class="m-0">Mapa de depreciações e amortizações ${y}</h2><span class="toolbar"><button id="xlsx">Excel</button><button data-print>Imprimir / PDF</button></span></div>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Mapa de depreciações"><table id="map"><caption class="sr-only">Mapa de depreciações e amortizações</caption>
         <thead><tr><th>Código</th><th>Bem</th><th>Conta</th><th>Início</th><th class="num">Taxa</th><th class="num">Custo</th><th class="num">Acumuladas no início</th><th class="num">Do exercício</th><th class="num">Acumuladas no fim</th><th class="num">Valor líquido</th></tr></thead>
         <tbody>${rows.map((r) => `<tr class="clickable" data-id="${r.id}"><td class="mono"><a href="#/${cpath('imobilizado/' + r.id)}">${esc(r.code)}</a></td>
@@ -89,7 +89,7 @@ async function renderList({ view, query }) {
     });
   });
   view.querySelector('#unpost')?.addEventListener('click', async () => {
-    if (!await confirmDialog(`Anular as depreciações de ${y}?`, 'O lançamento é estornado (fica o registo do estorno) e pode voltar a lançar depois de corrigir os bens.', 'Anular')) return;
+    if (!await confirmDialog(`Anular as depreciações de ${y}?`, 'O lançamento é estornado (fica o registo do estorno) e pode voltar a lançar depois de corrigir os bens.', 'Anular', { danger: true })) return;
     try { await api.post('assets.unpost', {}, { year: y }); toast('Depreciações anuladas.'); renderList({ view, query }); } catch (err) { toast(err, 'bad'); }
   });
 }
@@ -127,7 +127,7 @@ async function renderAsset(ctx, id) {
     </div>`;
   view.querySelector('#edit')?.addEventListener('click', () => renderForm(ctx, a));
   view.querySelector('#del')?.addEventListener('click', async () => {
-    if (!await confirmDialog('Apagar este bem?', 'Só é possível porque ainda não tem lançamentos.', 'Apagar')) return;
+    if (!await confirmDialog('Apagar este bem?', 'Só é possível porque ainda não tem lançamentos.', 'Apagar', { danger: true })) return;
     await api.post('assets.delete', { id: a.id });
     toast('Bem apagado.');
     go(cpath('imobilizado'));

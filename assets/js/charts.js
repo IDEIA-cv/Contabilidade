@@ -76,7 +76,7 @@ export function barChart(el, opts) {
 export function hbars(el, items, { onClick } = {}) {
   const max = Math.max(...items.map((i) => Math.abs(i.value)), 1);
   el.innerHTML = items.map((it, i) => `<div class="hbar ${onClick ? 'clickable' : ''}" data-i="${i}">
-      <div title="${esc(it.label)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.label)}</div>
+      <div title="${esc(it.label)}" class="ellipsis">${esc(it.label)}</div>
       <div class="track"><div class="fill" style="width:${(Math.abs(it.value) / max * 100).toFixed(1)}%"></div></div>
       <div class="num">${money(it.value)}${it.sub ? ` <span class="muted small">${esc(it.sub)}</span>` : ''}</div></div>`).join('') || '<div class="empty">Sem dados</div>';
   if (onClick) el.querySelectorAll('.hbar').forEach((r) => { r.style.cursor = 'pointer'; r.onclick = () => onClick(items[Number(r.dataset.i)]); });

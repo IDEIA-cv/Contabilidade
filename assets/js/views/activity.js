@@ -174,7 +174,7 @@ export async function activityPanel(el, opts = {}) {
     el.querySelector(`#${uid}-count`).textContent = `${res.total} registo(s)`;
     const list = el.querySelector(`#${uid}-list`);
     list.innerHTML = `${pager(res.total, f.offset, f.limit, 'registos')}
-      <div class="table-wrap"${opts.compact ? ' style="max-height:420px;overflow:auto"' : ''} tabindex="0" role="region" aria-label="Histórico de atividade"><table class="activity">
+      <div class="table-wrap${opts.compact ? ' scroll-box' : ''}" tabindex="0" role="region" aria-label="Histórico de atividade"><table class="activity">
         <thead><tr><th>Data e hora</th><th>Utilizador</th><th>Área</th><th>O que foi feito</th></tr></thead><tbody>
         ${res.rows.map((r) => { const [area, text, link] = describe(r); return `<tr><td class="small nowrap">${esc(fmtTs(r.ts))}</td><td>${userLabel(r.user)}</td><td class="small">${esc(area)}</td>
           <td>${link ? `<a href="#/${cpath(link)}">${esc(text)}</a>` : esc(text)}</td></tr>`; }).join('')
