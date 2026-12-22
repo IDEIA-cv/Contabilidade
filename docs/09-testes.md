@@ -148,6 +148,8 @@ BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-inst
 
 `node tests/e2e/arranque.mjs` (v0.26) cria uma empresa pelo diálogo e faz o assistente de arranque inteiro: dados de uma Lda com capital, trabalhadores, parâmetros com os valores publicados, saldos de abertura (diferença mostrada, desequilíbrio recusado, depois rascunho com 3 linhas), primeiro artigo, voltar a um passo, 390 px, concluir (o Painel deixa de mostrar o botão) e "Fazer mais tarde" noutra empresa (o Painel mostra o botão para voltar).
 
+`node tests/e2e/vendus.mjs` (v0.30, arranca o seu próprio programa e uma API do Vendus fingida) testa a importação do Vendus: chave errada, pausa pelo limite de pedidos, documento que não bate, comparação, chave não guardada no browser e nenhum pedido de escrita.
+
 `node tests/e2e/pesquisa.mjs` (v0.26, empresa de demonstração) testa a pesquisa global: sem empresa não há botão nem atalho; Ctrl+K, grupos, "atlantico" encontra "Atlântico", realce, setas e Enter abrem o documento, ecrã do menu, conta pelo código, valor, nada encontrado, Esc devolve o foco, axe no diálogo e telemóvel (só o ícone, barra sem transbordar).
 
 `node tests/e2e/ajuda.mjs` (v0.28, empresa de demonstração; servidor com `IDEIA_BUGCATCHER=1` para testar o envio) testa a área de Ajuda: entrada no menu sem e com empresa, índice, pesquisa sem acentos com realce e Enter, tema com "Ir para o ecrã", ajuda própria da DPR e "Ver toda a ajuda" no painel "?", F1, grupo "Ajuda" no Ctrl+K, menu do avatar, glossário com filtro, guia em PDF (HTTP 200), versão, "Comunicar um problema", imprimir tudo, tema desconhecido, axe e telemóvel a 390 px. No código: `php tests/run.php BugCatcher` (envio do problema com o texto ocultado).

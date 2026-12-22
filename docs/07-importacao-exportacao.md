@@ -87,7 +87,7 @@ Regras aplicadas para cumprir o XSD:
 | Primavera | Exportação SAF-T de contabilidade do exercício (módulo Contabilidade) |
 | PHC | Exportação SAF-T (contabilidade) |
 | Sage | Exportação SAF-T de contabilidade |
-| Vendus | Normalmente só faturação: use as exportações Excel → modelos CSV de terceiros e lançamentos |
+| Vendus | Faturação pela API: [Importação do Vendus](31-importacao-vendus.md). Em alternativa, as exportações Excel → modelos CSV de terceiros e lançamentos |
 | Excel do gabinete | Adaptar aos modelos CSV |
 
 Estas indicações devem ser confirmadas com ficheiros reais de cada programa; recolher amostras anonimizadas é uma tarefa do [roadmap](10-roadmap.md).

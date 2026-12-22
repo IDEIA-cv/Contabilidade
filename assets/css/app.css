@@ -172,6 +172,7 @@ td.indent-1 { padding-left: 22px; } td.indent-2 { padding-left: 34px; } td.inden
 .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.info { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+td.num.bad { color: var(--bad); }
 .alert { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid transparent; }
 .alert.warn { background: var(--warn-soft); color: var(--warn); }
 .alert.bad { background: var(--bad-soft); color: var(--bad); }

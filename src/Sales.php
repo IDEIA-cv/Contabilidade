@@ -396,6 +396,7 @@ final class Sales
         $d['entry'] = $d['entry_id'] ? $db->one('SELECT id, journal, number FROM entries WHERE id = ?', [$d['entry_id']]) : null;
         $d['can_convert'] = $d['status'] === 'emitido' ? (self::CONVERT[$d['type']] ?? []) : [];
         $d['advance_info'] = (int) $d['is_advance'] ? self::advanceRemaining($db, $id) : null;
+        $d['external'] = $db->one('SELECT source, ext_id, number, message FROM ext_docs WHERE doc_id = ?', [$id]); // importado de outro programa
         $d['cancel_block'] = self::cancelBlock($db, $d);
         $d['credit_info'] = $d['type'] === 'NC' && $d['origin_id'] ? self::creditInfo($db, (int) $d['origin_id'], (int) $d['id']) : null;
         return $d;
@@ -882,6 +883,59 @@ final class Sales
         });
     }
 
+    /**
+     * Regista um documento já emitido noutro programa (importação): mantém o número, a data e os valores de origem.
+     * Não gasta numeração nem entra na cadeia de hash das séries desta aplicação, e fica fora da fila da e-Fatura
+     * ('excluido'), porque já foi comunicado pelo programa que o emitiu. O lançamento é igual ao dos documentos daqui.
+     *
+     * $row: colunas de sales_docs (type, date, doc_no, issued_at, net_cents, vat_cents, total_cents…); $lines: linhas já
+     * calculadas; $settlements: [{invoice_id, amount_cents}]; $cancelled: entra anulado e sem lançamento.
+     */
+    public static function importIssued(Db $db, array $row, array $lines, array $settlements = [], bool $cancelled = false): int
+    {
+        return $db->transaction(static function () use ($db, $row, $lines, $settlements, $cancelled) {
+            $info = self::typeInfo((string) $row['type']);
+            if (!self::validDate((string) $row['date'])) {
+                throw new UserError('Data inválida.');
+            }
+            $final = ['doc_no' => $row['doc_no'], 'issued_at' => $row['issued_at'] ?? null];
+            $id = $db->insert('sales_docs', ['efatura_status' => $info['efatura'] ? 'excluido' : null,
+                'efatura_message' => $info['efatura'] ? 'Emitido e comunicado noutro programa' : null] + array_diff_key($row, $final));
+            foreach ($lines as $i => $l) {
+                $db->insert('sales_doc_lines', ['doc_id' => $id, 'line_no' => $i + 1] + $l);
+            }
+            foreach ($settlements as $s) {
+                $db->insert('sales_settlements', ['receipt_id' => $id, 'invoice_id' => $s['invoice_id'], 'amount_cents' => $s['amount_cents']]);
+            }
+            $db->run('UPDATE sales_docs SET status = ?, doc_no = ?, issued_at = ?, cancel_reason = ? WHERE id = ?',
+                [$cancelled ? 'anulado' : 'emitido', $final['doc_no'], $final['issued_at'], $cancelled ? 'Anulado no programa de origem' : null, $id]);
+            if (!$cancelled && $info['accounting'] && (int) $row['total_cents'] !== 0) {
+                $entry = self::post($db, self::get($db, $id));
+                $db->run('UPDATE sales_docs SET entry_id = ? WHERE id = ?', [$entry['id'], $id]);
+            }
+            return $id;
+        });
+    }
+
+    /** Anula aqui um documento importado que foi anulado no programa de origem (estorna o lançamento). */
+    public static function cancelImported(Db $db, int $id): void
+    {
+        $db->transaction(static function () use ($db, $id) {
+            $d = self::get($db, $id);
+            if ($d['status'] !== 'emitido') {
+                return;
+            }
+            if ($block = self::cancelBlock($db, ['external' => null] + $d)) {
+                throw new UserError($block);
+            }
+            if ($d['entry_id']) {
+                Ledger::reverseEntry($db, (int) $d['entry_id'], $d['date']);
+            }
+            $db->run("UPDATE sales_docs SET status = 'anulado', cancel_reason = 'Anulado no programa de origem' WHERE id = ?", [$id]);
+            $db->audit('venda.anulada', ['id' => $id, 'doc' => $d['doc_no'], 'motivo' => 'Anulado no programa de origem']);
+        });
+    }
+
     public const MANIFEST = ['pendente' => 'Aguarda a manifestação do cliente', 'aceite' => 'Aceite pelo cliente', 'recusada' => 'Recusada pelo cliente'];
 
     /**
@@ -1087,6 +1141,9 @@ final class Sales
     {
         if ($d['status'] !== 'emitido') {
             return null;
+        }
+        if (!empty($d['external'])) {
+            return 'Este documento foi importado do Vendus: anule-o lá e volte a importar, para os dois programas ficarem iguais.';
         }
         $fix = in_array($d['type'], ['FT', 'FR', 'TV', 'ND'], true) ? ' Para corrigir ou cancelar o documento, emita uma nota de crédito.' : '';
         if (self::TYPES[$d['type']]['efatura'] && in_array($d['efatura_status'], ['autorizado', 'enviado'], true)) {

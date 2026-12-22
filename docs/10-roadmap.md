@@ -274,6 +274,11 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 - Manutenção: a API (um `switch` de mais de 1000 linhas) foi dividida em `src/Routes/`, um ficheiro por módulo, com as permissões marcadas junto de cada ação (ver [API](06-api.md#organização-do-código-das-ações-v026)); sem mudança de comportamento (286 ações, fuzz e percurso sem falhas).
 - Atualizações: testes de ponta a ponta numa instalação descartável (cobertura de 47% para 86%); a cópia antes de atualizar passa a dizer que um ficheiro está estragado em vez de falar de uma gravação demorada.
 
+## Feito — versão 0.30.0 (importação do Vendus)
+
+- Clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e recibos do Vendus pela API (só leitura), com números, datas e IUD originais e sem envio à e-Fatura; comparação mês a mês e das faturas por receber. Ver [31](31-importacao-vendus.md).
+- Próximo: faturas de fornecedores e saldos iniciais dos clientes.
+
 ## Próximo — telemóvel
 
 - Proposta (por decidir): aplicação web instalável (PWA) a partir do modo servidor ou da rede local, com ecrãs de consulta e faturação rápida pensados para o telemóvel. Uma app nativa só faz sentido depois, se houver procura.

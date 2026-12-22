@@ -1,16 +1,12 @@
 {
-  "versao": "0.28.0",
+  "versao": "0.30.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Nova área de Ajuda no menu: todos os temas num só sítio, com pesquisa, glossário, guia em PDF e envio de um problema.",
+  "resumo": "Importar a faturação do Vendus e comparar os totais dos dois programas, mês a mês.",
   "novidades": [
-    "Entrada \"Ajuda\" no menu lateral (também sem empresa aberta) e no menu da sua conta; F1 abre a ajuda do ecrã onde está",
-    "Índice de todos os temas por área do programa, com pesquisa sem acentos e \"Ir para o ecrã\"",
-    "Primeiros passos, cópias de segurança, pesquisa e várias empresas explicados; ajuda própria nos ecrãs de faltas, férias, mapa anual, DPR, simulador e importação do Pessoal",
-    "Glossário com os termos da contabilidade em linguagem corrente, e a ajuda toda pronta a imprimir",
-    "Guia do utilizador em PDF incluído no programa, para ler sem internet",
-    "A pesquisa (Ctrl+K) procura também nos textos da ajuda",
-    "\"Comunicar um problema\": descreva o que aconteceu e a mensagem segue pelo envio de erros, com os números e e-mails ocultados"
+    "Importar e exportar → Vendus: clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e recibos, com os números e as datas originais",
+    "Comparação por mês (documentos, base, IVA, total e recibos) e das faturas por receber, com o motivo de cada diferença",
+    "O programa só lê do Vendus, a chave da API não fica guardada e nada do que é importado vai à e-Fatura"
   ],
   "minima_correta": {},
   "etapas_dias": 0
