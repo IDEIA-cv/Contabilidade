@@ -53,6 +53,7 @@ Os documentos importados ficam lançados e não se apagam: use primeiro uma empr
 | EC, DC, guias | ignorados (não mexem nas contas); a comparação diz quantos são |
 
 - **Clientes**: liga ao que tem o mesmo NIF; sem NIF, ao que tem o mesmo nome e também não tem NIF; senão cria. Consumidor final fica sem ficha.
+- **Categorias dos artigos** (v0.34): passam a tipos de artigo, com o mesmo nome. Um artigo que já tenha tipo de artigo fica como está. Quem importou com uma versão anterior só tem de importar outra vez, de qualquer ano, para os artigos receberem a categoria.
 - **IVA**: pela taxa. Sem um código com essa taxa, o documento não entra e a mensagem diz o que criar. Taxa 0: `ISE` (ou `TEU` no REMPE).
 - **Totais**: valem os do documento. Arredondamentos e desconto global são repartidos pelas linhas; se a diferença for maior do que 1 ECV por linha, o documento é recusado.
 - **Notas de crédito**: ligadas à fatura indicada nas linhas (`reference_document`) ou em `related_docs`.

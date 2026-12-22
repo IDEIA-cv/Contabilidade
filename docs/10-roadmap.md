@@ -294,3 +294,7 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.33.0 (orçamentos e pró-formas do Vendus)
 
 - A importação do Vendus traz também os orçamentos e as faturas pró-forma, associados às faturas, sem mexer nas contas; numa empresa já importada, repetir a importação acrescenta só os que faltam. Ver [31](31-importacao-vendus.md#o-que-entra).
+
+## Feito — versão 0.34.0 (categorias dos artigos do Vendus)
+
+- **Categorias do Vendus** (pedido de 22/12/2026): passam a tipos de artigo, também nos artigos já importados. Ver [31](31-importacao-vendus.md).

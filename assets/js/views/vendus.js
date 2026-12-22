@@ -98,7 +98,7 @@ export async function render({ view }) {
       const list = (items, t) => (items.length ? `<details class="mt-8"><summary>${t} (${items.length})</summary><ul class="small">${items.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : '');
       out.innerHTML = `<div class="alert ${bad || todo.length ? 'warn' : 'good'}">${todo.length ? `Parado: faltam ${todo.length} documento(s). Carregue em Importar para continuar.`
         : `${total - bad} documento(s) importado(s)${bad ? `, ${bad} com erro (ver em baixo)` : ''}.`}
-        Clientes novos: ${m.clients.new}. Artigos novos: ${m.items.new}.</div>
+        Clientes novos: ${m.clients.new}. Artigos novos: ${m.items.new}.${m.items.categorised ? ` Artigos que receberam a categoria do Vendus: ${m.items.categorised}.` : ''}</div>
         ${l.gone.length ? `<div class="alert warn small">Já não aparecem no Vendus: ${l.gone.map(esc).join(', ')}.</div>` : ''}
         ${list(m.warnings, 'Clientes e artigos a rever')}
         <div class="toolbar mt-10"><button type="button" class="primary" id="vd-run">Importar outra vez</button></div>`;
