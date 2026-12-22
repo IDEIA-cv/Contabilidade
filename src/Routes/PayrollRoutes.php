@@ -100,6 +100,7 @@ final class PayrollRoutes
             // v0.27: DPR (Declaração Periódica de Rendimentos) em XML para o Porton di Nos Ilha
             'payroll.dpr' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::preview($db, Request::int($in, 'year', (int) date('Y')), Request::int($in, 'month', (int) date('n')))],
             'payroll.dpr_export' => [Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::export($db, Request::int($in, 'year', 0), Request::int($in, 'month', 0), $in)],
+            'payroll.dpr_classify' => [Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::classify($db, $in)],
             'payroll.dpr_file' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Dpr::download($db, Request::int($in, 'id', 0), (string) ($in['file'] ?? 'zip'))],
             'payroll.transfers' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Payroll::transfers($db, Request::int($in, 'id', 0))],
             'payroll.transfers_csv' => [Route::READ | Route::PAYROLL, static function (Request $req, ?Db $db, array $in): mixed {

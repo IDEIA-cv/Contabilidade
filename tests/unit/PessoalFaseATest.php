@@ -141,7 +141,8 @@ return [
         Vat::postSettlement($db, 2025, 1, 3);
         $cal = Calendar::upcoming($db, 45, '2025-05-10', true);
         $kinds = array_map(fn($o) => $o['kind'] . ' ' . $o['period'], $cal['items']);
-        check(!array_filter($kinds, fn($k) => str_contains($k, '04/2025') && !str_starts_with($k, 'processamento')), 'pagos: saem do calendário');
+        check(!array_filter($kinds, fn($k) => str_contains($k, '04/2025') && !str_starts_with($k, 'processamento') && !str_starts_with($k, 'dpr')), 'pagos: saem do calendário');
+        check(in_array('dpr 04/2025', $kinds, true), 'a DPR de abril continua por exportar (não é um pagamento)');
         check(!array_filter($kinds, fn($k) => str_starts_with($k, 'iva')), 'IVA apurado: sai do calendário');
         // sem acesso ao Pessoal só fica o IVA
         same([], array_filter(Calendar::upcoming($db, 45, '2025-05-10', false)['items'], fn($o) => $o['group'] === 'pessoal'));

@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS third_parties (
     phone    TEXT,
     account  TEXT REFERENCES accounts(code),  -- conta corrente por omissão
     external_id TEXT,                         -- identificador no sistema de origem (importação)
-    related  INTEGER NOT NULL DEFAULT 0       -- v19: sócio ou parte relacionada (CSC 72.º, n.º 3, f); 230.º)
+    related  INTEGER NOT NULL DEFAULT 0,      -- v19: sócio ou parte relacionada (CSC 72.º, n.º 3, f); 230.º)
+    dpr_type TEXT                             -- v26: tipologia da DPR das retenções feitas a este fornecedor (B.1…E.3)
 );
 CREATE INDEX IF NOT EXISTS ix_tp_nif ON third_parties(nif);
 
@@ -266,6 +267,7 @@ CREATE TABLE IF NOT EXISTS sales_docs (
     cancel_reason   TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
     issued_at       TEXT,
+    dpr_type        TEXT,                              -- v26: tipologia da DPR da retenção feita pelo cliente (senão a da empresa)
     UNIQUE (type, series, number)
 );
 CREATE INDEX IF NOT EXISTS ix_sales_type_date ON sales_docs(type, date);
@@ -380,6 +382,7 @@ CREATE TABLE IF NOT EXISTS purchase_docs (
     registered_at  TEXT,
     iud            TEXT,                                 -- v9: IUD do DFE quando importado da e-Fatura
     manifest_at    TEXT,                                 -- v23: nota de crédito recebida: data em que a empresa se manifestou na Plataforma
+    dpr_type       TEXT,                                 -- v26: tipologia da DPR desta fatura (senão a do fornecedor)
     UNIQUE (type, series, number)
 );
 CREATE INDEX IF NOT EXISTS ix_purchase_party ON purchase_docs(third_party, date);
@@ -799,8 +802,19 @@ CREATE TABLE IF NOT EXISTS dpr_declarations (
     lines           INTEGER NOT NULL DEFAULT 0,
     notes           TEXT,
     xml_mod         TEXT NOT NULL,
-    xml_sal         TEXT NOT NULL,
+    xml_sal         TEXT NOT NULL,                     -- vazio quando a declaração não tem anexo de salários (v26)
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
-    created_by      TEXT
+    created_by      TEXT,
+    g2              INTEGER NOT NULL DEFAULT 0,        -- v26: categorias B, C, D, D (pessoas coletivas), E e TEU (anexo de fornecedores)
+    g3              INTEGER NOT NULL DEFAULT 0,
+    g4              INTEGER NOT NULL DEFAULT 0,
+    g5              INTEGER NOT NULL DEFAULT 0,
+    g6              INTEGER NOT NULL DEFAULT 0,
+    g7              INTEGER NOT NULL DEFAULT 0,
+    for_lines       INTEGER NOT NULL DEFAULT 0,        -- v26: linhas dos anexos de fornecedores e de clientes
+    cli_lines       INTEGER NOT NULL DEFAULT 0,
+    cli_total       INTEGER NOT NULL DEFAULT 0,        -- v26: retenções sofridas (anexo de clientes; não entram no total a pagar)
+    xml_for         TEXT,
+    xml_cli         TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_dpr_period ON dpr_declarations(year, month);

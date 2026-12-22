@@ -34,7 +34,11 @@ const STATUS = {
   pago: '<span class="badge good">Pago</span>',
   rascunho: '<span class="badge">Processamento em rascunho</span>',
   sem_valor: '<span class="badge">Nada a pagar</span>',
+  por_exportar: '<span class="badge warn">Por exportar</span>',
+  exportada: '<span class="badge good">Exportada</span>',
 };
+/** Ação de uma obrigação: o lançamento do pagamento, registar o pagamento ou, na DPR, exportar / ver a exportação. */
+const dprAction = (o, y, m) => `<a href="#/${cpath('pessoal/dpr')}?ano=${y}&mes=${m}">${o.status === 'exportada' ? `exportada a ${fmtDate(o.exported_at)}` : 'Exportar a DPR'}</a>`;
 const warnBadge = (w) => (w?.length ? ` <span class="badge warn" title="${esc(w.join(' '))}">${w.length} aviso${w.length > 1 ? 's' : ''}</span>` : '');
 const warnList = (w) => (w?.length ? `<div class="small" style="color:var(--warn)">${w.map(esc).join('<br>')}</div>` : '');
 const CONTRACTS = { sem_termo: 'Sem termo', termo: 'A termo', outro: 'Outro' };
@@ -121,7 +125,7 @@ async function renderHome({ view, query = {} }) {
   const missingInps = (setup.rempe ? ['inps_employee_bp'] : ['inps_employee_bp', 'inps_employer_bp']).filter((k) => fp[k].value === null);
   const needsTable = emps.some((e) => Number(e.active) && e.irps_mode === 'tabela') && !fp.irps_table.value;
   const params = setup.can_save ? '<button type="button" class="link-btn" data-setup>o assistente de configuração</button>' : 'Empresa e cópias → Parâmetros fiscais (peça ao administrador)';
-  const open = obligations.filter((o) => o.status !== 'pago');
+  const open = obligations.filter((o) => o.kind !== 'dpr' && o.status !== 'pago');
   view.innerHTML = `
     <div class="page-head"><div><h1>Pessoal</h1><p class="muted">Trabalhadores e processamento mensal de salários: INPS pelas taxas e IRPS pela tabela de retenção dos Parâmetros fiscais (ou por uma taxa fixa na ficha). INPS e IRPS do mês entregam-se até ao dia 15 do mês seguinte.</p></div>
       <div class="toolbar">${setup.can_save ? '<button id="setup" title="Assistente dos parâmetros fiscais do Pessoal: INPS, IRPS e salário mínimo">Configurar</button>' : ''}<button id="new-emp" data-new>Novo trabalhador</button><button class="primary" id="new-run" data-new>Novo processamento</button></div></div>
@@ -130,13 +134,13 @@ async function renderHome({ view, query = {} }) {
     ${setup.rempe ? '<div class="alert info small">Empresa no REMPE: o INPS da entidade empregadora está incluído no Tributo Especial Unificado (art. 24.º da Lei n.º 70/VIII/2014). Os processamentos só calculam a parte do trabalhador e a retenção de IRPS.</div>' : ''}
     ${needsTable && setup.can_save ? `<div class="alert warn">Há trabalhadores com o IRPS pela tabela de retenção, mas a tabela ainda não está definida. Preencha-a com ${params}.</div>` : ''}
     ${fp.min_wage_cents.value === null && setup.can_save ? `<div class="alert info small">Indique o salário mínimo nacional com ${params} para ser avisado de vencimentos abaixo dele.</div>` : ''}
-    <div class="card" id="obligations"><h2>Pagamentos: salários, INPS e IRPS <span class="muted small">${state.year}</span> <a class="btn small" style="float:right" href="#/${cpath('pessoal/dpr')}" title="Declaração Periódica de Rendimentos em XML para o Porton di Nos Ilha">DPR (XML)</a></h2>
+    <div class="card" id="obligations"><h2>Pagamentos e declarações: salários, INPS, IRPS e DPR <span class="muted small">${state.year}</span> <a class="btn small" style="float:right" href="#/${cpath('pessoal/dpr')}" title="Declaração Periódica de Rendimentos em XML para o Porton di Nos Ilha">DPR (XML)</a></h2>
       ${obligations.length ? `<div class="table-wrap"><table>
         <thead><tr><th>Mês</th><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${obligations.map((o, i) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + o.run_id)}">${MONTHS_FULL[o.month - 1]} ${o.year}</a></td><td>${esc(o.label)}</td>
-          <td class="num">${money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
-          <td>${o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : `<button class="link-btn" data-pay data-ob="${i}">Registar pagamento</button>`}</td></tr>`).join('')}</tbody></table></div>
-        <p class="small muted">${open.length ? `Por pagar: <b>${money(open.reduce((s, o) => s + o.amount, 0))}</b>.` : 'Tudo pago.'} Salários até ao último dia útil do mês (art. 200.º do Código Laboral); INPS e IRPS até ao dia 15 do mês seguinte, ou ao dia útil seguinte. Os feriados que contam estão em <a href="#/${cpath('calendario/feriados')}">Calendário → Feriados</a>; num ano sem feriados gravados, só o 15 de agosto.</p>`
+          <td class="num">${o.amount === null ? '—' : money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
+          <td>${o.kind === 'dpr' ? dprAction(o, o.year, o.month) : (o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : `<button class="link-btn" data-pay data-ob="${i}">Registar pagamento</button>`)}</td></tr>`).join('')}</tbody></table></div>
+        <p class="small muted">${open.length ? `Por pagar: <b>${money(open.reduce((s, o) => s + o.amount, 0))}</b>.` : 'Tudo pago.'} Salários até ao último dia útil do mês (art. 200.º do Código Laboral); INPS, IRPS e a DPR (declaração em XML) até ao dia 15 do mês seguinte, ou ao dia útil seguinte. Os feriados que contam estão em <a href="#/${cpath('calendario/feriados')}">Calendário → Feriados</a>; num ano sem feriados gravados, só o 15 de agosto.</p>`
         : '<p class="muted">Aparecem aqui os salários, o INPS e o IRPS de cada processamento lançado, com a data-limite e o estado do pagamento.</p>'}</div>
     <div class="card"><h2>Processamentos de ${state.year}</h2><div class="table-wrap"><table>
       <thead><tr><th>Mês</th><th>Data</th><th class="num">Trabalhadores</th><th class="num">Ilíquido</th><th class="num">Líquido</th><th>Estado</th></tr></thead>
@@ -278,8 +282,8 @@ async function renderRun({ view }, id) {
   const dedCell = (l) => `${money(l.other_deductions_cents)}<div class="small">${draft
     ? `<button class="link-btn" data-ded="${l.id}" aria-label="Descontos de ${esc(l.name)}">${l.deductions.length ? `${l.deductions.length} desconto${l.deductions.length > 1 ? 's' : ''}` : 'acrescentar'}</button>`
     : (l.deductions.length ? `<span class="muted" title="${esc(l.deductions.map((x) => `${x.label}: ${money(x.amount_cents)}`).join('\n'))}">${l.deductions.length} desconto${l.deductions.length > 1 ? 's' : ''}</span>` : '')}</div>`;
-  const obRow = (o) => `<tr><td>${esc(o.label)}</td><td class="num">${money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
-    <td>${o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : (['por_pagar', 'atraso'].includes(o.status) ? `<button class="link-btn" data-pay data-obk="${o.kind}">Registar pagamento</button>` : '')}</td></tr>`;
+  const obRow = (o) => `<tr><td>${esc(o.label)}</td><td class="num">${o.amount === null ? '—' : money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
+    <td>${o.kind === 'dpr' ? (draft ? '' : dprAction(o, r.year, r.month)) : o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : (['por_pagar', 'atraso'].includes(o.status) ? `<button class="link-btn" data-pay data-obk="${o.kind}">Registar pagamento</button>` : '')}</td></tr>`;
   view.innerHTML = `
     <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge">Pago</span>' : ''}
       <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${Number(r.inps_employer_bp) === 0 && state.info?.regime === 'rempe' ? '0% (incluído no TEU)' : pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
@@ -304,8 +308,8 @@ async function renderRun({ view }, id) {
       <p class="small">${r.entry ? `Lançamento <a href="#/${cpath('lancamento/' + r.entry.id)}">${esc(r.entry.journal)}/${r.entry.number}</a>` : ''}${r.payment_entry ? ` · pagamento <a href="#/${cpath('lancamento/' + r.payment_entry.id)}">${esc(r.payment_entry.journal)}/${r.payment_entry.number}</a>` : ''}</p></div>
     <div class="card" id="run-obligations"><h2>Obrigações do dia 15</h2>
       <div class="table-wrap"><table><thead><tr><th>Obrigação</th><th class="num">Valor</th><th>Data-limite</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
-      <tbody>${obRow(r.obligations.inps)}${obRow(r.obligations.irps)}</tbody></table></div>
-      ${draft ? '' : `<p class="small"><a href="#/${cpath('pessoal/dpr')}?ano=${r.year}&mes=${r.month}">Exportar a DPR de ${label} (XML para o Porton di Nos Ilha)</a></p>`}
+      <tbody>${obRow(r.obligations.inps)}${obRow(r.obligations.irps)}${obRow(r.obligations.dpr)}</tbody></table></div>
+      ${draft ? '' : '<p class="small muted">A DPR é a declaração das retenções do mês (salários e, quando houver, fornecedores e clientes), em XML para o Porton di Nos Ilha.</p>'}
       ${draft ? '<p class="small muted">Os pagamentos ficam disponíveis depois de lançar o processamento.</p>' : ''}</div>`;
 
   if (draft) {
