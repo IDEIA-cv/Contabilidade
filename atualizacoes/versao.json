@@ -1,11 +1,10 @@
 {
-  "versao": "0.31.0",
+  "versao": "0.32.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Guardar a chave do Vendus neste computador e guia da importação dentro do programa.",
+  "resumo": "Importar faturas de fornecedores e despesas de uma folha Excel/CSV.",
   "novidades": [
-    "Importar do Vendus: opção para guardar a chave neste computador, encriptada e fora do ficheiro da empresa e das cópias; apaga-se com \"Esquecer a chave\"",
-    "Guia da importação do Vendus na Ajuda, com imagem, e guia do utilizador em PDF atualizado"
+    "Importar e exportar: novo tipo \"Compras e despesas\", com uma linha por fatura, nacional ou estrangeira (moeda e câmbio); cria os fornecedores e salta as já registadas"
   ],
   "minima_correta": {},
   "etapas_dias": 0

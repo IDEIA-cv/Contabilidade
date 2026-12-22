@@ -34,7 +34,7 @@ php tests/run.php
 | `RulesTest.php` | Regras da revisão por módulo: IVA não apurado duas vezes, código de conta, datas de recibos, notas e pagamentos, proteções do imobilizado, regras dos utilizadores |
 | `PagingTest.php` | Extrato e diário paginados iguais à versão completa |
 | `WarningsTest.php` | Avisos do relatório de testes (v0.11.1): balanço por terceiro e caixa negativa, painel igual à lista de dívidas, crédito de IVA do período anterior, restauro (ficheiro cortado, cadeia quebrada, nome repetido), palavras-passe fracas e registo de acessos |
-| `ImportStatsTest.php` | SAF-T (pré-visualização, conflitos, importação com abertura), CSV (erros e tudo-ou-nada), exportação SAF-T, painel, rácios, orçamento, fórmulas |
+| `ImportStatsTest.php` | SAF-T (pré-visualização, conflitos, importação com abertura), CSV (erros e tudo-ou-nada), compras por folha (nacionais e estrangeiras, IVA misto, câmbio, repetições), exportação SAF-T, painel, rácios, orçamento, fórmulas |
 
 | `RecurringTest.php` | Avenças (datas dos períodos e último dia do mês, textos {mes}/{ano}/{periodo}, validação como numa fatura sem deixar rascunhos, gerar períodos em atraso sem duplicar, emitir, data de fim, erros por avença) e lembretes de cobrança (faturas vencidas, nível que sobe, um registo por dia, carta) |
 

@@ -18,11 +18,11 @@ export async function render(ctx) {
         <div class="toolbar mt-10"><button class="primary" id="saft-preview">Analisar ficheiro</button></div>
         <div id="saft-out" class="mt-12"></div></div>
       <div class="card"><h2>2. Folhas Excel (CSV)</h2>
-        <p class="muted">Guarde a folha como CSV (separador ponto e vírgula) a partir dos modelos. Importe por esta ordem: contas, terceiros, saldos de abertura, lançamentos.</p>
+        <p class="muted">Guarde a folha como CSV (separador ponto e vírgula) a partir dos modelos. Importe por esta ordem: contas, terceiros, saldos de abertura, lançamentos. As <b>compras</b> (faturas de fornecedores nacionais e estrangeiros, uma por linha) criam os fornecedores que faltarem.</p>
         <div class="form">
-          <label>Tipo<select id="csv-type"><option value="contas">Plano de contas</option><option value="terceiros">Clientes e fornecedores</option><option value="saldos">Saldos de abertura</option><option value="lancamentos">Lançamentos</option></select></label>
+          <label>Tipo<select id="csv-type"><option value="contas">Plano de contas</option><option value="terceiros">Clientes e fornecedores</option><option value="saldos">Saldos de abertura</option><option value="lancamentos">Lançamentos</option><option value="compras">Compras e despesas</option></select></label>
           <label id="csv-year-wrap">Exercício (saldos)<select id="csv-year">${state.info.years.map((y) => `<option ${Number(y.year) === state.year ? 'selected' : ''}>${y.year}</option>`).join('')}</select></label>
-          <label>Lançamentos importados<select id="csv-validate"><option value="1">Validados</option><option value="0">Como rascunho</option></select></label>
+          <label id="csv-validate-wrap"><span>Lançamentos importados</span><select id="csv-validate"><option value="1">Validados</option><option value="0">Como rascunho</option></select></label>
           <label>Modelo<a class="btn" id="csv-template" href="#">Descarregar modelo</a></label>
           <label class="wide">Ficheiro<input type="file" id="csv-file" accept=".csv,.txt"></label>
         </div>
@@ -88,9 +88,14 @@ export async function render(ctx) {
   const syncType = () => {
     tpl.href = api.href('import.template', { type: type.value });
     view.querySelector('#csv-year-wrap').style.display = type.value === 'saldos' ? '' : 'none';
+    const buys = type.value === 'compras';
+    view.querySelector('#csv-validate-wrap span').textContent = buys ? 'Compras importadas' : 'Lançamentos importados';
+    view.querySelector('#csv-validate option').textContent = buys ? 'Registadas e lançadas' : 'Validados';
   };
   type.onchange = syncType;
   syncType();
+  // compras: totais para conferir com a folha, antes e depois de gravar
+  const buysSummary = (r) => (r.type !== 'compras' ? '' : ` ${r.committed ? 'Total' : 'A importar: ' + r.imported + ', total'} ${money(r.total_cents)} CVE${r.suppliers ? `, ${r.suppliers} fornecedor(es) novo(s)` : ''}${r.paid ? `, ${r.paid} pagamento(s)` : ''}${r.skipped ? `. Já registadas e saltadas: ${r.skipped}` : ''}.`);
   const csvOut = view.querySelector('#csv-out');
   const runCsv = async (commit) => {
     const f = view.querySelector('#csv-file').files[0];
@@ -100,8 +105,8 @@ export async function render(ctx) {
       const r = await api.upload(commit ? 'csv.import' : 'csv.preview', f, { type: type.value, year: view.querySelector('#csv-year').value, validate: view.querySelector('#csv-validate').value });
       const cols = r.columns;
       csvOut.innerHTML = `
-        ${commit ? (r.committed ? `<div class="alert good">Importação concluída: ${r.imported} registo(s).</div>` : '<div class="alert bad">Há erros: nada foi gravado. Corrija o ficheiro e repita.</div>')
-          : `<div class="alert ${r.errors.length ? 'warn' : 'good'}">${r.rows} linha(s) lidas${r.entries !== undefined ? `, ${r.entries} lançamento(s)` : ''}. ${r.errors.length ? r.errors.length + ' erro(s).' : 'Sem erros: pode importar.'}</div>`}
+        ${commit ? (r.committed ? `<div class="alert good">Importação concluída: ${r.imported} registo(s).${buysSummary(r)}</div>` : '<div class="alert bad">Há erros: nada foi gravado. Corrija o ficheiro e repita.</div>')
+          : `<div class="alert ${r.errors.length ? 'warn' : 'good'}">${r.rows} linha(s) lidas${r.entries !== undefined ? `, ${r.entries} lançamento(s)` : ''}. ${r.errors.length ? r.errors.length + ' erro(s).' : 'Sem erros: pode importar.'}${buysSummary(r)}</div>`}
         ${r.errors.length ? `<div class="table-wrap"><table><thead><tr><th>Linha</th><th>Erro</th></tr></thead><tbody>${r.errors.slice(0, 100).map((e) => `<tr><td>${e.line || '—'}</td><td>${esc(e.message)}</td></tr>`).join('')}</tbody></table></div>` : ''}
         <h3 class="mt-12">Primeiras linhas</h3><div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
         <tbody>${r.sample.map((s) => `<tr>${cols.map((c) => `<td>${esc(s[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
