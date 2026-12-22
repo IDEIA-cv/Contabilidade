@@ -279,6 +279,10 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 - Clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e recibos do Vendus pela API (só leitura), com números, datas e IUD originais e sem envio à e-Fatura; comparação mês a mês e das faturas por receber. Ver [31](31-importacao-vendus.md).
 - Próximo: faturas de fornecedores e saldos iniciais dos clientes.
 
+## Feito — versão 0.31.0 (chave do Vendus e guia no programa)
+
+- Opção para guardar a chave da API do Vendus neste computador, encriptada e fora do ficheiro da empresa e das cópias; guia da importação na Ajuda. Ver [31](31-importacao-vendus.md#chave-guardada-neste-computador).
+
 ## Próximo — telemóvel
 
 - Proposta (por decidir): aplicação web instalável (PWA) a partir do modo servidor ou da rede local, com ecrãs de consulta e faturação rápida pensados para o telemóvel. Uma app nativa só faz sentido depois, se houver procura.

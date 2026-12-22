@@ -308,7 +308,8 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `saft.import` | POST | ficheiro, `map` (JSON `{código_origem: conta_destino}`), `create_opening` |
 | `import.template` | GET | `type` = `contas`, `terceiros`, `saldos`, `lancamentos` |
 | `csv.preview` / `csv.import` | POST | ficheiro, `type`, `year` (saldos), `validate` (1/0) |
-| `vendus.connect` / `vendus.masters` | POST | `key` (chave da API, não guardada) — conta do Vendus e NIF; clientes e artigos importados. Só o contabilista. v0.30 |
+| `vendus.connect` / `vendus.masters` | POST | `key` (chave da API; vazia usa a guardada) e, em `connect`, `remember` (guardá-la neste computador) — conta do Vendus e NIF; clientes e artigos importados. Só o contabilista. v0.30 |
+| `vendus.key` / `vendus.forget` | GET / POST | — `{available, saved, saved_at}`: se há chave guardada neste computador (nunca a devolve); apagar a guardada. Só o contabilista. v0.31 |
 | `vendus.listing` | POST | `key`, `from`, `to` (mesmo ano) — `{read, todo: [ids por ordem], gone, ignored}` |
 | `vendus.import` | POST | `key`, `ids` (até 10) — `{done: [{number, ok, message}], left, wait}` |
 | `vendus.compare` | GET | `from`, `to` — comparação por mês, por receber e diferenças. As ações com `key` devolvem `{wait: segundos}` quando o Vendus pede uma pausa. Ver [31](31-importacao-vendus.md) |

@@ -3,7 +3,7 @@
 // Arranca o seu próprio programa (pasta de dados temporária) com IDEIA_VENDUS_URL a apontar para a API fingida.
 // Uso: node tests/e2e/vendus.mjs
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 const require = createRequire(import.meta.url);
@@ -72,6 +72,23 @@ try {
   }
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(!stored.includes('chaveinventada'), 'a chave não fica guardada no browser');
+  // guardar a chave neste computador: usa-se sem a colar, não chega ao browser e apaga-se
+  await page.check('#vd-remember');
+  await page.click('#vd-connect');
+  await page.waitForSelector('#vd-forget');
+  expect(await page.inputValue('#vd-key') === '', 'chave guardada: o campo fica vazio');
+  await page.goto(`${BASE}/#/c/${id}/importar`);
+  const key = page.waitForResponse((r) => r.url().includes('vendus.key'));
+  await page.click('text=Abrir importação do Vendus');
+  expect(!(await (await key).text()).includes('chaveinventada'), 'o programa nunca devolve a chave guardada');
+  await page.waitForSelector('#vd-forget');
+  await page.screenshot({ path: `${OUT}vendus-03-chave.png` });
+  await page.click('#vd-connect');
+  await page.waitForSelector('#vd-run');
+  expect((await page.innerText('#vd-out')).includes('Empresa Inventada Lda'), 'liga com a chave guardada, sem a colar');
+  await page.click('#vd-forget');
+  await page.waitForSelector('#vd-remember');
+  expect(!readdirSync(`${data}/chaves`).some((f) => f.startsWith('vendus-')), '"Esquecer a chave" apaga-a do disco');
   await page.goto(`${BASE}/#/c/${id}/vendas`);
   await page.click('text=FT 01P/12');
   await page.waitForSelector('text=Importado do Vendus');

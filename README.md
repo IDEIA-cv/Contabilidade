@@ -11,7 +11,7 @@ Software de contabilidade **open-source** para empresas de **Cabo Verde** (SNCRF
 - **Só lê do Vendus**: nada é criado, alterado ou anulado lá
 - Mantém os **números e as datas originais**, e nada é comunicado outra vez à e-Fatura
 - O que não bate certo aparece a vermelho, com o documento e o motivo
-- A chave de acesso não fica guardada
+- A chave de acesso só fica guardada se quiser, encriptada e só no seu computador
 
 <p align="center"><img src="assets/img/ajuda/importar-vendus.png" alt="Comparação mês a mês entre o Vendus e o IDEIA Contabilidade, com dados fictícios" width="760"></p>
 

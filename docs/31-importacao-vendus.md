@@ -20,7 +20,21 @@ Textos para publicidade: [32](32-divulgacao-vendus.md).
 ## Garantias
 
 - **Só leitura no Vendus**: `VendusClient` só sabe fazer pedidos GET.
-- **A chave não fica guardada**: vem em cada pedido do ecrã e não entra na empresa, no registo de atividade, nos erros nem no browser.
+- **A chave só fica guardada se o utilizador quiser** (v0.31): por omissão vem em cada pedido do ecrã. Nunca entra na empresa, no registo de atividade, nos erros nem no browser.
+
+### Chave guardada neste computador
+
+A opção "Guardar a chave neste computador" (`src/Import/VendusKey.php`) só guarda a chave depois de o Vendus a aceitar.
+
+- Fica em `<dados>/chaves/vendus-<empresa>.json`, fora do `.ideia`. As cópias da empresa, as automáticas e a externa não a levam.
+- Encriptada com AES-256-GCM. O segredo (`<dados>/chaves/segredo`) é aleatório e combinado com o número do ficheiro no disco; a empresa e o NIF também contam. Copiar a pasta de dados para outro sítio, ou mudar o NIF, obriga a colar a chave outra vez.
+- O browser nunca a recebe: `vendus.key` só diz se há uma guardada e desde quando.
+- "Esquecer a chave" apaga-a. Guardar e apagar ficam no histórico de atividade, sem a chave.
+- Não existe no modo servidor nem num PHP sem `openssl`.
+- **Limite:** não protege de quem usa o mesmo computador com a mesma conta. Se houver dúvidas, anule a chave no Vendus.
+
+### Outras garantias
+
 - **Nada vai à e-Fatura**: os documentos entram com `efatura_status = 'excluido'`, não voltam à fila e `Efatura::buildXml` recusa-os.
 - **Não mexe na numeração**: guardam o número de origem em `doc_no`; `series` e `number` ficam vazios e não entram na cadeia de hash das séries. O lançamento contabilístico entra na cadeia dos lançamentos.
 - **Pode repetir-se**: o que já entrou não entra outra vez; o que falhou é tentado de novo; um documento anulado no Vendus é estornado aqui.

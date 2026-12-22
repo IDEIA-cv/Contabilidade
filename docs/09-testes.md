@@ -148,7 +148,7 @@ BASE=https://<ip>:8443 HTTP_BASE=http://<ip>:8081 CODE=$(cat <dados>/codigo-inst
 
 `node tests/e2e/arranque.mjs` (v0.26) cria uma empresa pelo diálogo e faz o assistente de arranque inteiro: dados de uma Lda com capital, trabalhadores, parâmetros com os valores publicados, saldos de abertura (diferença mostrada, desequilíbrio recusado, depois rascunho com 3 linhas), primeiro artigo, voltar a um passo, 390 px, concluir (o Painel deixa de mostrar o botão) e "Fazer mais tarde" noutra empresa (o Painel mostra o botão para voltar).
 
-`node tests/e2e/vendus.mjs` (v0.30, arranca o seu próprio programa e uma API do Vendus fingida) testa a importação do Vendus: chave errada, pausa pelo limite de pedidos, documento que não bate, comparação, chave não guardada no browser e nenhum pedido de escrita.
+`node tests/e2e/vendus.mjs` (v0.30, arranca o seu próprio programa e uma API do Vendus fingida) testa a importação do Vendus: chave errada, pausa pelo limite de pedidos, documento que não bate, comparação, chave não guardada no browser, guardar e esquecer a chave neste computador e nenhum pedido de escrita.
 
 `node tests/e2e/pesquisa.mjs` (v0.26, empresa de demonstração) testa a pesquisa global: sem empresa não há botão nem atalho; Ctrl+K, grupos, "atlantico" encontra "Atlântico", realce, setas e Enter abrem o documento, ecrã do menu, conta pelo código, valor, nada encontrado, Esc devolve o foco, axe no diálogo e telemóvel (só o ícone, barra sem transbordar).
 

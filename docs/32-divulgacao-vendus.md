@@ -18,7 +18,7 @@ O IDEIA Contabilidade liga-se ao Vendus, copia clientes, artigos, faturas, notas
 | **Sem risco para o Vendus** | "Só lê. Nada é criado, alterado ou anulado no Vendus." | O programa só faz pedidos de leitura à API |
 | **Contabilidade feita** | "Cada fatura e cada recibo entram já lançados na contabilidade." | Lançamento automático nas contas de vendas, IVA e clientes |
 | **Números originais** | "As faturas mantêm o número e a data, e não são comunicadas outra vez à e-Fatura." | Ficam marcadas como importadas e fora do envio |
-| **A chave é sua** | "A chave de acesso não fica guardada." | É pedida no ecrã e esquecida ao sair |
+| **A chave é sua** | "A chave de acesso só fica guardada se quiser, encriptada e só no seu computador." | Por omissão é esquecida ao sair do ecrã; guardada, fica fora do ficheiro da empresa e das cópias |
 
 ## Como funciona, em três passos
 

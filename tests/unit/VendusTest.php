@@ -1,7 +1,10 @@
 <?php
+use Ideia\Companies;
+use Ideia\Config;
 use Ideia\Efatura;
 use Ideia\Import\Vendus;
 use Ideia\Import\VendusClient;
+use Ideia\Import\VendusKey;
 use Ideia\Sales;
 
 /** Vendus fingido, com o formato da documentação da API (dados inventados). Regista os endereços pedidos em $log. */
@@ -203,5 +206,49 @@ return [
         $todo = Vendus::listing($db, $api, '2025-04-01', '2025-04-30')['todo'];
         $r = Vendus::import($db, new VendusClient('chaveboa1', fn() => [429, ['rate-limit-reset' => '12'], '']), $todo);
         same([[], $todo, 12], [$r['done'], $r['left'], $r['wait']]);
+    },
+
+    'Vendus: a chave só se guarda a pedido, encriptada, fora da empresa e das cópias, e perde-se ao copiar a pasta' => function () {
+        [$db] = salesSetup();
+        $key = 'chaveguardada987';
+        $dir = Companies::dataDir() . '/chaves';
+        $file = $dir . '/vendus-' . basename($db->path, '.ideia') . '.json';
+        same(null, VendusKey::read($db));
+        same(false, VendusKey::status($db)['saved']);
+        VendusKey::save($db, " $key ");
+        same($key, VendusKey::read($db));
+        check(VendusKey::status($db)['saved'] && !str_contains(json_encode(VendusKey::status($db)), $key), 'o estado não traz a chave');
+        foreach ([$file, $dir . '/segredo'] as $f) {
+            check(!str_contains((string) file_get_contents($f), $key), 'em claro: ' . basename($f));
+            if (DIRECTORY_SEPARATOR === '/') {
+                same('0600', substr(sprintf('%o', fileperms($f)), -4), 'só o dono lê');
+            }
+        }
+        $backup = Companies::backup(basename($db->path, '.ideia'));
+        check(!str_contains((string) file_get_contents($db->path), $key) && !str_contains((string) file_get_contents($backup), $key), 'fora da empresa e da cópia');
+        check(!str_contains(json_encode($db->all('SELECT * FROM audit_log')), $key), 'fora do histórico');
+        // outra empresa não abre a chave desta
+        [$other] = salesSetup();
+        copy($file, $dir . '/vendus-' . basename($other->path, '.ideia') . '.json');
+        same(null, VendusKey::read($other));
+        // o segredo copiado para outro ficheiro (pasta levada para outro disco) já não a abre
+        if (DIRECTORY_SEPARATOR === '/') {
+            copy($dir . '/segredo', $dir . '/segredo.copia');
+            rename($dir . '/segredo.copia', $dir . '/segredo');
+            same(null, VendusKey::read($db));
+        }
+        VendusKey::save($db, $key);
+        same($key, VendusKey::read($db));
+        VendusKey::forget($db);
+        check(!is_file($file) && VendusKey::read($db) === null, 'esquecida');
+        VendusKey::save($db, $key);
+        try {
+            Config::override(['mode' => 'servidor']);
+            check(!VendusKey::status($db)['available'] && VendusKey::read($db) === null, 'no servidor não se usa');
+            throws(fn() => VendusKey::save($db, $key), 'não pode ficar guardada');
+        } finally {
+            Config::override(['mode' => 'local']);
+        }
+        VendusKey::forget($db);
     },
 ];

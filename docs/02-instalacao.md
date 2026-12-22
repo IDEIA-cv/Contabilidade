@@ -27,7 +27,7 @@ IDEIA Contabilidade/
   LEIA-ME.txt
   app/      a aplicação (substitui-se nas atualizações)
   php/      PHP portátil: windows/, mac-arm64/, mac-x64/, linux-x64/
-  dados/    empresas .ideia, backups/, acesso.json (nunca se substitui)
+  dados/    empresas .ideia, backups/, chaves/, acesso.json (nunca se substitui)
 ```
 
 Como funciona (`tools/portable/`):
