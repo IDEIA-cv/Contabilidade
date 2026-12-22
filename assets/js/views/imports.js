@@ -4,7 +4,9 @@ import { state, cpath, setCrumbs, refreshInfo, go } from '../main.js';
 import { invalidateRefs } from './entries.js';
 import { esc, money, toast } from '../util.js';
 
-export async function render({ view }) {
+export async function render(ctx) {
+  if (ctx.params?.[0] === 'vendus') return (await import('./vendus.js')).render(ctx);
+  const { view } = ctx;
   setCrumbs('Importar e exportar');
   const logs = await api.get('imports.list');
   view.innerHTML = `
@@ -27,6 +29,9 @@ export async function render({ view }) {
         <div class="toolbar mt-10"><button id="csv-preview">Pré-visualizar</button><button class="primary" id="csv-import" data-admin>Importar</button></div>
         <div id="csv-out" class="mt-12"></div></div>
     </div>
+    <div class="card"><h2>3. Faturação do Vendus</h2>
+      <p class="muted">Traz clientes, artigos, faturas, notas de crédito e recibos diretamente do Vendus, com os números e as datas originais, e compara os totais dos dois programas mês a mês. Só lê do Vendus e nada é enviado à e-Fatura.</p>
+      <div class="toolbar mt-10"><a class="btn primary" href="#/${cpath('importar/vendus')}">Abrir importação do Vendus</a></div></div>
     <div class="grid cols-2">
       <div class="card"><h2>Exportar SAF-T (CV)</h2>
         <p class="muted">Ficheiro do exercício segundo o XSD oficial 1.01_01 da DNRE. Cada exportação é validada com esse XSD; pode também validá-lo no SAFTPRO (saft.efatura.cv) antes de o entregar.</p>

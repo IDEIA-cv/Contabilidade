@@ -112,6 +112,7 @@ jobs:
           node tests/e2e/arranque.mjs
           node tests/e2e/dpr.mjs
           node tests/e2e/pesquisa.mjs
+          node tests/e2e/vendus.mjs
           PHP_AS="sudo -u www-data php" node tests/e2e/fatura-eletronica.mjs
           node tests/e2e/fatura-eletronica-rempe.mjs
 

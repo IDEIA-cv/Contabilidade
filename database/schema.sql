@@ -317,6 +317,33 @@ CREATE TABLE IF NOT EXISTS sales_doc_links (
 );
 CREATE INDEX IF NOT EXISTS ix_links_b ON sales_doc_links(b_id);
 
+-- v0.30: documentos de venda e fichas trazidos de outro programa (Vendus), com os valores de origem para comparar.
+CREATE TABLE IF NOT EXISTS ext_docs (
+    source       TEXT NOT NULL,                     -- vendus
+    ext_id       TEXT NOT NULL,                     -- identificador no programa de origem
+    type         TEXT NOT NULL,                     -- tipo no programa de origem (FT, FS, FR, NC, RG…)
+    number       TEXT NOT NULL,
+    date         TEXT NOT NULL,
+    cancelled    INTEGER NOT NULL DEFAULT 0,
+    gross_cents  INTEGER NOT NULL DEFAULT 0,        -- valores do programa de origem, sempre positivos (para comparar)
+    net_cents    INTEGER,
+    unpaid_cents INTEGER,                           -- por receber no programa de origem (NULL = não indicado)
+    doc_id       INTEGER REFERENCES sales_docs(id), -- documento criado aqui
+    state        TEXT NOT NULL DEFAULT 'pendente',  -- pendente, importado, erro, ignorado
+    message      TEXT,                              -- erro, ou aviso num documento importado
+    seen_at      TEXT NOT NULL,
+    PRIMARY KEY (source, ext_id)
+);
+CREATE INDEX IF NOT EXISTS ix_ext_docs_doc ON ext_docs(doc_id) WHERE doc_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_ext_docs_number ON ext_docs(source, number);
+CREATE TABLE IF NOT EXISTS ext_refs (
+    source   TEXT NOT NULL,
+    kind     TEXT NOT NULL,                         -- cliente, artigo
+    ext_id   TEXT NOT NULL,
+    local_id INTEGER NOT NULL,
+    PRIMARY KEY (source, kind, ext_id)
+);
+
 -- Imobilizado (v11): fichas dos bens e depreciações/amortizações lançadas por exercício ------------------------
 CREATE TABLE IF NOT EXISTS fixed_assets (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,

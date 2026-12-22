@@ -109,8 +109,9 @@ final class Exporter
         // documentos de origem (só no ficheiro completo)
         $work = $type === 'F' ? $db->all(
             "SELECT * FROM sales_docs WHERE type IN ('OR','PF') AND status <> 'rascunho' AND date BETWEEN ? AND ? ORDER BY type, series, number", [$from, $to]) : [];
+        // os recibos importados (sem número daqui) constam do SAF-T do programa que os emitiu
         $receipts = $type === 'F' ? $db->all(
-            "SELECT * FROM sales_docs WHERE type = 'RC' AND status <> 'rascunho' AND date BETWEEN ? AND ? ORDER BY series, number", [$from, $to]) : [];
+            "SELECT * FROM sales_docs WHERE type = 'RC' AND status <> 'rascunho' AND number IS NOT NULL AND date BETWEEN ? AND ? ORDER BY series, number", [$from, $to]) : [];
         $supplierPayments = $type === 'F' ? $db->all(
             "SELECT * FROM purchase_docs WHERE type = 'PG' AND status <> 'rascunho' AND date BETWEEN ? AND ? ORDER BY series, number", [$from, $to]) : [];
 

@@ -1,14 +1,12 @@
 {
-  "versao": "0.29.0",
+  "versao": "0.30.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "A DPR passa a gerar os anexos de fornecedores e de clientes e entra nas obrigações do dia 15 e no Calendário.",
+  "resumo": "Importar a faturação do Vendus e comparar os totais dos dois programas, mês a mês.",
   "novidades": [
-    "DPR: anexo de fornecedores com as retenções feitas nos pagamentos de Compras (G2 a G7: categorias B, C, D, E e TEU)",
-    "DPR: anexo de clientes com as retenções que os clientes lhe fizeram nos recebimentos de Vendas",
-    "Tipologia de cada retenção escolhida no próprio ecrã da DPR, ou por omissão na ficha do fornecedor",
-    "DPR também em meses sem salários, só com retenções a fornecedores ou clientes",
-    "A DPR aparece nas obrigações do dia 15 e no Calendário: por exportar, em atraso ou exportada"
+    "Importar e exportar → Vendus: clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e recibos, com os números e as datas originais",
+    "Comparação por mês (documentos, base, IVA, total e recibos) e das faturas por receber, com o motivo de cada diferença",
+    "O programa só lê do Vendus, a chave da API não fica guardada e nada do que é importado vai à e-Fatura"
   ],
   "minima_correta": {},
   "etapas_dias": 0

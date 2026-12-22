@@ -177,6 +177,20 @@ export const HELP = {
     ],
     terms: [['SAF-T CV', 'Ficheiro normalizado (XML) com a contabilidade ou a faturação, exigido pela DNRE.']],
   },
+  'importar/vendus': {
+    title: 'Importar do Vendus',
+    what: 'Copia a faturação do Vendus para esta empresa e compara os totais dos dois programas, mês a mês. O programa só lê do Vendus: nunca cria, altera ou anula nada lá.',
+    steps: [
+      'Use primeiro uma empresa de teste: os documentos importados ficam lançados na contabilidade e não se apagam.',
+      'Copie a chave da API no Vendus (APPS > API) e cole-a no ecrã. A chave não fica guardada: volta a ser pedida quando sair do ecrã.',
+      'Comece por janeiro. Se bater certo, importe o resto do ano. Não salte meses: um recibo só se liga a uma fatura que já esteja importada. Pode repetir: o que já entrou não entra outra vez.',
+      'Veja a comparação: a verde o que está igual, a vermelho o que falta ou é diferente, com o motivo de cada documento.',
+    ],
+    terms: [
+      ['Chave da API', 'Palavra-passe que deixa outro programa ler os seus dados do Vendus. Não a partilhe nem a envie por mensagem.'],
+      ['Por receber', 'Valor das faturas ainda não pagas. Compare com a data de fim no dia de hoje: um recibo posterior ao período conta no Vendus e aqui ainda não.'],
+    ],
+  },
   pessoal: {
     title: 'Pessoal',
     what: 'Fichas dos trabalhadores, processamento mensal dos salários (INPS, IRPS, recibos), lançamento na contabilidade e entrega ao Estado do INPS e do IRPS até ao dia 15 do mês seguinte.',
@@ -623,7 +637,7 @@ export const HELP_INDEX = [
   { key: 'pessoal', label: 'Pessoal', topics: [['pessoal', 'pessoal'], ['pessoal/faltas', 'pessoal/faltas'], ['pessoal/ferias', 'pessoal/ferias'], ['pessoal/mapa-anual', 'pessoal/mapa-anual'], ['pessoal/dpr', 'pessoal/dpr'], ['pessoal/simulador', 'pessoal/simulador'], ['pessoal/importar', 'pessoal/importar']] },
   { key: 'relatorios', label: 'Relatórios e impostos', topics: [['relatorios/balancete', 'relatorios/balancete'], ['relatorios/razao', 'relatorios/razao'], ['relatorios/diario', 'relatorios/diario'], ['relatorios/balanco', 'relatorios/balanco'], ['relatorios/dr', 'relatorios/dr'], ['iva', 'iva'], ['teu', 'teu']] },
   { key: 'estatisticas', label: 'Estatísticas', topics: [['estatisticas', 'estatisticas']] },
-  { key: 'dados', label: 'Dados e configuração', topics: [['importar', 'importar'], ['exercicios', 'exercicios'], ['fecho-mes', 'fecho-mes'], ['prestacao-contas', 'prestacao-contas'], ['empresa', 'empresa'], ['atividade', 'atividade'], ['atualizacoes', '#/atualizacoes']] },
+  { key: 'dados', label: 'Dados e configuração', topics: [['importar', 'importar'], ['importar/vendus', 'importar/vendus'], ['exercicios', 'exercicios'], ['fecho-mes', 'fecho-mes'], ['prestacao-contas', 'prestacao-contas'], ['empresa', 'empresa'], ['atividade', 'atividade'], ['atualizacoes', '#/atualizacoes']] },
 ];
 
 /** Área do índice onde está um tema (para "Outros temas de …"). */
@@ -685,6 +699,7 @@ export function searchHelp(q, limit = 20) {
 export function helpKey(section, params = []) {
   if (section === 'relatorios') return 'relatorios/' + (params[0] || 'balancete');
   if (section === 'pessoal' && Object.prototype.hasOwnProperty.call(HELP, 'pessoal/' + params[0])) return 'pessoal/' + params[0];
+  if (section === 'importar' && params[0] === 'vendus') return 'importar/vendus';
   if (section === 'terceiro') return 'cliente';
   return section;
 }

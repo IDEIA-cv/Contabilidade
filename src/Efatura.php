@@ -389,6 +389,9 @@ final class Efatura
         if ($d['status'] === 'rascunho') {
             throw new UserError('Só documentos emitidos podem ser comunicados.');
         }
+        if ($d['external']) {
+            throw new UserError('Este documento foi emitido noutro programa, que já o comunicou: não se envia outra vez à e-Fatura.');
+        }
         [$typeCode, $element] = self::DOC_TYPES[$d['type']];
         $missing = self::readiness($db);
         $iud = $d['iud'] ?: self::assignIud($db, $id);
@@ -884,8 +887,8 @@ final class Efatura
         $n = 0;
         foreach ($ids as $id) {
             $s = $db->value('SELECT COALESCE(efatura_status, \'pendente\') FROM sales_docs WHERE id = ?', [(int) $id]);
-            if (in_array($s, ['autorizado', 'enviado'], true)) {
-                continue;
+            if (in_array($s, ['autorizado', 'enviado'], true) || $db->value('SELECT 1 FROM ext_docs WHERE doc_id = ?', [(int) $id])) {
+                continue; // já comunicado (os importados foram-no pelo programa que os emitiu)
             }
             self::setStatus($db, (int) $id, $exclude ? 'excluido' : 'pendente', $exclude ? 'Não comunicar (marcado pelo utilizador)' : null);
             $n++;

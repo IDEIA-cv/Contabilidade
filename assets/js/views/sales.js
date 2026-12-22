@@ -545,7 +545,8 @@ async function renderDoc(ctx, id) {
   const badges = [`<span class="badge ${sc}">${sl}</span>`];
   if (open !== null) badges.push(open < 0 ? `<span class="badge warn">Saldo a favor do cliente: ${money(-open)}</span>` : open === 0 ? '<span class="badge good">Pago</span>' : `<span class="badge ${overdue ? 'bad' : 'warn'}">${overdue ? 'Vencido' : 'Por pagar'}: ${money(open)}</span>`);
   if (Number(d.is_advance)) badges.push(`<span class="badge">Adiantamento${d.advance_info ? ` · por deduzir ${money(d.advance_info.net)} + IVA ${money(d.advance_info.vat)}` : ''}</span>`);
-  if (d.efatura_status && d.status === 'emitido') { const [el, ec] = EF_STATUS[d.efatura_status] || [d.efatura_status, '']; badges.push(`<span class="badge ${ec}">e-Fatura: ${esc(el)}</span>`); }
+  if (d.efatura_status && d.status === 'emitido' && !d.external) { const [el, ec] = EF_STATUS[d.efatura_status] || [d.efatura_status, '']; badges.push(`<span class="badge ${ec}">e-Fatura: ${esc(el)}</span>`); }
+  if (d.external) badges.push('<span class="badge info">Importado do Vendus</span>');
   if (d.credit_manifest && d.status === 'emitido') { const [ml, mc] = MANIFEST[d.credit_manifest]; badges.push(`<span class="badge ${mc}">${esc(ml)}</span>`); }
   const isGuide = d.type === 'GE' || d.type === 'GT';
   const canPay = d.status === 'emitido' && open > 0;
@@ -592,7 +593,7 @@ async function renderDoc(ctx, id) {
         <tr class="grand"><td>Total</td><td class="num">${money(d.total_cents)} ECV</td></tr></tbody></table></div>`}
       ${d.notes ? `<p class="small pre-wrap"><b>Observações:</b> ${esc(d.notes)}</p>` : ''}
     </div>
-    ${d.efatura_status && d.status === 'emitido' ? `<div class="card no-print" id="ef-card"><h2>e-Fatura</h2>
+    ${d.efatura_status && d.status === 'emitido' && !d.external ? `<div class="card no-print" id="ef-card"><h2>e-Fatura</h2>
       <dl class="dl"><dt>Estado</dt><dd>${esc((EF_STATUS[d.efatura_status] || [d.efatura_status])[0])}${d.efatura_at ? ` · ${fmtDate(d.efatura_at.slice(0, 10))} ${esc(d.efatura_at.slice(11, 16))}` : ''}</dd>
         ${d.iud ? `<dt>IUD</dt><dd class="mono break-all">${esc(d.iud)}</dd>` : ''}
         ${d.efatura_message ? `<dt>Resposta</dt><dd class="small">${esc(d.efatura_message)}</dd>` : ''}</dl>

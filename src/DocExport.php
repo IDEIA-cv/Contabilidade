@@ -27,7 +27,7 @@ final class DocExport
             $dir = self::name(Sales::TYPES[$d['type']]['plural']);
             $html = preg_replace(['#<div class="bar">.*?</div>#s', '#<script>.*?</script>\s*#s'], '', SalesPrint::html($db, $id), 1);
             $files["$dir/$name.html"] = $html;
-            if (!empty($d['iud']) && $d['status'] !== 'rascunho') {
+            if (!empty($d['iud']) && $d['status'] !== 'rascunho' && !$d['external']) {
                 try {
                     $files["$dir/$name.xml"] = Efatura::buildXml($db, $id);
                 } catch (\Throwable $e) {

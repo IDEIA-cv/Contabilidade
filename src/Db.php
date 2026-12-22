@@ -407,6 +407,11 @@ SQL;
         // índice criado aqui (e não no schema.sql) porque a coluna iud só existe depois da migração v8
         $this->pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_sales_iud ON sales_docs(iud) WHERE iud IS NOT NULL');
         $this->pdo->exec(self::GUARDS_V24);
+        // v0.30: ext_docs e ext_refs são só tabelas novas; criam-se ao abrir, sem mudar a versão do esquema, para o ficheiro
+        // continuar a abrir em versões anteriores do programa
+        if (!$this->value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ext_refs'")) {
+            $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
+        }
         // Próximas migrações (que alterem tabelas existentes): if ($v < 4) { ...; $this->setMeta('schema_version', '4'); }
     }
 

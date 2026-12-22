@@ -77,6 +77,9 @@ Documentos anexos aos lançamentos (PDF, imagens, XML, Excel, Word; até 10 MB c
 ### `audit_log`
 Registo de operações (`empresa.criada`, `conta.criada`, `lancamento.validado`, `lancamento.apagado`, `exercicio.fechado`, `periodo.bloqueado`, `importacao.saft`, `importacao.csv`, `saft.exportado`, `copia.seguranca`, `registo.gravado` (v0.12: `{tabela, id}` em cada gravação de rascunho, usado no aviso de conflito de edição)…), com detalhes em JSON e o autor em `user` (utilizador com sessão; vazio sem acessos ativos).
 
+### `ext_docs` e `ext_refs` (v0.30)
+Documentos de venda, clientes e artigos trazidos do Vendus: identificador e valores de origem, ligação ao registo daqui, estado e motivo. São só tabelas novas, criadas ao abrir o ficheiro, sem mudar a versão do esquema. Ver [31](31-importacao-vendus.md).
+
 ### `import_log`
 Histórico de importações com o ficheiro original comprimido (gzip) em `content`, para auditoria.
 

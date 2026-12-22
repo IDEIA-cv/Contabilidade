@@ -33,6 +33,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 27 | [Cenários do contabilista](27-cenarios-contabilista.md) | Uma empresa no REMPE e outra em contabilidade organizada: 56 cenários com valores esperados, testados no código e no browser (v0.23.1) |
 | 29 | [Empresas REMPE e organizada juntas](29-empresas-juntas.md) | Duas empresas de regimes diferentes abertas ao mesmo tempo: troca no seletor, separadores, vários utilizadores; o que se corrigiu (v0.27.1) |
 | 30 | [Área de Ajuda](30-ajuda.md) | Índice, pesquisa, glossário, guia em PDF e "Comunicar um problema"; onde estão os textos e como acrescentar um tema (v0.28) |
+| 31 | [Importação do Vendus](31-importacao-vendus.md) | Faturação do Vendus pela API (só leitura) e comparação dos totais mês a mês (v0.30) |
 | 28 | [DPR — Declaração Periódica de Rendimentos](28-dpr.md) | Exportação em XML da folha de rosto e do anexo de salários para o Porton di Nos Ilha; retenção autónoma por subsídio (v0.27) |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |
