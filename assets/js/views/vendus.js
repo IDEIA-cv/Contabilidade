@@ -17,9 +17,10 @@ export async function render({ view }) {
     <div class="card" data-admin><h2>1. Ligar e importar</h2>
       <form id="vd-form" autocomplete="off"><div class="form">
         <label class="wide">Chave da API do Vendus (no Vendus: APPS > API)<input type="password" id="vd-key" autocomplete="off" spellcheck="false" required></label>
+        <div class="wide" id="vd-keep" hidden></div>
         <label>De<input type="date" id="vd-from" value="${y}-01-01" min="${y}-01-01" max="${y}-12-31" required></label>
         <label>Até<input type="date" id="vd-to" value="${now.startsWith(y) ? now : `${y}-12-31`}" min="${y}-01-01" max="${y}-12-31" required></label></div>
-        <p class="small muted">A chave não fica guardada: é usada só enquanto este ecrã estiver aberto. Comece por janeiro e avance por ordem: um recibo só se liga a uma fatura que já esteja importada.</p>
+        <p class="small muted">Comece por janeiro e avance por ordem: um recibo só se liga a uma fatura que já esteja importada.</p>
         <div class="toolbar mt-10"><button class="primary" id="vd-connect">Ligar ao Vendus</button><button type="button" id="vd-stop" hidden>Parar</button></div></form>
       <div id="vd-out" class="mt-12" aria-live="polite"></div></div>
     <div class="card"><h2>2. Comparação</h2><div class="toolbar no-print"><button type="button" id="vd-compare">Atualizar comparação</button></div><div id="vd-cmp" class="mt-12"></div></div>`;
@@ -50,6 +51,25 @@ export async function render({ view }) {
     } catch (err) { window.IdeiaBug?.notify(err); box.innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
   $('#vd-compare').onclick = compare;
+
+  /** Chave guardada neste computador: o ecrã só sabe se há uma, nunca a recebe. */
+  let kept = false;
+  const showKey = (k) => {
+    kept = k.saved;
+    const box = $('#vd-keep');
+    const input = $('#vd-key');
+    box.hidden = !k.available;
+    input.required = !k.saved;
+    input.placeholder = k.saved ? 'Chave guardada neste computador' : '';
+    if (!k.available) return;
+    box.innerHTML = k.saved
+      ? `<p class="small muted">A usar a chave guardada em ${fmtDate(k.saved_at.slice(0, 10))}. Para a trocar, cole a nova no campo. <button type="button" class="link-btn" id="vd-forget">Esquecer a chave</button></p>`
+      : `<label class="check"><input type="checkbox" id="vd-remember"> Guardar a chave neste computador</label>
+        <p class="small muted">Fica encriptada e fora do ficheiro da empresa e das cópias. Não a guarde num computador partilhado. Sem esta opção, volta a ser pedida quando sair do ecrã.</p>`;
+    if (k.saved) $('#vd-forget').onclick = async () => {
+      try { input.value = ''; showKey(await api.post('vendus.forget', {})); toast('A chave foi apagada deste computador.', 'good'); input.focus(); } catch (err) { fail(err); }
+    };
+  };
 
   const run = async () => {
     const buttons = view.querySelectorAll('#vd-connect, #vd-run');
@@ -96,7 +116,9 @@ export async function render({ view }) {
     btn.disabled = true;
     say('A ligar ao Vendus…');
     try {
-      const a = await ask('vendus.connect', {}, say);
+      const a = await ask('vendus.connect', { remember: kept || !!$('#vd-remember')?.checked }, say);
+      if (a.key.saved) $('#vd-key').value = '';
+      showKey(a.key);
       const p = period();
       out.innerHTML = `<p>Ligado à conta <b>${esc(a.company || 'sem nome')}</b>${a.nif ? ` · NIF ${esc(a.nif)}` : ''}.</p>
         ${a.same_nif ? '' : `<div class="alert bad">O NIF desta empresa (${esc(a.own_nif || 'por preencher')}) não é o da conta do Vendus. Confirme que está na empresa certa.</div>`}
@@ -111,6 +133,7 @@ export async function render({ view }) {
     } catch (err) { fail(err); }
     btn.disabled = false;
   };
+  if (state.auth?.role === 'admin' || !state.auth?.role) await api.get('vendus.key').then(showKey).catch((err) => window.IdeiaBug?.notify(err));
   await compare();
 }
 

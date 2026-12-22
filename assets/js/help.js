@@ -184,7 +184,7 @@ export const HELP = {
     steps: [
       'Use primeiro uma empresa de teste: os documentos importados ficam lançados na contabilidade e não se apagam.',
       'No topo do programa, escolha o exercício (ano) a importar. Se não existir, crie-o em Exercícios e fecho.',
-      'Copie a chave da API no Vendus (APPS > API) e cole-a no ecrã. A chave não fica guardada: volta a ser pedida quando sair do ecrã.',
+      'Copie a chave da API no Vendus (APPS > API) e cole-a no ecrã. Se for importar mais vezes, marque "Guardar a chave neste computador"; senão, volta a ser pedida quando sair do ecrã.',
       'Carregue em "Ligar ao Vendus" e confirme o nome e o NIF da conta. Depois carregue em "Importar" e deixe o ecrã aberto até acabar.',
       'Comece por janeiro. Se bater certo, importe o resto do ano. Não salte meses: um recibo só se liga a uma fatura que já esteja importada. Para vários anos, comece pelo mais antigo e mude o exercício no topo. Pode repetir: o que já entrou não entra outra vez.',
       'Veja a comparação: a verde o que está igual, a vermelho o que falta ou é diferente, com o motivo de cada documento.',
@@ -192,7 +192,7 @@ export const HELP = {
     terms: [
       ['O que vem do Vendus', 'Clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e de débito e recibos, com o número e a data originais e já lançados na contabilidade. Não vêm compras, fornecedores, orçamentos, pró-formas nem guias.'],
       ['Importado com aviso', 'O documento entrou, mas há algo a rever. O mais comum é um recibo de uma fatura anterior ao período importado: fica na conta do cliente, sem fatura.'],
-      ['Chave da API', 'Palavra-passe que deixa outro programa ler os seus dados do Vendus. Não a partilhe nem a envie por mensagem.'],
+      ['Chave da API', 'Palavra-passe que deixa outro programa ler os seus dados do Vendus. Não a partilhe nem a envie por mensagem. Se a guardar, fica encriptada só neste computador, fora do ficheiro da empresa e das cópias; apaga-se em "Esquecer a chave".'],
       ['Por receber', 'Valor das faturas ainda não pagas. Compare com a data de fim no dia de hoje: um recibo posterior ao período conta no Vendus e aqui ainda não.'],
     ],
   },

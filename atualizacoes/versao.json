@@ -1,12 +1,11 @@
 {
-  "versao": "0.30.0",
+  "versao": "0.31.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Importar a faturação do Vendus e comparar os totais dos dois programas, mês a mês.",
+  "resumo": "Guardar a chave do Vendus neste computador e guia da importação dentro do programa.",
   "novidades": [
-    "Importar e exportar → Vendus: clientes, artigos, faturas, faturas-recibo, talões, notas de crédito e recibos, com os números e as datas originais",
-    "Comparação por mês (documentos, base, IVA, total e recibos) e das faturas por receber, com o motivo de cada diferença",
-    "O programa só lê do Vendus, a chave da API não fica guardada e nada do que é importado vai à e-Fatura"
+    "Importar do Vendus: opção para guardar a chave neste computador, encriptada e fora do ficheiro da empresa e das cópias; apaga-se com \"Esquecer a chave\"",
+    "Guia da importação do Vendus na Ajuda, com imagem, e guia do utilizador em PDF atualizado"
   ],
   "minima_correta": {},
   "etapas_dias": 0

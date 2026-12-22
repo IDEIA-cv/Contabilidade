@@ -10,7 +10,7 @@ use Ideia\UserError;
  * Leitura da API do Vendus (https://www.vendus.cv/ws/v1.1/). SÓ LEITURA: esta classe apenas sabe fazer pedidos GET,
  * para nunca criar, alterar ou anular nada no programa de faturação em uso.
  *
- * A chave da API vive só neste objeto, durante o pedido: não é gravada na empresa, no registo de atividade nem nos erros.
+ * A chave da API vive só neste objeto, durante o pedido (guardá-la neste computador é opção do utilizador, em VendusKey): não é gravada na empresa, no registo de atividade nem nos erros.
  */
 final class VendusClient
 {
@@ -88,7 +88,7 @@ final class VendusClient
             throw new VendusBusy($this->reset ?: 20);
         }
         if ($code === 401 || $code === 403) {
-            throw new UserError($code === 401 ? 'O Vendus não aceitou a chave da API. Confirme que a copiou inteira.'
+            throw new UserError($code === 401 ? 'O Vendus não aceitou a chave da API. Confirme que a copiou inteira; se estava guardada, use "Esquecer a chave" e cole a nova.'
                 : 'O utilizador desta chave não tem permissão no Vendus para ver estes dados.');
         }
         if ($code >= 500) {
