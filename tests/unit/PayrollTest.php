@@ -155,8 +155,10 @@ return [
         throws(fn() => Payroll::payObligation($db, (int) $r['id'], 'inps', []), 'Lance primeiro');
         $r = Payroll::post($db, (int) $r['id']);
         $ob = Payroll::obligations($db, 2025);
-        same(3, count($ob), 'salários, INPS e IRPS');
-        same(['salarios', 'inps', 'irps'], array_column($ob, 'kind'));
+        same(4, count($ob), 'salários, INPS, IRPS e a DPR');
+        same(['salarios', 'inps', 'irps', 'dpr'], array_column($ob, 'kind'));
+        same('atraso', $ob[3]['status'], 'DPR por exportar depois do prazo');
+        throws(fn() => Payroll::payObligation($db, (int) $r['id'], 'dpr', []), 'inválida');
         same('2025-04-30', $ob[0]['due'], 'salários: último dia útil do mês (art. 200.º)');
         same((int) $r['totals']['net'], $ob[0]['amount']);
         same(850000 + 1600000, $ob[1]['amount']);
@@ -174,12 +176,12 @@ return [
         same(['111' => [0, 1027500], '242' => [1027500, 0]], entrySums($db, (int) $r['irps_payment_entry_id']));
         same(true, $r['obligations']['irps']['late'], 'pago depois do prazo');
         same(0, (int) $db->value("SELECT COALESCE(SUM(debit_cents - credit_cents), 0) FROM v_movements WHERE account IN ('245', '242')"), 'contas do Estado saldadas');
-        same(['atraso', 'pago', 'pago'], array_column(Payroll::obligations($db, 2025), 'status'), 'salários ainda por pagar');
+        same(['salarios' => 'atraso', 'dpr' => 'atraso', 'inps' => 'pago', 'irps' => 'pago'], array_column(Payroll::obligations($db, 2025), 'status', 'kind'), 'salários ainda por pagar; DPR por exportar');
         $r = Payroll::payObligation($db, (int) $r['id'], 'salarios', ['date' => '2025-04-30', 'payment_method' => 'TB']);
         check((int) $r['payment_entry_id'] > 0, 'pagar a obrigação dos salários regista o pagamento dos salários');
         same('pago', $r['obligations']['salarios']['status']);
         same(false, $r['obligations']['salarios']['late']);
-        same(['pago', 'pago', 'pago'], array_column(Payroll::obligations($db, 2025), 'status'));
+        same(['atraso', 'pago', 'pago', 'pago'], array_column(Payroll::obligations($db, 2025), 'status'), 'tudo pago; a DPR continua por exportar');
         // um mês sem IRPS só tem a obrigação do INPS
         Payroll::saveEmployee($db, ['id' => 1, 'name' => 'Ana Lopes', 'nif' => '123456789', 'inps_number' => '1001', 'base' => '30 000']);
         $r2 = Payroll::post($db, (int) Payroll::create($db, 2025, 5)['id']);

@@ -7,7 +7,7 @@ Documentação para a Administração Fiscal prevista no regime jurídico da fat
 | Programa | IDEIA Contabilidade |
 | Produtor | IDEIA |
 | Versão | 0.30.0 |
-| Versão do esquema de dados | 25 |
+| Versão do esquema de dados | 26 |
 | Licença | Código aberto (ver LICENSE) |
 | Tecnologia | PHP 8 com SQLite (um ficheiro `.ideia` por empresa), interface no browser, sem nuvem |
 
@@ -99,6 +99,7 @@ Valores monetários em centavos de escudo (INTEGER); datas em texto ISO (AAAA-MM
 | account | TEXT | → accounts; conta corrente por omissão |
 | external_id | TEXT | identificador no sistema de origem (importação) |
 | related | INTEGER | obrigatório; v19: sócio ou parte relacionada (CSC 72.º, n.º 3, f); 230.º) |
+| dpr_type | TEXT | v26: tipologia da DPR das retenções feitas a este fornecedor (B.1…E.3) |
 
 ### journals
 
@@ -344,6 +345,7 @@ Numeração: último número emitido por tipo de documento e série (a série po
 | cancel_reason | TEXT |  |
 | created_at | TEXT | obrigatório |
 | issued_at | TEXT |  |
+| dpr_type | TEXT | v26: tipologia da DPR da retenção feita pelo cliente (senão a da empresa) |
 
 ### sales_doc_lines
 
@@ -490,6 +492,7 @@ Compras (esquema v7) -----------------------------------------------------------
 | registered_at | TEXT |  |
 | iud | TEXT | v9: IUD do DFE quando importado da e-Fatura |
 | manifest_at | TEXT | v23: nota de crédito recebida: data em que a empresa se manifestou na Plataforma |
+| dpr_type | TEXT | v26: tipologia da DPR desta fatura (senão a do fornecedor) |
 
 ### purchase_doc_lines
 
@@ -929,6 +932,17 @@ v25: Declaração Periódica de Rendimentos (DPR) exportada em XML para o Porton
 | lines | INTEGER | obrigatório |
 | notes | TEXT |  |
 | xml_mod | TEXT | obrigatório |
-| xml_sal | TEXT | obrigatório |
+| xml_sal | TEXT | obrigatório; vazio quando a declaração não tem anexo de salários (v26) |
 | created_at | TEXT | obrigatório |
 | created_by | TEXT |  |
+| g2 | INTEGER | obrigatório; v26: categorias B, C, D, D (pessoas coletivas), E e TEU (anexo de fornecedores) |
+| g3 | INTEGER | obrigatório |
+| g4 | INTEGER | obrigatório |
+| g5 | INTEGER | obrigatório |
+| g6 | INTEGER | obrigatório |
+| g7 | INTEGER | obrigatório |
+| for_lines | INTEGER | obrigatório; v26: linhas dos anexos de fornecedores e de clientes |
+| cli_lines | INTEGER | obrigatório |
+| cli_total | INTEGER | obrigatório; v26: retenções sofridas (anexo de clientes; não entram no total a pagar) |
+| xml_for | TEXT |  |
+| xml_cli | TEXT |  |

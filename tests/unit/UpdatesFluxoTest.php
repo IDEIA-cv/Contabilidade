@@ -148,6 +148,9 @@ return [
             throws(fn() => Updates::rollback(), 'Só o administrador');
             @unlink($data . '/acesso.json');
             Auth::actAs(null);
+            // no Windows um ficheiro aberto não se apaga: fecha as ligações como no fim de um pedido
+            unset($novo, $db);
+            gc_collect_cycles();
             $r = Updates::rollback();
             same(['reload' => true, 'to' => '0.1.0'], $r);
             same('versão 0.1.0', file_get_contents($root . '/index.php'), 'programa anterior reposto');

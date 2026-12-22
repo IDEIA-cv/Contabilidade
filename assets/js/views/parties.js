@@ -8,7 +8,7 @@ const KINDS = { C: 'Cliente', F: 'Fornecedor', A: 'Cliente e fornecedor', O: 'Ou
 
 export async function render({ view }) {
   setCrumbs('Clientes e fornecedores');
-  let rows = await api.get('thirdparties.list');
+  let [rows, dprTypes] = await Promise.all([api.get('thirdparties.list'), api.get('thirdparties.dpr_types').catch(() => ({}))]);
   view.innerHTML = `
     <div class="page-head"><div><h1>Clientes e fornecedores</h1><p class="muted">O NIF é validado (9 dígitos para Cabo Verde) e usado no IVA, no SAF-T e na e-Fatura.</p></div>
       <div class="toolbar"><label>Pesquisar<input id="q" placeholder="Nome ou NIF"></label>
@@ -46,6 +46,8 @@ export async function render({ view }) {
         <label>Cidade<input name="city" value="${esc(r.city || '')}"></label>
         <label>Email<input name="email" type="email" value="${esc(r.email || '')}"></label>
         <label>Telefone<input name="phone" value="${esc(r.phone || '')}"></label>
+        <label class="wide">Tipologia DPR das retenções a este fornecedor<select name="dpr_type"><option value="">— nenhuma / escolher em cada fatura —</option>${Object.entries(dprTypes).map(([k, t]) => `<option value="${k}" ${r.dpr_type === k ? 'selected' : ''}>${esc(t.label)} (${esc(t.rate)} %)</option>`).join('')}</select>
+          <span class="small muted">Usada no anexo de fornecedores da DPR quando paga uma fatura com retenção na fonte (ex.: B.1 profissional liberal, C.1 senhorio).</span></label>
         <label class="wide row-center"><input type="checkbox" name="related" ${Number(r.related) ? 'checked' : ''}> Sócio ou parte relacionada <span class="small muted">(os movimentos aparecem em Sócios, capital e lucros e no relatório de gestão)</span></label></div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
         await api.post('thirdparties.save', { ...formData(el), id: r.id || null });

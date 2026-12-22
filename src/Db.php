@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 25;
+    public const SCHEMA_VERSION = 26;
 
     /**
      * v24: proteções na própria base de dados (revisão de qualidade v0.25). Lançamentos validados e documentos de venda
@@ -374,6 +374,27 @@ SQL;
             }
             $this->pdo->exec((string) file_get_contents(IDEIA_ROOT . '/database/schema.sql'));
             Dpr::migrateV25($this);
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 26) {
+            // v26: DPR fase 2: anexos de fornecedores e de clientes (tipologia por terceiro e por documento, G2 a G7) e a DPR
+            // nas obrigações do dia 15 (o calendário só cobra os meses a partir da atualização).
+            $cols = ['third_parties' => ['dpr_type' => 'TEXT'], 'purchase_docs' => ['dpr_type' => 'TEXT'], 'sales_docs' => ['dpr_type' => 'TEXT'],
+                'dpr_declarations' => ['g2' => 'INTEGER NOT NULL DEFAULT 0', 'g3' => 'INTEGER NOT NULL DEFAULT 0', 'g4' => 'INTEGER NOT NULL DEFAULT 0',
+                    'g5' => 'INTEGER NOT NULL DEFAULT 0', 'g6' => 'INTEGER NOT NULL DEFAULT 0', 'g7' => 'INTEGER NOT NULL DEFAULT 0',
+                    'for_lines' => 'INTEGER NOT NULL DEFAULT 0', 'cli_lines' => 'INTEGER NOT NULL DEFAULT 0', 'cli_total' => 'INTEGER NOT NULL DEFAULT 0',
+                    'xml_for' => 'TEXT', 'xml_cli' => 'TEXT']];
+            foreach ($cols as $table => $add) {
+                $have = array_column($this->all("PRAGMA table_info($table)"), 'name');
+                foreach ($add as $c => $t) {
+                    if (!in_array($c, $have, true)) {
+                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $c $t");
+                    }
+                }
+            }
+            if ($this->meta('dpr_calendar_since') === null) {
+                $this->setMeta('dpr_calendar_since', date('Y-m', strtotime('first day of last month')));
+            }
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }
     }

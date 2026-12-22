@@ -336,6 +336,7 @@ body:is([data-role="colaborador"], [data-role="leitura"]) .content [data-admin] 
 
 /* v0.9: linhas de dedução de adiantamento */
 tr.deduction td { background: var(--warn-soft); }
+tr.warn-row td { background: var(--warn-soft); }
 
 /* ajuda contextual (?) — assets/js/help.js */
 .help-btn { margin-left: 10px; width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 50%; font-size: 14px; font-weight: 700; vertical-align: middle; color: var(--primary); }
