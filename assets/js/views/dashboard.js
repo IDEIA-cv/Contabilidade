@@ -23,6 +23,9 @@ const sharedNotice = (remote) => `<div class="alert info" id="shared-notice" rol
     </ul>
     <button type="button" id="shared-notice-ok">Percebi, não mostrar mais</button></div>`;
 
+/** Cartões "Orçamentos de <ano>" e "Prazos médios": escondidos para o Resumo ter menos informação. Pôr a true volta a mostrá-los. */
+const SHOW_QUOTES_AND_TERMS = false;
+
 const LINKS = { vn: 'relatorios/razao?account=7', mb: 'relatorios/dr', ebitda: 'relatorios/dr', rl: 'relatorios/dr', mfl: 'relatorios/razao?account=1', iva: 'iva', teu: 'teu' };
 
 export async function render({ view, query }) {
@@ -96,10 +99,10 @@ export async function render({ view, query }) {
       <div class="card" id="pn-month"><h2>Vendas do mês <span class="muted small">contas 71 e 72</span></h2>${monthSalesCard(panel.month_sales)}</div>
       <div class="card" id="pn-overdue"><h2>Dívidas vencidas de clientes <a class="small" href="#/${cpath('dividas?overdue=1')}">detalhe</a></h2>${overdueCard(panel.overdue)}</div>
     </div>
-    <div class="grid cols-2">
+    ${SHOW_QUOTES_AND_TERMS ? `<div class="grid cols-2">
       <div class="card" id="pn-quotes"><h2>Orçamentos de ${y} <a class="small" href="#/${cpath('vendas?type=OR')}">ver orçamentos</a></h2>${quotesCard(panel.quotes, y)}</div>
       <div class="card" id="pn-terms"><h2>Prazos médios <a class="small" href="#/${cpath('estatisticas/prazos')}">detalhe</a></h2>${termsCard(panel.terms, y)}</div>
-    </div>` : ''}
+    </div>` : ''}` : ''}
     <div class="grid cols-2">
       <div class="card"><h2>Vendas e gastos por mês <span class="muted small">clique numa barra para ver os lançamentos</span></h2><div id="ch-sales"></div></div>
       <div class="card"><h2>Meios financeiros no fim do mês</h2><div id="ch-cash"></div></div>
