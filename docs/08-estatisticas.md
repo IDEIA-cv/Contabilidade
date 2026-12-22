@@ -15,6 +15,19 @@ O ecrã tem dois separadores: **Resumo** (indicadores, gráficos e tabelas; abre
 
 KPIs com variação face ao ano anterior: volume de negócios, margem bruta, EBITDA, resultado líquido, meios financeiros líquidos, IVA apurado. Séries mensais: vendas, gastos, resultado e tesouraria (meios financeiros no fim de cada mês). Os meses depois do período ficam vazios nos gráficos.
 
+Cada cartão indica, em letra discreta, se o valor é com ou sem IVA (`vatLabels` em `dashboard.js`):
+
+| Cartões | Regime normal | REMPE |
+|---------|---------------|-------|
+| Volume de negócios, vendas do mês, mais vendidos, maiores clientes | sem IVA | sem IVA |
+| Margem bruta, EBITDA, resultado líquido, vendas e gastos por mês | sem IVA | compras com IVA |
+| Estrutura de gastos, imobilizado | sem IVA (o não dedutível fica no gasto ou no custo) | com IVA |
+| Meios financeiros | com IVA | com IVA |
+| Dívidas em aberto | com IVA | fornecedores com IVA |
+| Dívidas vencidas de clientes | com IVA | sem indicação |
+
+IVA apurado e TEU não levam indicação. O regime é o do fim do período: num ano com mudança de regime, os meses anteriores à mudança seguem as regras do regime antigo.
+
 ### Indicadores do painel (`stats.panel`, `BusinessStats::panel`)
 
 O Resumo mostra as vendas do mês e as dívidas vencidas. Os cartões dos orçamentos e dos prazos médios estão escondidos para reduzir a informação no ecrã (`SHOW_QUOTES_AND_TERMS` em `assets/js/views/dashboard.js`); a API continua a devolvê-los. Os prazos médios veem-se em Estatísticas > Prazos de pagamento e os orçamentos em aberto em Vendas.

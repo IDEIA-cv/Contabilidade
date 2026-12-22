@@ -257,6 +257,7 @@ export const HELP = {
       'Mude o exercício no seletor do topo para ver outro ano.',
       'Vendas do mês: o último mês com movimentos comparado com o mês anterior e com o mesmo mês do ano anterior. Num mês em curso compara só os mesmos dias.',
       'Dívidas vencidas de clientes: o valor em atraso por antiguidade (1 a 30, 31 a 60, 61 a 90 e mais de 90 dias depois do vencimento) e os 3 clientes que mais devem.',
+      'Ao lado de cada título, "com IVA" ou "sem IVA" diz o que o valor inclui: vendas e gastos são sem IVA; dívidas e dinheiro em caixa e bancos são com IVA. No REMPE, as compras contam com o IVA, porque não é dedutível.',
     ],
     terms: [
       ['Volume de negócios', 'Vendas e prestações de serviços do período, sem IVA (contas 71 e 72).'],
