@@ -19,6 +19,7 @@ Leia por esta ordem: [arquitetura](docs/03-arquitetura.md) (pastas, classes, fro
 | Acrescentar um módulo da API | [06-api.md → Organização do código das ações](docs/06-api.md#organização-do-código-das-ações-v026) (`src/Routes/<Nome>Routes.php` + `Route::MODULES`) |
 | Testar o atualizador sem tocar no programa | `IDEIA_UPDATE_ROOT` (só na linha de comandos) — ver `tests/unit/UpdatesFluxoTest.php` |
 | Acrescentar um ecrã ou item de menu | [03-arquitetura.md → Acrescentar um ecrã](docs/03-arquitetura.md#acrescentar-um-ecrã) |
+| Desenhar um ecrã (cores, componentes, texto) | [33-design-system.md](docs/33-design-system.md) e a galeria `docs/design-system/index.html` |
 | Mudar o esquema da base de dados | [04-modelo-de-dados.md → Acrescentar uma migração](docs/04-modelo-de-dados.md#acrescentar-uma-migração) |
 | Criar um módulo que gera lançamentos | [05-regras-contabilisticas.md → Lançamentos gerados por outros módulos](docs/05-regras-contabilisticas.md#lançamentos-gerados-por-outros-módulos) |
 | Mudar o que a cadeia de integridade protege | [05-regras-contabilisticas.md → Integridade](docs/05-regras-contabilisticas.md#integridade) |

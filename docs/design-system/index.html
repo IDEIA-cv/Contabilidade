@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design system — IDEIA Contabilidade</title>
+<!-- Galeria dos componentes. Abre com duplo clique, sem servidor. Usa o app.css verdadeiro: o que se vê aqui é o que o programa mostra.
+     Cada <article class="ds"> é um componente: título, para que serve, exemplo (.demo) e regras. O código mostrado é o do próprio exemplo.
+     Regras gerais em docs/33-design-system.md. -->
+<link rel="icon" href="../../assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/app.css">
+<style>
+  /* só a moldura da galeria; nada disto existe no programa */
+  html { scroll-padding-top: 72px; }
+  .ds-top { position: sticky; top: 0; z-index: var(--z-lock); display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .ds-top b { flex: 1; }
+  .ds-page { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; max-width: 1240px; margin: 0 auto; padding: 24px; }
+  .ds-toc { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; font-size: var(--fs-dense); }
+  .ds-toc b { display: block; margin: 12px 0 2px; }
+  .ds-toc a { display: block; padding: 3px 0; }
+  .ds { margin: 0 0 40px; }
+  .ds > h3 { font-size: var(--fs-heading); margin: 0 0 4px; }
+  .ds-group { font-size: var(--fs-title); margin: 24px 0 16px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .demo { position: relative; padding: 16px; margin: 10px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+  .demo > :last-child { margin-bottom: 0; }
+  .ds-stage { position: relative; transform: translateZ(0); } /* prende dentro do exemplo o que no programa é fixo ao ecrã */
+  .ds pre { overflow-x: auto; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-control); font: var(--fs-small)/1.5 var(--mono); }
+  .ds-rules { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 4px; }
+  .ds-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .ds-swatches div { font-size: var(--fs-small); }
+  .ds-swatches i { display: block; height: 44px; margin-bottom: 4px; border: 1px solid var(--border); border-radius: var(--radius-control); }
+  @media (max-width: 760px) { .ds-page { grid-template-columns: minmax(0, 1fr); padding: 16px; } .ds-toc { display: none; } }
+</style>
+</head>
+<body>
+<header class="ds-top"><img src="../../assets/img/icon.svg" alt="" width="28" height="28"><b>Design system</b>
+  <label class="inline">Tema <select id="ds-theme"><option value="light">Claro</option><option value="dark">Escuro</option></select></label></header>
+<div class="ds-page">
+<nav class="ds-toc" id="ds-toc" aria-label="Componentes"></nav>
+<main>
+<h1>Design system do IDEIA Contabilidade</h1>
+<p class="muted">Antes de criar um ecrã, procure aqui a peça. As regras gerais estão em <code>docs/33-design-system.md</code>.</p>
+
+<h2 class="ds-group">Cores</h2>
+<div class="ds-swatches" id="ds-colors"></div>
+
+<h2 class="ds-group">Ações</h2>
+
+<article class="ds" id="Botoes" data-group="Ações" data-height="72"><h3>Botões</h3>
+<p>Uma ação que grava, cria ou abre algo. Um só botão principal por ecrã ou janela.</p>
+<div class="demo"><div class="toolbar">
+  <button class="primary">Guardar</button>
+  <button>Cancelar</button>
+  <button class="danger">Apagar</button>
+  <button disabled>Seguinte</button>
+  <a class="btn" href="#Botoes">Voltar à lista</a>
+  <button class="icon-btn" aria-label="Retirar linha">✕</button>
+  <span>Já tem conta? <button class="link-btn">Entrar</button></span>
+</div></div>
+<ul class="ds-rules">
+  <li>O texto é um verbo e o que acontece: “Registar pagamento”, “Emitir fatura”. Nunca “OK” nem “Submeter”.</li>
+  <li>Use <code>&lt;button&gt;</code> para fazer e <code>&lt;a class="btn"&gt;</code> para ir a outro ecrã.</li>
+  <li><code>danger</code> só para apagar, anular ou desligar. Numa confirmação de apagar é o único botão de ação; num ecrã fica afastado do principal.</li>
+  <li>Um botão só com símbolo leva sempre <code>aria-label</code>.</li>
+  <li>Ação reservada ao contabilista: acrescente <code>data-admin</code>.</li>
+</ul></article>
+
+<article class="ds" id="BotaoAjuda" data-group="Ações" data-height="72"><h3>Botão de ajuda</h3>
+<p>O “?” ao lado do título do ecrã. É acrescentado por <code>help.js</code> quando o ecrã tem um tema de ajuda.</p>
+<div class="demo"><h1>Vendas <button class="help-btn" aria-expanded="false" aria-label="Ajuda sobre este ecrã">?</button></h1></div>
+<ul class="ds-rules"><li>Não o escreva à mão: crie o tema em <code>HELP</code> (ver <code>docs/30-ajuda.md</code>).</li><li>Todos os ecrãs novos têm um tema de ajuda.</li></ul></article>
+
+<article class="ds" id="BarraAcoes" data-group="Ações" data-height="90"><h3>Barra de ações presa ao fundo</h3>
+<p>Mantém “Guardar” e “Emitir” à vista em formulários longos.</p>
+<div class="demo"><div class="toolbar sticky-actions justify-end"><button>Guardar rascunho</button><button class="primary">Emitir fatura</button></div></div>
+<ul class="ds-rules"><li>Use-a quando o formulário não cabe num ecrã.</li><li>O botão principal fica à direita.</li></ul></article>
+
+<h2 class="ds-group">Formulários</h2>
+
+<article class="ds" id="Campos" data-group="Formulários" data-height="230"><h3>Campos</h3>
+<p>A etiqueta fica por cima e envolve o campo. A grelha distribui os campos pela largura disponível.</p>
+<div class="demo"><form class="form">
+  <label>Cliente<input name="customer" placeholder="Escreva o nome ou NIF"><span class="small muted">Obrigatório</span></label>
+  <label>Data<input type="date" value="2026-12-22"></label>
+  <label>Tipo de documento<select><option>Fatura</option><option>Orçamento</option></select></label>
+  <label>Valor (ECV)<input class="num" inputmode="decimal" value="115 000,00"></label>
+  <label class="wide">Observações (aparecem no documento)<textarea rows="2"></textarea></label>
+</form></div>
+<ul class="ds-rules">
+  <li>O texto de ajuda vai dentro do <code>label</code>, em <code>span.small.muted</code>. O <code>placeholder</code> só dá um exemplo, nunca substitui a etiqueta.</li>
+  <li>Valores em dinheiro: <code>class="num"</code>, <code>inputmode="decimal"</code>, lidos com <code>toCents()</code>.</li>
+  <li>Diga a unidade na etiqueta: “Retenção (%)”, “Valor (ECV)”.</li>
+  <li>Um campo largo leva <code>class="wide"</code>.</li>
+</ul></article>
+
+<article class="ds" id="Escolhas" data-group="Formulários" data-height="180"><h3>Escolhas</h3>
+<p>Caixas de verificação para ligar ou desligar; opções exclusivas dentro de um grupo com título.</p>
+<div class="demo"><div class="form">
+  <label class="check"><input type="checkbox" checked> Fatura de adiantamento</label>
+  <fieldset class="choice wide"><legend>Como quer começar?</legend>
+    <label class="check"><input type="radio" name="ds-start" checked> Empresa nova, sem histórico</label>
+    <label class="check"><input type="radio" name="ds-start"> Trazer os saldos de outro programa</label></fieldset>
+</div></div>
+<ul class="ds-rules"><li>Escreva a opção pela positiva: “Enviar lembretes”, não “Não enviar”.</li><li>Até 5 opções exclusivas use este grupo; com mais, use uma lista.</li></ul></article>
+
+<article class="ds" id="Filtros" data-group="Formulários" data-height="96"><h3>Filtros</h3>
+<p>Os campos que escolhem o que a lista ou o relatório mostra.</p>
+<div class="demo"><div class="toolbar no-print">
+  <label>De<select><option>Janeiro</option></select></label>
+  <label>Até<select><option>Dezembro</option></select></label>
+  <label>Pesquisar<input type="search" placeholder="N.º, cliente ou NIF"></label>
+  <label class="check"><input type="checkbox"> Só vencidas</label>
+  <span class="spacer"></span><button>Excel</button><button>Imprimir</button>
+</div></div>
+<ul class="ds-rules"><li>Os filtros aplicam-se ao mudar, sem botão “Filtrar”.</li><li>Os filtros à esquerda, exportar e imprimir à direita.</li><li><code>no-print</code> para não saírem no papel.</li></ul></article>
+
+<article class="ds" id="LinhasDocumento" data-group="Formulários" data-height="250"><h3>Linhas de um documento</h3>
+<p>Tabela editável com totais, usada em faturas e compras. No telemóvel cada linha passa a cartão.</p>
+<div class="demo"><div class="card"><h2>Artigos</h2>
+  <table class="lines sales-lines"><thead><tr><th>Artigo</th><th>Descrição</th><th class="num">Qtd.</th><th class="num">Preço s/ IVA</th><th class="num">Total</th><th><span class="sr-only">Retirar</span></th></tr></thead>
+  <tbody><tr><td><input aria-label="Artigo" value="S0001"></td><td><input aria-label="Descrição" value="Consultoria de gestão (hora)"></td><td data-label="Qtd."><input class="num" aria-label="Quantidade" value="20"></td><td data-label="Preço s/ IVA"><input class="num" aria-label="Preço sem IVA" value="6 500,00"></td><td class="num line-total" data-label="Total">130 000,00</td><td><button class="icon-btn" aria-label="Retirar linha">✕</button></td></tr></tbody></table>
+  <table class="sales-totals"><tbody><tr><td>Total sem IVA</td><td class="num">130 000,00</td></tr><tr><td>IVA</td><td class="num">19 500,00</td></tr><tr class="grand"><td>Total</td><td class="num">149 500,00 ECV</td></tr></tbody></table>
+</div></div>
+<ul class="ds-rules"><li>Cada campo leva <code>aria-label</code>, porque a etiqueta está no cabeçalho.</li><li><code>data-label</code> dá o nome da coluna no telemóvel.</li><li>Os totais mudam enquanto se escreve.</li></ul></article>
+
+<h2 class="ds-group">Estrutura</h2>
+
+<article class="ds" id="CabecalhoPagina" data-group="Estrutura" data-height="96"><h3>Cabeçalho do ecrã</h3>
+<p>Título, uma frase que explica o ecrã e as ações principais. Todos os ecrãs começam por aqui.</p>
+<div class="demo"><div class="page-head"><div><h1>Dívidas de clientes</h1><p class="muted">Faturas emitidas e ainda não recebidas, por antiguidade.</p></div>
+  <div class="toolbar"><button class="primary">Registar recebimento</button><button>Enviar lembretes</button></div></div></div>
+<ul class="ds-rules"><li>Um só <code>h1</code>, igual ao nome no menu.</li><li>A frase diz o que se vê ou o que se faz aqui, sem termos técnicos.</li></ul></article>
+
+<article class="ds" id="Cartao" data-group="Estrutura" data-height="150"><h3>Cartão</h3>
+<p>Agrupa um assunto. É o bloco base de todos os ecrãs.</p>
+<div class="demo"><div class="grid cols-2">
+  <div class="card"><h2>Cliente</h2><b>Hotel Atlântico SA</b><br><span class="mono">NIF 251111111</span></div>
+  <div class="card"><h2>Por código de IVA <button class="icon-btn">Excel</button></h2><p class="muted">O botão no título atua só sobre este cartão.</p></div>
+</div></div>
+<ul class="ds-rules"><li>Título em <code>h2</code>. Não ponha um cartão dentro de outro.</li><li>Lado a lado: <code>grid cols-2</code> ou <code>cols-3</code>; abaixo de 900 px empilham.</li></ul></article>
+
+<article class="ds" id="Separadores" data-group="Estrutura" data-height="80"><h3>Separadores</h3>
+<p>Dividem o conteúdo de um mesmo ecrã em partes que não precisam de ser vistas juntas.</p>
+<div class="demo"><div class="tabs" role="tablist" aria-label="Exemplo">
+  <button type="button" role="tab" aria-selected="true">Resumo</button>
+  <button type="button" role="tab" aria-selected="false" tabindex="-1">Notificações <span class="badge warn">3</span></button></div></div>
+<ul class="ds-rules"><li>De 2 a 5 separadores, com nomes de uma ou duas palavras.</li><li>O separador aberto fica no endereço (<code>?tab=</code>), para “Voltar” e recarregar funcionarem.</li><li>As setas do teclado mudam de separador.</li><li>Para ir a outro ecrã da secção use o menu da secção, não separadores.</li></ul></article>
+
+<article class="ds" id="MenuSeccao" data-group="Estrutura" data-height="80"><h3>Menu da secção</h3>
+<p>Os ecrãs da secção aberta, por baixo da barra de topo. É desenhado por <code>main.js</code> a partir de <code>NAV</code>.</p>
+<div class="demo"><nav class="ctx-nav" aria-label="Menu da secção (exemplo)"><div class="ctx-nav-in"><a class="active" aria-current="page" href="#MenuSeccao">Documentos de venda</a><a href="#MenuSeccao">Dívidas de clientes</a><a href="#MenuSeccao">Avenças</a><a href="#MenuSeccao">Artigos</a></div></nav></div>
+<ul class="ds-rules"><li>Um ecrã novo entra aqui ao ser acrescentado a <code>NAV</code>.</li></ul></article>
+
+<article class="ds" id="MenuLateral" data-group="Estrutura" data-height="330"><h3>Menu lateral</h3>
+<p>Empresa aberta e secções do programa. Escuro nos dois temas.</p>
+<div class="demo"><aside class="sidebar" style="position:relative;height:auto;width:240px" aria-label="Menu lateral (exemplo)">
+  <span class="brand"><span><b>IDEIA</b> Contabilidade</span></span>
+  <div class="company-switch"><select aria-label="Empresa"><option>Empresa Demonstração Lda</option></select></div>
+  <nav id="nav" aria-label="Secções (exemplo)"><a class="nav-top" href="#MenuLateral"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/></svg><span>Painel</span></a>
+    <div class="nav-group here"><button class="nav-top" aria-expanded="true"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></svg><span>Vendas</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div class="nav-sub"><a class="active" href="#MenuLateral">Documentos de venda</a><a href="#MenuLateral">Dívidas de clientes</a></div></div></nav>
+  <div class="sidebar-foot">dados guardados neste computador</div></aside></div>
+<ul class="ds-rules"><li>As cores do menu são só <code>--sidebar-*</code>.</li><li>Uma secção nova precisa de um ícone em <code>ICONS</code>: traço, 24×24, sem preenchimento.</li></ul></article>
+
+<article class="ds" id="Conta" data-group="Estrutura" data-height="330"><h3>Barra de topo e conta</h3>
+<p>Onde se está, exercício, avisos e a conta de quem entrou.</p>
+<div class="demo"><div style="min-height:270px"><header class="topbar" style="position:relative"><div class="crumbs"><b>Empresa Demonstração Lda</b> · Vendas</div>
+  <button class="search-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg><span class="search-label">Pesquisar</span><kbd class="search-kbd">Ctrl K</kbd></button>
+  <div class="user-menu"><button class="avatar-btn" aria-expanded="true" aria-label="Conta de Ana Lima"><span class="avatar">AL</span></button>
+  <div class="user-pop"><div class="user-head"><span class="avatar big">AL</span><div><b>Ana Lima</b><span class="badge info">Contabilista</span></div></div><div class="user-actions"><button>A minha conta</button><button class="danger-text">Sair</button></div></div></div></header></div></div>
+<ul class="ds-rules"><li>A barra de topo é comum: um ecrã só muda o caminho, com <code>setCrumbs()</code>.</li><li>A cor do avatar vem do nome (<code>--avatar-h</code>).</li></ul></article>
+
+<h2 class="ds-group">Dados</h2>
+
+<article class="ds" id="Tabela" data-group="Dados" data-height="260"><h3>Tabela</h3>
+<p>Listas, relatórios e extratos.</p>
+<div class="demo"><div class="card"><div class="table-wrap"><table>
+  <thead><tr><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th>Estado</th></tr></thead>
+  <tbody><tr class="clickable"><td><a href="#Tabela">FT 2025/9</a><br><span class="small muted">Fatura</span></td><td>15/12/2025</td><td>Clínica Sodade</td><td class="num">67 425,00</td><td><span class="badge good">Emitido</span> <span class="badge bad">Vencido</span></td></tr>
+  <tr class="clickable"><td><a href="#Tabela">NC 2025/2</a><br><span class="small muted">Nota de crédito</span></td><td>10/12/2025</td><td>Hotel Atlântico SA</td><td class="num neg">-11 500,00</td><td><span class="badge good">Emitido</span></td></tr>
+  <tr class="total"><td colspan="3">Total</td><td class="num">55 925,00</td><td></td></tr></tbody></table></div></div></div>
+<ul class="ds-rules"><li>Sempre dentro de <code>table-wrap</code>: no telemóvel desliza a tabela, não a página.</li><li>Números com <code>num</code> (à direita, algarismos alinhados); negativos com <code>neg</code> e sinal.</li><li>Valores com <code>money()</code> e datas com <code>fmtDate()</code>.</li><li>A linha abre a ficha ao clicar, e o número do documento é também uma ligação, para o teclado.</li><li>Sem linhas, mostre a lista vazia.</li></ul></article>
+
+<article class="ds" id="Paginacao" data-group="Dados" data-height="80"><h3>Paginação</h3>
+<p>Desenhada por <code>pager()</code> e ligada por <code>bindPager()</code>.</p>
+<div class="demo"><nav class="pager no-print" aria-label="Paginação"><button disabled aria-label="Primeira página">«</button><button disabled>‹ Anterior</button><span>Página 1 de 4 · 1–50 de 187 documentos</span><button>Seguinte ›</button><button aria-label="Última página">»</button><label class="pager-size">Por página <select><option>50</option></select></label></nav></div>
+<ul class="ds-rules"><li>Use-a em listas que podem passar de 50 linhas.</li><li>Diga sempre o total e o que se conta: “187 documentos”.</li></ul></article>
+
+<article class="ds" id="Indicadores" data-group="Dados" data-height="120"><h3>Indicadores</h3>
+<p>Um número importante com nome e contexto.</p>
+<div class="demo"><div class="kpis">
+  <div class="kpi"><div class="label">Faturado em 2025</div><div class="value">947 062,50</div><div class="small muted">faturas − notas de crédito</div></div>
+  <div class="kpi"><div class="label">Resultado líquido</div><div class="value">212 400,00</div><div class="delta good">▲ 12,4% que em 2024</div></div>
+  <a class="kpi kpi-link" href="#Indicadores"><div class="label">Vencido</div><div class="value tone-bad">500 587,50</div><div class="small muted">já passou o prazo</div></a></div></div>
+<ul class="ds-rules"><li>De 3 a 6 por faixa.</li><li>Verde e vermelho dizem se é bom ou mau para a empresa, não se subiu ou desceu: gastos a subir são vermelhos.</li><li>Se abre um detalhe, use <code>a.kpi-link</code>.</li></ul></article>
+
+<article class="ds" id="Distintivos" data-group="Dados" data-height="64"><h3>Distintivos</h3>
+<p>O estado de um registo, numa palavra ou duas.</p>
+<div class="demo"><span class="badge good">Pago</span> <span class="badge warn">Rascunho</span> <span class="badge bad">Vencido</span> <span class="badge info">Por comunicar</span> <span class="badge">Inativo</span></div>
+<ul class="ds-rules"><li><code>good</code> concluído: Pago, Emitido, Lançado, Ativo.</li><li><code>warn</code> falta fazer: Rascunho, Por pagar, Por exportar.</li><li><code>bad</code> problema: Vencido, Em atraso, Anulado, Rejeitado.</li><li><code>info</code> à espera de um passo normal: Por comunicar.</li><li>Sem cor para o que não pede atenção: Inativo, Fechado, Não se aplica.</li><li>O mesmo estado tem a mesma palavra e a mesma cor em todo o programa.</li></ul></article>
+
+<article class="ds" id="ListaDados" data-group="Dados" data-height="130"><h3>Lista de dados</h3>
+<p>Pares nome e valor na ficha de um documento, cliente ou bem.</p>
+<div class="demo"><div class="card"><h2>Documento</h2><dl class="dl"><dt>Data</dt><dd>03/11/2025</dd><dt>Válido até</dt><dd>03/12/2025</dd><dt>Referência</dt><dd>Pedido por email</dd></dl></div></div>
+<ul class="ds-rules"><li>Sem valor, escreva “—” ou não mostre a linha.</li></ul></article>
+
+<article class="ds" id="Dividas" data-group="Dados" data-height="170"><h3>Linhas de valor</h3>
+<p>Dois ou três valores que se comparam, cada um a abrir a sua lista.</p>
+<div class="demo"><div class="debts"><a class="debt-row" href="#Dividas"><span>Clientes devem<br><span class="small muted">9 faturas</span></span><span class="value">500 587,50</span></a><a class="debt-row" href="#Dividas"><span>Deve a fornecedores<br><span class="small muted">4 faturas</span></span><span class="value">182 300,00</span></a></div></div>
+<ul class="ds-rules"><li>A última linha é a diferença ou o total, com fundo próprio.</li></ul></article>
+
+<article class="ds" id="FaixaMeses" data-group="Dados" data-height="100"><h3>Faixa dos meses</h3>
+<p>Escolher um mês vendo o estado de cada um.</p>
+<div class="demo"><div class="month-strip"><button class="active">Jan <span class="badge good">Fechado</span></button><button>Fev <span class="badge good">Fechado</span></button><button>Mar <span class="badge warn">Aberto</span></button><button disabled>Abr</button></div></div>
+<ul class="ds-rules"><li>Só quando o estado por mês interessa. Para filtrar basta uma lista.</li></ul></article>
+
+<h2 class="ds-group">Gráficos</h2>
+
+<article class="ds" id="GraficoBarras" data-group="Gráficos" data-height="260"><h3>Barras por mês</h3>
+<p>Evolução no tempo e comparação com o ano anterior. Desenhado por <code>barChart()</code>.</p>
+<div class="demo"><div class="card"><h2>Vendas</h2><div class="chart"><svg viewBox="0 0 760 180" role="img" aria-label="Vendas por mês, este ano e o anterior">
+  <g class="grid"><line x1="64" x2="748" y1="20" y2="20"/><line x1="64" x2="748" y1="85" y2="85"/><line x1="64" x2="748" y1="150" y2="150"/></g>
+  <g class="axis"><text x="58" y="24" text-anchor="end">200 mil</text><text x="58" y="89" text-anchor="end">100 mil</text><text x="58" y="154" text-anchor="end">0</text><text x="178" y="172" text-anchor="middle">Jan</text><text x="406" y="172" text-anchor="middle">Fev</text><text x="634" y="172" text-anchor="middle">Mar</text></g>
+  <g fill="var(--series-1)"><rect class="bar" x="100" y="60" width="76" height="90" rx="2"/><rect class="bar" x="328" y="42" width="76" height="108" rx="2"/><rect class="bar" x="556" y="30" width="76" height="120" rx="2"/></g>
+  <g fill="var(--series-2)"><rect class="bar" x="180" y="78" width="76" height="72" rx="2"/><rect class="bar" x="408" y="70" width="76" height="80" rx="2"/><rect class="bar" x="636" y="66" width="76" height="84" rx="2"/></g></svg></div>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>2025</span><span><i style="background:var(--series-2)"></i>2024</span></div></div></div>
+<ul class="ds-rules"><li><code>--series-1</code> para o ano atual, <code>--series-2</code> para o anterior, <code>--series-3</code> para uma linha por cima.</li><li>Sempre com legenda e valor ao passar o rato; a cor sozinha não chega.</li><li>Eixos curtos (“1,2 M”) e nas dicas o valor completo.</li></ul></article>
+
+<article class="ds" id="GraficoCircular" data-group="Gráficos" data-height="250"><h3>Circular</h3>
+<p>As partes de um total, até 6 mais “Outros”. Desenhado por <code>pieChart()</code>, com a tabela ao lado.</p>
+<div class="demo"><div class="card"><div class="pie"><div class="chart pie-chart"><svg viewBox="0 0 200 200" role="img" aria-label="Artigos mais vendidos"><g fill="none" stroke-width="36" transform="rotate(-90 100 100)"><circle cx="100" cy="100" r="74" pathLength="100" stroke="var(--pie-1)" stroke-dasharray="54.5 45.5"/><circle cx="100" cy="100" r="74" pathLength="100" stroke="var(--pie-2)" stroke-dasharray="29.5 70.5" stroke-dashoffset="-55"/><circle cx="100" cy="100" r="74" pathLength="100" stroke="var(--pie-other)" stroke-dasharray="14.5 85.5" stroke-dashoffset="-85"/></g><text x="100" y="106" text-anchor="middle" class="pie-total">947 mil</text></svg></div>
+  <table class="pie-legend"><tbody><tr><td><i style="background:var(--pie-1)"></i></td><td class="name">Consultoria</td><td class="num">520 884,00</td><td class="num muted">55%</td></tr><tr><td><i style="background:var(--pie-2)"></i></td><td class="name">Formação</td><td class="num">284 119,00</td><td class="num muted">30%</td></tr><tr><td><i style="background:var(--pie-other)"></i></td><td class="name">Outros</td><td class="num">142 059,50</td><td class="num muted">15%</td></tr></tbody></table></div></div></div>
+<ul class="ds-rules"><li>As cores seguem a ordem <code>--pie-1</code> a <code>--pie-6</code>; o resto junta-se em <code>--pie-other</code>.</li><li>Para comparar mais de 6 partes use barras horizontais.</li></ul></article>
+
+<article class="ds" id="BarrasHorizontais" data-group="Gráficos" data-height="110"><h3>Barras horizontais</h3>
+<p>Uma classificação: maiores clientes, maiores gastos. Desenhado por <code>hbars()</code>.</p>
+<div class="demo"><div class="card"><div class="hbar"><div>Hotel Atlântico SA</div><div class="track"><div class="fill" style="width:100%"></div></div><div class="num">412 750,00</div></div><div class="hbar"><div>Clínica Sodade</div><div class="track"><div class="fill" style="width:52%"></div></div><div class="num">214 630,00</div></div></div></div>
+<ul class="ds-rules"><li>Ordenadas do maior para o menor, 5 a 10 linhas.</li></ul></article>
+
+<h2 class="ds-group">Mensagens</h2>
+
+<article class="ds" id="Avisos" data-group="Mensagens" data-height="230"><h3>Avisos</h3>
+<p>Uma mensagem que fica no ecrã enquanto for verdade.</p>
+<div class="demo"><div class="alert info">Ainda não há lançamentos validados em 2026. <a href="#Avisos">Criar um lançamento</a></div>
+  <div class="alert warn">Tem <b>182 300,00</b> de faturas de fornecedores vencidas. <a href="#Avisos">Ver mapa de pagamentos</a></div>
+  <div class="alert bad">O ficheiro não foi importado: falta a coluna “Data” na linha 1.</div>
+  <div class="alert good">Os totais do Vendus e do programa coincidem em todos os meses.</div></div>
+<ul class="ds-rules"><li>Diga o que se passa e o que fazer, com uma ligação que resolve.</li><li><code>bad</code> só quando algo falhou ou impede de continuar.</li><li>Num erro acrescente <code>role="alert"</code>.</li></ul></article>
+
+<article class="ds" id="FaixaAviso" data-group="Mensagens" data-height="80"><h3>Faixa de aviso</h3>
+<p>Um aviso sobre o programa todo, acima do ecrã. Hoje só é usada nas atualizações.</p>
+<div class="demo"><div class="update-banner warn"><span>Há uma atualização com valores fiscais novos.</span><button class="btn">Ver a atualização</button></div></div>
+<ul class="ds-rules"><li>Uma de cada vez, e só para o que afeta todos os ecrãs.</li></ul></article>
+
+<article class="ds" id="MensagemBreve" data-group="Mensagens" data-height="160"><h3>Mensagem breve</h3>
+<p>Confirma que a ação resultou, ou diz porque não. Criada por <code>toast(texto, tipo)</code>.</p>
+<div class="demo"><div class="ds-stage" style="height:130px"><div id="toasts"><div class="toast good">Pagamento registado.</div><div class="toast bad">O NIF tem de ter 9 algarismos.</div></div></div></div>
+<ul class="ds-rules"><li>Uma frase curta, com o que mudou: “Fornecedor guardado.”</li><li>Os erros ficam 7 segundos, as outras 3,5. O que tem de ser lido vai num aviso.</li></ul></article>
+
+<article class="ds" id="Janela" data-group="Mensagens" data-height="300"><h3>Janela</h3>
+<p>Uma tarefa curta ou uma confirmação sem sair do ecrã. Criada por <code>modal()</code> ou <code>confirmDialog()</code>.</p>
+<div class="demo"><div class="ds-stage" style="height:270px"><div class="modal-back"><div class="modal" role="dialog" aria-label="Apagar rascunho?"><header><h2>Apagar rascunho?</h2><button class="icon-btn" aria-label="Fechar">✕</button></header><div class="body"><p>O rascunho da fatura para Clínica Sodade é apagado. Não se pode recuperar.</p></div><footer><button>Cancelar</button><button class="danger">Apagar</button></footer></div></div></div></div>
+<ul class="ds-rules"><li>O título de uma confirmação é uma pergunta; o texto diz a consequência.</li><li>O botão repete o verbo do título: “Apagar”, não “Confirmar”.</li><li>Para apagar ou anular o botão é <code>danger</code>: <code>{ danger: true }</code> em <code>confirmDialog()</code> ou na ação de <code>modal()</code>.</li><li>Mais de 6 campos pedem um ecrã próprio.</li></ul></article>
+
+<article class="ds" id="ListaVazia" data-group="Mensagens" data-height="110"><h3>Lista vazia</h3>
+<p>O que aparece quando ainda não há nada, ou o filtro não encontra nada.</p>
+<div class="demo"><div class="card"><div class="empty">Ainda não há avenças. Crie uma para cada cliente a quem fatura sempre o mesmo serviço. <a href="#ListaVazia">Criar uma avença</a></div></div></div>
+<ul class="ds-rules"><li>“Ainda não há…” quando nunca existiu; “Não há … com este filtro” quando é do filtro.</li><li>Indique o passo seguinte.</li></ul></article>
+
+<article class="ds" id="AEsperar" data-group="Mensagens" data-height="110"><h3>A carregar</h3>
+<p>Mostra que o programa está a trabalhar.</p>
+<div class="demo"><div class="loading">A carregar…</div><div class="login-card"><div class="spinner" role="status" aria-label="A instalar"></div><span>A instalar a atualização…</span></div></div>
+<ul class="ds-rules"><li>“A carregar…” para abrir um ecrã; a roda só para esperas longas, com o que está a acontecer.</li><li>Desative o botão enquanto grava. <code>modal()</code> já o faz.</li></ul></article>
+
+<article class="ds" id="Notificacoes" data-group="Mensagens" data-height="190"><h3>Notificações</h3>
+<p>Prazos e avisos guardados no sino, com três graus de urgência.</p>
+<div class="demo"><div class="card"><div class="notif-list page"><article class="notif unread sev-urgente"><span class="notif-dot"></span><div><a class="notif-title" href="#Notificacoes">Prazo do IVA ultrapassado</a><div class="notif-body">Falta entregar a declaração de novembro.</div><div class="notif-meta"><span class="badge bad">Urgente</span></div></div><div class="notif-acts"><button class="icon-btn" aria-label="Marcar como lida">✓</button></div></article>
+  <article class="notif read sev-info"><span class="notif-dot"></span><div><a class="notif-title" href="#Notificacoes">Cópia de segurança feita</a><div class="notif-body">Guardada neste computador.</div></div><div class="notif-acts"></div></article></div></div></div>
+<ul class="ds-rules"><li>A urgência vem também em texto, não só na cor do ponto.</li></ul></article>
+
+<h2 class="ds-group">Orientação</h2>
+
+<article class="ds" id="PainelAjuda" data-group="Orientação" data-height="210"><h3>Painel de ajuda</h3>
+<p>Abre com o “?” e explica o ecrã passo a passo.</p>
+<div class="demo"><section class="card help-panel" aria-label="Ajuda"><div class="help-head"><h2>Dívidas de clientes</h2><button class="icon-btn" aria-label="Fechar a ajuda">✕</button></div><p>As faturas que os clientes ainda não pagaram.</p><h3>Como fazer</h3><ol><li>Escolha o cliente.</li><li>Carregue em “Registar recebimento”.</li></ol></section></div>
+<ul class="ds-rules"><li>Texto em <code>help.js</code>: o que é, passos, termos.</li><li>A barra azul à esquerda é só da ajuda e das atualizações; não a use noutros cartões.</li></ul></article>
+
+<article class="ds" id="Passos" data-group="Orientação" data-height="130"><h3>Passos</h3>
+<p>Uma sequência curta que o utilizador vai cumprindo.</p>
+<div class="demo"><div class="card"><h2>Primeiros passos</h2><ol class="steps"><li class="done">✓ <a href="#Passos">Complete os dados da empresa</a></li><li><a href="#Passos">Registe os produtos e serviços que vende</a></li></ol></div></div>
+<ul class="ds-rules"><li>De 3 a 7 passos, cada um a começar por um verbo.</li><li>Feito: “✓” e risco, não só a cor.</li></ul></article>
+
+<article class="ds" id="Pesquisa" data-group="Orientação" data-height="210"><h3>Resultados da pesquisa</h3>
+<p>A pesquisa global (Ctrl K) mostra ecrãs, documentos e terceiros por grupos.</p>
+<div class="demo"><div class="card"><div class="gs-head">Clientes e fornecedores</div><div role="listbox" aria-label="Resultados"><div class="gs-opt" role="option" aria-selected="true"><span><mark>Hotel</mark> Atlântico SA</span><span class="gs-sub">NIF 251111111</span></div><div class="gs-opt" role="option" aria-selected="false"><span><mark>Hotel</mark> Praia Mar</span><span class="gs-sub">NIF 253333333</span></div></div></div></div>
+<ul class="ds-rules"><li>Um ecrã novo fica pesquisável ao entrar em <code>NAV</code>.</li></ul></article>
+
+</main></div>
+<script>
+  // tema, índice, código dos exemplos e amostras de cor (lidas do app.css)
+  const root = document.documentElement; const sel = document.getElementById('ds-theme');
+  const names = { bg: 'Fundo do ecrã', surface: 'Cartões e campos', 'surface-2': 'Cabeçalhos e totais', border: 'Linhas e contornos', text: 'Texto', muted: 'Texto secundário', primary: 'Ação e ligação', 'primary-soft': 'Fundo informativo', good: 'Concluído', 'good-soft': 'Fundo concluído', warn: 'Atenção', 'warn-soft': 'Fundo de atenção', bad: 'Erro e perigo', 'bad-soft': 'Fundo de erro', 'series-1': 'Gráfico: ano atual', 'series-2': 'Gráfico: ano anterior', 'series-3': 'Gráfico: linha', sidebar: 'Menu lateral' };
+  function theme(t) {
+    root.setAttribute('data-theme', t);
+    const cs = getComputedStyle(root);
+    document.getElementById('ds-colors').innerHTML = Object.entries(names).map(([k, v]) => `<div><i style="background:var(--${k})"></i><b>${v}</b><br><code>--${k}</code> <span class="muted">${cs.getPropertyValue('--' + k).trim()}</span></div>`).join('');
+  }
+  sel.value = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  sel.onchange = () => theme(sel.value); theme(sel.value);
+  let toc = '', group = '';
+  document.querySelectorAll('.ds').forEach((a) => {
+    if (a.dataset.group !== group) { group = a.dataset.group; toc += `<b>${group}</b>`; }
+    toc += `<a href="#${a.id}">${a.querySelector('h3').textContent}</a>`;
+    const d = document.createElement('details'); const s = document.createElement('summary'); const p = document.createElement('pre');
+    s.textContent = 'Ver código'; p.tabIndex = 0; p.textContent = a.querySelector('.demo').innerHTML.trim();
+    d.append(s, p); a.append(d);
+  });
+  document.getElementById('ds-toc').innerHTML = toc;
+  document.querySelectorAll('.demo a, .demo form').forEach((el) => el.addEventListener(el.tagName === 'A' ? 'click' : 'submit', (e) => e.preventDefault()));
+</script>
+</body></html>
