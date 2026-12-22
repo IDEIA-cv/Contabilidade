@@ -4,6 +4,8 @@ Software de contabilidade open-source para empresas de Cabo Verde, que funciona 
 
 Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se está a chegar ao projeto.
 
+> **Em destaque (v0.30):** a [importação do Vendus](31-importacao-vendus.md) traz a faturação pela API e compara os totais dos dois programas mês a mês. Para publicidade, use os [textos de divulgação](32-divulgacao-vendus.md).
+
 **Vai programar?** Comece pelo [guia de contribuição](../CONTRIBUTING.md): instalação para desenvolvimento, regras do projeto e onde estão os guias para acrescentar ações, ecrãs, migrações e módulos.
 
 | # | Documento | Para quem |
@@ -34,6 +36,7 @@ Esta pasta reúne toda a documentação técnica. Leia pela ordem abaixo se est�
 | 29 | [Empresas REMPE e organizada juntas](29-empresas-juntas.md) | Duas empresas de regimes diferentes abertas ao mesmo tempo: troca no seletor, separadores, vários utilizadores; o que se corrigiu (v0.27.1) |
 | 30 | [Área de Ajuda](30-ajuda.md) | Índice, pesquisa, glossário, guia em PDF e "Comunicar um problema"; onde estão os textos e como acrescentar um tema (v0.28) |
 | 31 | [Importação do Vendus](31-importacao-vendus.md) | Faturação do Vendus pela API (só leitura) e comparação dos totais mês a mês (v0.30) |
+| 32 | [Divulgação: vir do Vendus](32-divulgacao-vendus.md) | Argumentos, textos prontos, imagem e o que não se deve dizer na publicidade da importação do Vendus |
 | 28 | [DPR — Declaração Periódica de Rendimentos](28-dpr.md) | Exportação em XML da folha de rosto e do anexo de salários para o Porton di Nos Ilha; retenção autónoma por subsídio (v0.27) |
 | 13 | [Avaliação de qualidade](13-avaliacao-qualidade.md) | Notas por categoria (software e UI/UX) e próximos passos |
 | — | [Decisões de arquitetura (ADR)](adr/) | Porque se escolheu cada solução |

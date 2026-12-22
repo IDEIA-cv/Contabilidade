@@ -7,7 +7,7 @@ Ajuda é para quem tem pouco conhecimento técnico: encontrar a resposta sem sab
 
 | Parte | Endereço | O que faz |
 |---|---|---|
-| Índice | `#/ajuda` (sem empresa) ou `#/c/<empresa>/ajuda` | Pesquisa no topo, quatro atalhos (Primeiros passos, Glossário, Guia em PDF, Comunicar um problema) e os temas por área do programa, pela ordem do menu |
+| Índice | `#/ajuda` (sem empresa) ou `#/c/<empresa>/ajuda` | Pesquisa no topo, cinco atalhos (Primeiros passos, Usa o Vendus?, Glossário, Guia em PDF, Comunicar um problema) e os temas por área do programa, pela ordem do menu |
 | Tema | `…/ajuda/<chave>` (ex.: `ajuda/relatorios/balanco`) | O texto do "?" desse ecrã, "Ir para o ecrã", "Imprimir" e os outros temas da mesma área |
 | Glossário | `…/ajuda/glossario` | Todos os termos dos temas, de A a Z, com filtro e ligação ao tema de onde vêm |
 | Imprimir | `…/ajuda/imprimir` | Todos os temas numa página, uma área por folha, para imprimir ou guardar em PDF pelo browser |
@@ -21,7 +21,7 @@ depois dos dados da empresa.
 
 Tudo vem de `assets/js/help.js`, o mesmo ficheiro do botão "?" e do guia em PDF (`tools/guias/gerar.mjs`):
 
-- `HELP`: um tema por chave (`title`, `what`, `steps`, `terms`). As chaves dos ecrãs são as de `helpKey()`; os temas
+- `HELP`: um tema por chave (`title`, `what`, `steps`, `terms` e, se fizer falta, `img`: imagem e legenda, só na página do tema). As chaves dos ecrãs são as de `helpKey()`; os temas
   gerais (`comecar`, `ecra-de-trabalho`, `pesquisa`, `varias-empresas`, `copias`) não têm ecrã e só aparecem na Ajuda.
 - `HELP_INDEX`: as áreas e os temas do índice, cada um com o ecrã para onde "Ir para o ecrã" leva (caminho dentro da
   empresa, `#/…` para os que abrem sem empresa, ou `null`).

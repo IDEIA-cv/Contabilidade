@@ -174,8 +174,9 @@ O guia do utilizador (com uma captura de cada ecrã) e o guia técnico (a partir
 php tools/seed-demo.php /tmp/guia --aceitar-termos --pessoal
 IDEIA_DATA_DIR=/tmp/guia php -S 127.0.0.1:8766 &
 BASE=http://127.0.0.1:8766 OUT=/tmp/guia-capturas node tools/guias/capturas.mjs
+OUT=/tmp/guia-capturas node tools/guias/capturas-vendus.mjs   # importação do Vendus, com dados fictícios
 CAPTURAS=/tmp/guia-capturas OUT=/tmp/guias node tools/guias/gerar.mjs
 ```
 
-Precisa do Playwright e do pacote `marked` (só para gerar os guias). Os textos do guia do utilizador vêm da ajuda "?" de cada ecrã (`assets/js/help.js`), por isso mudar a ajuda atualiza também o guia. `LOGO=/caminho/logotipo.svg` troca o logotipo da IDEIA, Lda (por omissão `tools/guias/logo-ideia.svg`).
+Precisa do Playwright e do pacote `marked` (só para gerar os guias). Os textos do guia do utilizador vêm da ajuda "?" de cada ecrã (`assets/js/help.js`), por isso mudar a ajuda atualiza também o guia. `LOGO=/caminho/logotipo.svg` troca o logotipo (por omissão o oficial, `assets/img/logotipo.svg`).
 

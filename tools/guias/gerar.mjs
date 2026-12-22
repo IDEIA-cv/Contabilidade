@@ -15,7 +15,7 @@ const { marked } = require('marked');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CAPTURAS = process.env.CAPTURAS || '/tmp/guia-capturas';
 const OUT = process.env.OUT || '/tmp/guias';
-const LOGO = process.env.LOGO || join(ROOT, 'tools/guias/logo-ideia.svg');
+const LOGO = process.env.LOGO || join(ROOT, 'assets/img/logotipo.svg'); // logotipo oficial (marca escolhida a 14/12/2026)
 const VERSION = /IDEIA_VERSION', '([^']+)'/.exec(readFileSync(join(ROOT, 'src/bootstrap.php'), 'utf8'))[1];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const now = new Date();
@@ -141,6 +141,31 @@ const USER = [
     shot('ajuda', 'A ajuda "?" aberta no ecrã de Lançamentos.'),
     tip('Todas as tabelas têm exportação para Excel e quase todos os relatórios se imprimem ou guardam em PDF a partir do próprio browser.'),
   ] },
+  { id: 'arranque', title: 'Primeiros passos numa empresa nova', body: [
+    shot('arranque', 'Assistente de arranque de uma empresa nova no REMPE: seis passos, do registo à primeira fatura.'),
+    helpBlock('arranque'),
+    tip('O assistente abre sozinho numa empresa nova. "Fazer mais tarde" leva ao Painel, que mostra um botão para voltar a ele até o concluir.'),
+  ] },
+  { id: 'pesquisa', title: 'Pesquisa e várias empresas', subs: ['Pesquisar em todo o programa', 'Trabalhar com várias empresas', 'Empresas no REMPE e em contabilidade organizada'], body: [
+    shot('pesquisa', 'Pesquisa global (Ctrl+K, ou ⌘K no Mac): documentos, clientes, artigos, contas e ecrãs.'),
+    own('Pesquisar em todo o programa', 'O botão de pesquisa no topo (ou Ctrl+K no Windows, ⌘K no Mac) procura na empresa aberta: documentos de venda e de compra, clientes e fornecedores, artigos, trabalhadores, contas e também os ecrãs do programa.', [
+      'Prima Ctrl+K (⌘K no Mac) ou clique em "Pesquisar" no topo.',
+      'Escreva parte de um número de documento, de um nome, de um NIF ou de um ecrã (ex.: "balancete").',
+      'Escolha o resultado com as setas e Enter, ou com o rato. Esc fecha a pesquisa.',
+    ]),
+    own('Trabalhar com várias empresas', 'Cada empresa é um ficheiro próprio. Pode ter na mesma instalação empresas de regimes diferentes e mudar entre elas a qualquer momento.', [
+      'Use o seletor de empresa no topo para passar de uma empresa para outra; "Todas as empresas" volta à lista.',
+      'Cada empresa guarda o seu exercício, os seus parâmetros fiscais, as suas séries e os seus documentos. Ao mudar de empresa, os formulários mostram só as contas, os códigos de IVA e os clientes da empresa aberta.',
+      'Pode abrir duas empresas em dois separadores do browser ao mesmo tempo.',
+      'No modo servidor, os utilizadores e os perfis valem para todas as empresas da instalação: um colaborador sem acesso ao Pessoal fica sem ele em todas.',
+    ]),
+    shot('menu-rempe', 'Empresa no REMPE: o menu mostra o Apuramento do TEU, que não aparece numa empresa em contabilidade organizada.'),
+    own('Empresas no REMPE e em contabilidade organizada', 'O regime de cada empresa (com a data desde quando vale) decide o que o programa faz nessa empresa.', [], [
+      ['REMPE', 'Faturas sem IVA, com o motivo 20 (Tributo Especial Unificado); o IVA das compras vai para o gasto; salários sem INPS da entidade; Apuramento do TEU no menu.'],
+      ['Contabilidade organizada', 'Faturas com IVA, IVA das compras dedutível, INPS da entidade, Apuramento do IVA e estimativa do IRPC.'],
+      ['Mudança de regime', 'Em Empresa e cópias, com uma data: os documentos antes dessa data ficam como estavam, os seguintes seguem o regime novo.'],
+    ]),
+  ] },
   { id: 'painel', title: 'Painel', body: [shot('painel', 'Painel com os indicadores do ano, os gráficos e os prazos.'), helpBlock('painel')] },
   { id: 'vendas', title: 'Vendas', subs: ['Documentos de venda', 'Emitir um documento', 'Dívidas de clientes', 'Avenças', 'Artigos', 'Ficha do cliente'], body: [
     shot('vendas', 'Documentos de venda com filtros, totais e exportação.'), helpBlock('vendas'),
@@ -173,7 +198,7 @@ const USER = [
     shot('imobilizado', 'Imobilizado: bens e depreciações do exercício.'), helpBlock('imobilizado'),
     shot('socios', 'Sócios, capital e aplicação de resultados.'), helpBlock('socios'),
   ] },
-  { id: 'pessoal', title: 'Pessoal', subs: ['Trabalhadores e salários', 'Processamento do mês', 'Faltas e horas extra', 'Férias e 13.º mês', 'Mapa anual', 'Simulador de custo'], body: [
+  { id: 'pessoal', title: 'Pessoal', subs: ['Trabalhadores e salários', 'Processamento do mês', 'Faltas e horas extra', 'Férias e 13.º mês', 'Mapa anual', 'DPR (XML)', 'Simulador de custo'], body: [
     shot('pessoal', 'Trabalhadores, processamentos do ano e obrigações (salários, INPS, IRPS).'), helpBlock('pessoal'),
     shot('trabalhador', 'Ficha do trabalhador: dados, vencimento, abonos e modo de IRPS.'),
     shot('processamento', 'Processamento de um mês: ilíquido, descontos e líquido por trabalhador.'),
@@ -189,6 +214,18 @@ const USER = [
       'Indique o saldo inicial de quem já trabalhava antes de usar o programa.',
     ]),
     shot('mapa-anual', 'Mapa anual de remunerações, com a conferência com a contabilidade.'),
+    shot('dpr', 'DPR do mês: folha de rosto e anexo de salários, avisos e exportação em XML.'),
+    own('DPR em XML', 'Prepara a Declaração Periódica de Rendimentos do mês a partir do processamento lançado: a folha de rosto e o anexo de salários, em XML, para carregar no portal Porton di Nos Ilha.', [
+      'Lance primeiro o processamento de salários do mês.',
+      'Em Pessoal → DPR (XML), escolha o mês. O ecrã mostra uma linha por trabalhador (e uma por cada subsídio com retenção autónoma) e o total G1.',
+      'Corrija o que aparecer em "Antes de exportar": NIF da empresa ou de um trabalhador inválido (a ligação abre a ficha), repartição de finanças em falta.',
+      'Carregue em "Exportar": o programa valida os ficheiros e guarda-os no histórico. Carregue o ZIP no portal.',
+      'Se já entregou o mês e precisa de corrigir, exporte outra vez como substituição.',
+    ], [
+      ['Avisos de NIF', 'Um NIF com menos de 9 algarismos, que não comece por 1 a 5 ou repetido noutra ficha fica assinalado na ficha, na lista de trabalhadores e na DPR. Não impede de gravar a ficha; um NIF inválido impede de exportar a DPR até ser corrigido.'],
+      ['Retenção autónoma', 'Subsídio de Natal, prémio e subsídio de férias pagos no mesmo mês têm o IRPS calculado em separado, cada um pela sua fórmula, e linha própria na DPR.'],
+      ['REMPE', 'A DPR declara o IRPS e o INPS do trabalhador; o INPS da entidade está incluído no TEU.'],
+    ]),
     shot('simulador', 'Simulador: quanto custa contratar, a partir do líquido ou do ilíquido.'),
   ] },
   { id: 'relatorios', title: 'Relatórios, IVA e TEU', subs: ['Balancete', 'Extrato de conta', 'Balanço', 'Demonstração dos resultados', 'Apuramento do IVA'], body: [
@@ -197,8 +234,9 @@ const USER = [
     shot('balanco', 'Balanço com o ano anterior.'), helpBlock('relatorios/balanco'),
     shot('dr', 'Demonstração dos resultados por naturezas.'), helpBlock('relatorios/dr'),
     shot('iva', 'Apuramento do IVA do período.'), helpBlock('iva'),
+    shot('teu', 'Apuramento do TEU por trimestre numa empresa no REMPE.'),
     helpBlock('teu'),
-    tip('O apuramento do TEU só aparece no menu das empresas que estão ou estiveram no REMPE.'),
+    tip('O apuramento do TEU só aparece no menu das empresas que estão ou estiveram no REMPE. Numa empresa no REMPE, o Apuramento do IVA avisa que as vendas não levam IVA.'),
   ] },
   { id: 'estatisticas', title: 'Estatísticas', subs: ['Rácios', 'Vendas e artigos', 'Pessoal', 'Orçamento e previsão'], body: [
     helpBlock('estatisticas'),
@@ -214,8 +252,9 @@ const USER = [
     shot('orcamento', 'Orçamento contra o real.'),
     shot('previsao', 'Previsão do fecho do ano.'),
   ] },
-  { id: 'dados', title: 'Dados e configuração', subs: ['Importar e exportar', 'Exercícios e fecho', 'Fecho do mês', 'Prestação de contas', 'Códigos de IVA', 'Empresa e cópias', 'Histórico de atividade'], body: [
+  { id: 'dados', title: 'Dados e configuração', subs: ['Importar e exportar', 'Importar do Vendus', 'Exercícios e fecho', 'Fecho do mês', 'Prestação de contas', 'Códigos de IVA', 'Empresa e cópias', 'Histórico de atividade'], body: [
     shot('importar', 'Importar o histórico (SAF-T, Excel) e exportar o SAF-T CV.'), helpBlock('importar'),
+    shot('importar-vendus', 'Importar do Vendus: os totais dos dois programas, mês a mês (dados fictícios).'), helpBlock('importar/vendus'),
     shot('exercicios', 'Exercícios: bloquear períodos, fechar e abrir o seguinte.'), helpBlock('exercicios'),
     shot('fecho-mes', 'Fecho do mês: o que falta fazer em cada mês.'), helpBlock('fecho-mes'),
     shot('prestacao-contas', 'Prestação de contas: quem assina, textos, pacote e ata.'), helpBlock('prestacao-contas'),
@@ -233,6 +272,7 @@ const USER = [
     own('Enganei-me num lançamento validado. Como corrijo?', 'Um lançamento validado não se altera nem se apaga: abra-o e use "Estornar". O programa cria o lançamento inverso e pode fazer o certo a seguir. O histórico fica completo, como a lei exige.'),
     own('Emiti uma fatura errada.', 'Uma fatura emitida não se altera. Emita uma nota de crédito a partir dela (total ou parcial) e, se for o caso, uma fatura nova. Uma fatura ainda não comunicada à DNRE pode ser anulada.'),
     own('Como mudo de computador?', 'Em "Empresa e cópias" descarregue uma cópia (.ideia) e abra-a no outro computador em Empresas → "Abrir cópia". Também pode copiar a pasta inteira do programa.'),
+    own('Uso o Vendus. Tenho de escrever tudo outra vez?', 'Não. Em "Importar e exportar" → "Vendus" o programa copia os clientes, os artigos, as faturas, as notas de crédito e os recibos, e mostra mês a mês se os totais são iguais. Só lê do Vendus: não altera nada lá.'),
     own('Onde estão os meus dados?', 'Na pasta "dados" do programa, um ficheiro por empresa. Faça cópias regularmente para fora do computador; a cópia encriptada só abre com a palavra-passe que escolher.'),
     own('O programa precisa de internet?', 'Não. A internet só é usada para comunicar as faturas à e-Fatura, procurar atualizações e enviar relatórios de erro (se estiver ligado).'),
   ] },
@@ -255,6 +295,7 @@ const TECH = [
   ['Regras contabilísticas', ['docs/05-regras-contabilisticas.md']],
   ['API', ['docs/06-api.md']],
   ['Importação e exportação', ['docs/07-importacao-exportacao.md']],
+  ['Importação do Vendus', ['docs/31-importacao-vendus.md']],
   ['Estatísticas', ['docs/08-estatisticas.md']],
   ['Testes e qualidade', ['docs/09-testes.md']],
   ['Vendas', ['docs/12-vendas.md']],
@@ -267,7 +308,11 @@ const TECH = [
   ['Envio de erros', ['docs/19-envio-de-erros.md']],
   ['Servidor online', ['docs/21-servidor.md']],
   ['Atualizações e notificações', ['docs/22-atualizacoes-e-notificacoes.md']],
+  ['Código Comercial e das Sociedades', ['docs/25-codigo-comercial-sociedades.md']],
   ['REMPE', ['docs/26-rempe.md']],
+  ['DPR — Declaração Periódica de Rendimentos', ['docs/28-dpr.md']],
+  ['Empresas REMPE e organizada juntas', ['docs/29-empresas-juntas.md']],
+  ['Cenários do contabilista', ['docs/27-cenarios-contabilista.md']],
   ['Decisões de arquitetura (ADR)', readdirSync(join(ROOT, 'docs/adr')).filter((f) => f.endsWith('.md')).sort().map((f) => 'docs/adr/' + f)],
   ['Avaliação de qualidade', ['docs/13-avaliacao-qualidade.md']],
   ['Roadmap', ['docs/10-roadmap.md']],
@@ -284,6 +329,7 @@ function techGuide() {
       md = md.replace(/^# .*\n/, (m) => (files.length > 1 ? m.replace('# ', '## ') : ''));
       let out = marked.parse(md, { gfm: true });
       out = out.replace(/<h([2-4])>(.*?)<\/h\1>/g, (m, n, t) => `<h${n} id="${slug(t.replace(/<[^>]+>/g, ''))}">${t}</h${n}>`);
+      out = out.replace(/src="(?!https?:|data:)([^"]+)"/g, (m, img) => `src="${dataUri(join(ROOT, dirname(f), img))}"`);
       // ligações entre documentos: para o capítulo (ou a secção) dentro do PDF; o resto fica como texto
       out = out.replace(/href="([^"#]*?)(#[^"]*)?"/g, (m, file, anchor) => {
         if (/^https?:/.test(file)) return m;

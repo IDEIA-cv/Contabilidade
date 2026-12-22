@@ -39,6 +39,15 @@ try {
   await page.goto(`${BASE}/#/c/${id}/importar`);
   await page.click('text=Abrir importação do Vendus');
   await page.waitForSelector('#vd-form');
+  await page.click('text=Ver o guia');
+  await page.waitForSelector('.help-img img');
+  await page.locator('.help-img').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('.help-img img').naturalWidth > 0);
+  expect((await page.innerText('.help-topic')).includes('Ligar ao Vendus'), 'guia do Vendus dentro do programa, com imagem');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${OUT}vendus-00-guia.png`, fullPage: true });
+  await page.click('text=Ir para o ecrã');
+  await page.waitForSelector('#vd-form');
   await page.fill('#vd-key', 'chaveerrada999');
   await page.click('#vd-connect');
   await page.waitForSelector('#vd-out .alert.bad');

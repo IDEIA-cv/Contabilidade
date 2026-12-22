@@ -374,6 +374,8 @@ tr.warn-row td { background: var(--warn-soft); }
 .help-topic .help-what { font-size: 16px; line-height: 1.55; }
 .help-topic h2, .help-topic h4 { font-size: 15px; margin: 18px 0 8px; }
 .help-topic h3 { margin: 0 0 8px; }
+.help-img { margin: 18px 0; }
+.help-img img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
 .help-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .help-steps li { counter-increment: s; position: relative; padding-left: 34px; line-height: 1.5; }
 .help-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: var(--primary-ink);

@@ -32,6 +32,7 @@ function screenLink(key, state, label = 'Ir para o ecrã') {
 function topicBody(h) {
   return `<p class="help-what">${h.what}</p>
     ${h.steps.length ? `<h2>Como fazer</h2><ol class="help-steps">${h.steps.map((s) => `<li>${s}</li>`).join('')}</ol>` : ''}
+    ${h.img ? `<figure class="help-img"><img src="${h.img[0]}" alt="${esc(h.img[1])}" loading="lazy"><figcaption class="small muted">${esc(h.img[1])}</figcaption></figure>` : ''}
     ${h.terms.length ? `<h2>Termos</h2><dl class="help-terms">${h.terms.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>` : ''}`;
 }
 
@@ -52,6 +53,7 @@ async function renderIndex(view, query, state, unknown) {
     </div>
     <div class="help-quick">
       <a class="card help-tile" href="${href('comecar')}"><b>Primeiros passos</b><span>Abrir o programa, criar a empresa e começar a faturar.</span></a>
+      <a class="card help-tile" href="${href('importar/vendus')}"><b>Usa o Vendus?</b><span>Traga a faturação e confira os totais, mês a mês.</span></a>
       <a class="card help-tile" href="${href('glossario')}"><b>Glossário</b><span>Os termos da contabilidade explicados em linguagem corrente.</span></a>
       <a class="card help-tile" href="${href('contacto')}?parte=guia"><b>Guia em PDF</b><span>O guia do utilizador completo, com imagens, para ler ou imprimir.</span></a>
       <a class="card help-tile" href="${href('contacto')}"><b>Comunicar um problema</b><span>Contacto, versão instalada e envio de uma descrição do problema.</span></a>
