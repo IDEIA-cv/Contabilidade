@@ -83,7 +83,7 @@ export async function accessCard(box, onChange) {
         <label class="wide">Perfil<select name="role">${roles.map(([k, r]) => `<option value="${k}" ${(u?.role || 'colaborador') === k ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
         <p class="small muted wide" id="role-help"></p>
         <label class="check wide"><input type="checkbox" name="payroll" ${u?.payroll ? 'checked' : ''}> Acesso ao Pessoal (salários, NIF, IBAN, faltas e recibos dos trabalhadores)</label>
-        <p class="small muted wide" style="margin-top:-6px">O Código Laboral (arts. 45.º e 47.º) limita o uso dos dados dos trabalhadores à relação de trabalho. Dê este acesso só a quem processa os salários. O administrador tem sempre acesso.</p>
+        <p class="small muted wide m-0">O Código Laboral (arts. 45.º e 47.º) limita o uso dos dados dos trabalhadores à relação de trabalho. Dê este acesso só a quem processa os salários. O administrador tem sempre acesso.</p>
         <label>${u ? 'Nova palavra-passe (vazio = manter)' : 'Palavra-passe'}<input type="password" name="password" autocomplete="new-password" placeholder="pelo menos 8 caracteres"></label>
         ${u ? `<label class="check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}> Ativo (pode entrar)</label>` : ''}</div>`,
       actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async (el) => {
@@ -110,7 +110,7 @@ export async function accessCard(box, onChange) {
   box.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => userDialog(data.users.find((u) => u.username === b.dataset.edit)); });
   box.querySelectorAll('[data-del]').forEach((b) => {
     b.onclick = async () => {
-      if (!await confirmDialog('Apagar utilizador?', `O utilizador ${esc(b.dataset.del)} deixa de poder entrar. O que já fez continua no registo de auditoria.`, 'Apagar')) return;
+      if (!await confirmDialog('Apagar utilizador?', `O utilizador ${esc(b.dataset.del)} deixa de poder entrar. O que já fez continua no registo de auditoria.`, 'Apagar', { danger: true })) return;
       try { await api.post('auth.user_delete', { username: b.dataset.del }); toast('Utilizador apagado.'); onChange(); } catch (err) { toast(err, 'bad'); }
     };
   });

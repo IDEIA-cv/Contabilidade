@@ -193,7 +193,7 @@ function renderChrome(route = '') {
     };
   });
   if (state.info) {
-    right.innerHTML = `<label class="small muted" style="display:flex;align-items:center;gap:6px"><span class="year-label">Exercício</span>
+    right.innerHTML = `<label class="small muted inline"><span class="year-label">Exercício</span>
         <select id="year-select">${state.info.years.map((y) => `<option ${Number(y.year) === state.year ? 'selected' : ''}>${y.year}</option>`).join('')}</select></label>
         ${state.auth?.role === 'leitura' ? '<span class="badge warn" title="Pode consultar, imprimir e exportar, mas não alterar">Só leitura</span>' : ''}
         ${state.info.drafts ? `<a class="badge warn" href="#/${cpath('lancamentos?status=rascunho')}">${state.info.drafts} rascunho(s)</a>` : ''}`;

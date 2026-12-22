@@ -35,7 +35,7 @@ export function bindSelection(view, { key, action, filters, total }) {
     let params;
     if (sel.size) params = { ids: [...sel].join(',') };
     else {
-      if (!(await confirmDialog('Exportar documentos', `Exportar para um ZIP os ${total} documento(s) que cumprem os filtros atuais?`, 'Exportar'))) return;
+      if (!(await confirmDialog('Exportar documentos?', `São exportados para um ZIP os ${total} documento(s) que cumprem os filtros atuais.`, 'Exportar'))) return;
       params = { ...filters };
     }
     btn.disabled = true;

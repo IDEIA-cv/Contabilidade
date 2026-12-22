@@ -176,7 +176,7 @@ async function renderEditor({ view, query }, doc) {
     <div class="card"><div class="form" id="head">
       ${doc ? '' : `<label>Tipo de documento<select name="type">${['FC', 'FP'].map((t) => `<option value="${t}" ${t === type ? 'selected' : ''}>${T[t].name}</option>`).join('')}</select></label>`}
       <label class="cust-field">Fornecedor${info.party ? '' : ' (opcional)'}
-        <span style="display:flex;gap:6px"><input name="supplier" list="dl-sups" value="${esc(supLabel(cur))}" placeholder="Escreva o nome ou NIF" autocomplete="off" style="flex:1" ${type === 'NF' ? 'readonly' : ''}>
+        <span class="field-row"><input name="supplier" list="dl-sups" value="${esc(supLabel(cur))}" placeholder="Escreva o nome ou NIF" autocomplete="off" class="grow" ${type === 'NF' ? 'readonly' : ''}>
         ${type === 'NF' ? '' : '<button type="button" id="new-sup" title="Criar um fornecedor novo">+ Novo</button>'}</span>
         <span class="small" id="sup-hint"></span></label>
       <label>N.º do documento do fornecedor<input name="supplier_doc" value="${esc(d.supplier_doc || '')}" placeholder="Ex.: FT 2025/123"><span class="small muted">está impresso na fatura</span></label>
@@ -194,13 +194,13 @@ async function renderEditor({ view, query }, doc) {
       <div class="table-wrap"><table class="lines sales-lines">
         <thead><tr><th>Descrição</th><th style="width:26%">Conta</th><th class="num" style="width:80px">Qtd.</th><th class="num" style="width:120px">Valor s/ IVA</th><th class="num" style="width:70px">Desc. %</th><th style="width:110px">IVA</th><th class="num" style="width:120px">Total</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody id="lines"></tbody></table></div>
-      <div class="toolbar" style="justify-content:space-between;margin-top:8px">
+      <div class="toolbar justify-between mt-8">
         <button id="add-line">+ Acrescentar linha</button>
         <table class="sales-totals" aria-label="Totais"><tbody id="totals"></tbody></table>
       </div>
       <p class="small muted">Confira que o total é igual ao da fatura do fornecedor.</p>
     </div>
-    <div class="card"><label class="form" style="display:block">Observações<textarea name="notes" id="notes" rows="2" style="width:100%">${esc(d.notes || '')}</textarea></label></div>
+    <div class="card"><label class="block-label">Observações<textarea name="notes" id="notes" rows="2" style="width:100%">${esc(d.notes || '')}</textarea></label></div>
     <div class="toolbar no-print sticky-actions justify-end">
       ${doc ? '<button id="delete" class="danger">Apagar rascunho</button>' : ''}
       <button id="save">Guardar rascunho</button><button class="primary" id="register">Registar</button>
@@ -322,7 +322,7 @@ async function renderEditor({ view, query }, doc) {
     } catch (e) { toast(e, 'bad'); }
   };
   view.querySelector('#delete')?.addEventListener('click', async () => {
-    if (!await confirmDialog('Apagar rascunho?', 'O rascunho é apagado.', 'Apagar')) return;
+    if (!await confirmDialog('Apagar rascunho?', 'O rascunho é apagado.', 'Apagar', { danger: true })) return;
     await api.post('purchases.delete', { id: doc.id });
     toast('Rascunho apagado.');
     go(cpath('compras'));

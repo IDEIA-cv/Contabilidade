@@ -47,7 +47,7 @@ export async function render({ view }, year = Number(state.year) || new Date().g
       <div class="toolbar mt-8"><button id="new-h" data-admin>Novo feriado</button>${o.missing.length && o.holidays.length ? `<button data-fill data-admin>Acrescentar os sugeridos em falta (${o.missing.length})</button>` : ''}</div>
       <p class="small muted">Fonte da lista sugerida: ${esc(o.source)} "A empresa trabalha" muda só os dias de trabalho da empresa: as horas feitas nesse dia continuam a ter o acréscimo de feriado.</p></div>
     <div class="card"><h2>Dias de trabalho da empresa</h2>
-      <div class="form" id="ww"><fieldset class="wide"><legend>A empresa trabalha à</legend><div style="display:flex;flex-wrap:wrap;gap:4px 18px">${DAYS.map(([d, n]) => `<label class="check"><input type="checkbox" name="d${d}" ${o.weekdays.includes(d) ? 'checked' : ''}> ${n}</label>`).join('')}</div></fieldset>
+      <div class="form" id="ww"><fieldset class="wide"><legend>A empresa trabalha à</legend><div class="check-row">${DAYS.map(([d, n]) => `<label class="check"><input type="checkbox" name="d${d}" ${o.weekdays.includes(d) ? 'checked' : ''}> ${n}</label>`).join('')}</div></fieldset>
         <label>A partir de<input type="date" name="valid_from"><span class="small muted">vazio = desde sempre (corrige a regra atual)</span></label></div>
       <div class="toolbar"><button id="save-ww" data-admin>Guardar dias de trabalho</button></div>
       ${o.workweek_versions.length ? `<p class="small muted">Versões: ${o.workweek_versions.map((w) => `${w.valid_from ? 'desde ' + fmtDate(w.valid_from) : 'desde sempre'}: ${w.weekdays.split(',').map((d) => DAYS[Number(d) - 1][1].toLowerCase()).join(', ')}`).join(' · ')}.</p>` : '<p class="small muted">Por omissão, de segunda a sexta. Um dia de falta vale as horas semanais ÷ dias de trabalho da semana (44 h ÷ 5 = 8 h 48 min).</p>'}</div>
@@ -58,7 +58,7 @@ export async function render({ view }, year = Number(state.year) || new Date().g
   view.querySelector('#year').onchange = (e) => reload(Number(e.target.value));
   view.querySelectorAll('[data-fill]').forEach((b) => {
     b.onclick = async () => {
-      const ok = await confirmDialog('Preencher feriados', `São gravados ${o.missing.length} feriados nacionais sugeridos para ${year}: ${o.missing.map((s) => `${fmtDate(s.date)} ${s.name}${s.note ? ` (${s.note})` : ''}`).join('; ')}. Confirme a lista no diploma em vigor e acrescente os feriados municipais.`, 'Gravar');
+      const ok = await confirmDialog('Preencher feriados?', `São gravados ${o.missing.length} feriados nacionais sugeridos para ${year}: ${o.missing.map((s) => `${fmtDate(s.date)} ${s.name}${s.note ? ` (${s.note})` : ''}`).join('; ')}. Confirme a lista no diploma em vigor e acrescente os feriados municipais.`, 'Guardar');
       if (ok) done(await api.post('calendar.holidays_fill', { year }));
     };
   });

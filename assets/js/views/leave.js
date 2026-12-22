@@ -21,7 +21,7 @@ export async function render({ view }) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Férias e 13.º mês</h1><p class="muted">Saldo de férias de cada trabalhador em ${year}, o mapa das férias marcadas e o 13.º mês pela assiduidade. As férias marcam-se como uma ausência do tipo "Férias" e contam em dias de trabalho da empresa (sem descanso nem feriados).</p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><a class="btn" href="#/${cpath('pessoal/faltas')}">Faltas e horas extra</a>
-        <button id="adjust" data-edit>Acerto do saldo</button><button id="print" data-print>Imprimir</button><button class="primary" id="mark" data-new>Marcar férias</button></div></div>
+        <button id="adjust" data-edit>Acerto do saldo</button><button id="print" data-print>Imprimir / PDF</button><button class="primary" id="mark" data-new>Marcar férias</button></div></div>
     <p class="small muted">${d.params.days} dias úteis por ano (art. 52.º), no máximo ${d.params.max} acumulados (art. 56.º)${d.params.defaults ? ' — valores legais por omissão; pode alterá-los nos Parâmetros fiscais' : ''}. No ano de admissão: 7 dias se admitido no 1.º semestre, vencidos após 6 meses; nenhum se admitido no 2.º semestre (art. 53.º).</p>
     ${warnings.length ? `<div class="alert warn" id="leave-warn"><b>Avisos</b><br>${warnings.map((w) => `${esc(w.name)}: ${esc(w.text)}`).join('<br>')}</div>` : ''}
     <div class="card"><div class="card-head"><h2>Saldo de férias de ${year}</h2><button class="no-print" id="xlsx-bal">Excel</button></div><div class="table-wrap"><table id="balance">
@@ -101,7 +101,7 @@ export async function render({ view }) {
 
   view.querySelectorAll('[data-dadj]').forEach((b) => {
     b.onclick = async () => {
-      if (!(await confirmDialog('Apagar acerto', 'O acerto é apagado e o saldo volta a ser calculado.', 'Apagar'))) return;
+      if (!(await confirmDialog('Apagar acerto?', 'O acerto é apagado e o saldo volta a ser calculado.', 'Apagar', { danger: true }))) return;
       try { await api.post('payroll.leave_adjust_delete', { id: b.dataset.dadj }); toast('Acerto apagado.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
     };
   });

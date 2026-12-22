@@ -81,15 +81,15 @@ async function editor(r, frequencies, done) {
         <label class="wide">Observações no documento<input name="notes" value="${esc(d.notes ?? '')}" placeholder="Serviços de {periodo}"></label>
         <label class="check"><input type="checkbox" name="active" value="1" ${Number(d.active) ? 'checked' : ''}> Ativa (desmarque para suspender sem apagar)</label>
       </form>
-      <h3 style="margin:16px 0 4px">Linhas</h3>
+      <h3 class="sub-head">Linhas</h3>
       <div class="table-wrap"><table class="lines" id="rec-lines"><thead><tr><th>Artigo</th><th>Descrição</th><th class="num">Qtd.</th><th class="num">Preço s/ IVA</th><th>IVA</th><th class="num">Ret. %</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>${d.lines.map((l) => lineRow(l, activeItems)).join('')}</tbody></table></div>
       <button type="button" id="add-line" class="mt-6">+ Linha</button>
-      ${r?.history?.length ? `<h3 style="margin:16px 0 4px">Documentos gerados</h3><div class="table-wrap"><table><thead><tr><th>Documento</th><th>Data</th><th>Observações</th><th class="num">Total</th><th>Estado</th></tr></thead><tbody>
+      ${r?.history?.length ? `<h3 class="sub-head">Documentos gerados</h3><div class="table-wrap"><table><thead><tr><th>Documento</th><th>Data</th><th>Observações</th><th class="num">Total</th><th>Estado</th></tr></thead><tbody>
         ${r.history.map((h) => `<tr><td><a href="#/${cpath('vendas/' + h.id)}" data-close-link>${esc(h.doc_no || T[h.type].name + ' (rascunho)')}</a></td><td>${fmtDate(h.date)}</td><td class="small">${esc(h.notes || '')}</td><td class="num">${money(h.total_cents)}</td><td>${esc(h.status)}</td></tr>`).join('')}</tbody></table></div>` : ''}`,
     actions: [
       ...(r ? [{ label: 'Apagar', danger: true, onClick: async () => {
-        if (!(await confirmDialog('Apagar avença', `Apagar a avença "${esc(r.name)}"? Os documentos já gerados mantêm-se.`, 'Apagar'))) return false;
+        if (!(await confirmDialog('Apagar avença?', `A avença "${esc(r.name)}" é apagada. Os documentos já gerados mantêm-se.`, 'Apagar', { danger: true }))) return false;
         await api.post('recurring.delete', { id: r.id });
         toast('Avença apagada.', 'good');
         done();
@@ -145,7 +145,7 @@ function generateDialog(due, only, done) {
         <tbody>${list.map((r) => `<tr><td><input type="checkbox" name="g" value="${r.id}" checked aria-label="${esc(r.name)}"></td><td>${esc(r.name)}</td><td>${esc(r.customer)}</td><td class="num">${r.pending}</td><td class="num">${money(r.total_cents)}</td></tr>`).join('')}</tbody></table></div>
       <div class="form mt-12">
         <label>Data dos documentos<input type="date" name="date" value="${today()}" max="${today()}"></label>
-        <fieldset class="wide" style="border:0;padding:0;margin:0"><legend class="small muted">Depois de gerar</legend>
+        <fieldset class="wide plain"><legend class="small muted">Depois de gerar</legend>
           <label class="check"><input type="radio" name="mode" value="draft" checked> Deixar em rascunho para conferir e emitir depois (recomendado)</label>
           <label class="check"><input type="radio" name="mode" value="issue"> Emitir já${efatura ? ' e preparar a comunicação à e-Fatura' : ''}</label></fieldset>
       </div>
@@ -167,7 +167,7 @@ function generateDialog(due, only, done) {
 
 async function issueDrafts(n, done) {
   const efatura = META.efatura;
-  if (!(await confirmDialog('Emitir rascunhos das avenças', `Emitir os ${n} documento(s) em rascunho gerados pelas avenças? A emissão é definitiva: ficam numerados${efatura ? ', são comunicados à e-Fatura' : ''} e lançados na contabilidade.`, 'Emitir'))) return;
+  if (!(await confirmDialog('Emitir rascunhos das avenças?', `São emitidos ${n} documento(s) em rascunho gerados pelas avenças. A emissão é definitiva: ficam numerados${efatura ? ', são comunicados à e-Fatura' : ''} e lançados na contabilidade.`, 'Emitir'))) return;
   const res = await api.post('recurring.issue', {});
   resultDialog(res.issued.map((x) => ({ ...x, status: 'emitido' })), res.errors, 'emitidos');
   done();
@@ -178,7 +178,7 @@ function resultDialog(created, errors, verb) {
     title: created.length ? `${created.length} documento(s) ${verb}` : 'Nenhum documento criado',
     body: `${created.length ? `<div class="table-wrap"><table><thead><tr><th>Documento</th><th>Avença</th><th>Período</th><th class="num">Total</th></tr></thead><tbody>
         ${created.map((c) => `<tr><td><a href="#/${cpath('vendas/' + c.id)}" data-close-link>${esc(c.doc_no || 'Rascunho')}</a></td><td>${esc(c.name || '')}</td><td>${esc(c.period || '')}</td><td class="num">${money(c.total_cents)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      ${errors.length ? `<div class="alert bad mt-12"><b>A corrigir:</b><ul style="margin:4px 0 0">${errors.map((e) => `<li>${esc(e.name || '')}: ${esc(e.message)}</li>`).join('')}</ul></div>` : ''}
+      ${errors.length ? `<div class="alert bad mt-12"><b>A corrigir:</b><ul class="mt-4 mb-0">${errors.map((e) => `<li>${esc(e.name || '')}: ${esc(e.message)}</li>`).join('')}</ul></div>` : ''}
       ${created.some((c) => c.status === 'rascunho') ? `<p class="small muted">Os rascunhos estão em <a href="#/${cpath('vendas?status=rascunho')}" data-close-link>Vendas → rascunhos</a>. Confira-os e emita-os aqui (Emitir os rascunhos) ou um a um.</p>` : ''}`,
     actions: [{ label: 'Fechar', primary: true }],
   });

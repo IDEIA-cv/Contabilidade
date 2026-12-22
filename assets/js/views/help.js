@@ -122,7 +122,7 @@ function renderTopic(view, key, state) {
   const others = g ? g.topics.filter(([k]) => k !== key) : [];
   view.innerHTML = `<div class="page-head"><div>${backLink()}<h1>${esc(h.title)}</h1>
       ${g ? `<p class="muted">${esc(g.label)}</p>` : ''}</div>
-      <div class="toolbar no-print">${screenLink(key, state)}<button type="button" data-print>Imprimir</button></div></div>
+      <div class="toolbar no-print">${screenLink(key, state)}<button type="button" data-print>Imprimir / PDF</button></div></div>
     <article class="card help-topic">${topicBody(h)}</article>
     ${others.length ? `<nav class="card help-related no-print" aria-labelledby="help-rel"><h2 id="help-rel">Outros temas de ${esc(g.label)}</h2>
       <ul>${others.map(([k]) => `<li><a href="${href(k)}">${esc(HELP[k].title)}</a></li>`).join('')}</ul></nav>` : ''}`;
@@ -136,7 +136,7 @@ function renderGlossary(view) {
   const letters = [...new Set(all.map((x) => letter(x.term)))];
   view.innerHTML = `<div class="page-head"><div>${backLink()}<h1>Glossário</h1>
       <p class="muted">${all.length} termos usados no programa, explicados em linguagem corrente. Cada um leva ao tema onde aparece.</p></div>
-      <div class="toolbar no-print"><button type="button" data-print>Imprimir</button></div></div>
+      <div class="toolbar no-print"><button type="button" data-print>Imprimir / PDF</button></div></div>
     <div class="card help-search no-print"><label for="gl-q" class="help-search-label">Procurar um termo</label>
       <input id="gl-q" type="search" autocomplete="off" placeholder="Ex.: débito, retenção, REMPE"><p class="small muted" id="gl-status" role="status" aria-live="polite"></p>
       <nav class="help-letters" aria-label="Letras">${letters.map((l) => `<a href="#gl-${l}" data-letter="${l}">${l}</a>`).join('')}</nav></div>
@@ -162,7 +162,7 @@ function renderPrint(view) {
   setCrumbs('Ajuda', 'Imprimir');
   view.innerHTML = `<div class="page-head"><div>${backLink()}<h1>Ajuda do IDEIA Contabilidade</h1>
       <p class="muted">Todos os temas, pela ordem do menu. Use "Imprimir" e escolha "Guardar como PDF" para ter uma cópia em ficheiro.</p></div>
-      <div class="toolbar no-print"><button type="button" class="primary ro-ok" data-print>Imprimir</button></div></div>
+      <div class="toolbar no-print"><button type="button" class="primary ro-ok" data-print>Imprimir / PDF</button></div></div>
     ${HELP_INDEX.map((g) => `<section class="help-print-group"><h2 class="help-print-area">${esc(g.label)}</h2>
       ${g.topics.map(([k]) => `<article class="card help-topic"><h3>${esc(HELP[k].title)}</h3>${topicBody(HELP[k]).replace(/<h2>/g, '<h4>').replace(/<\/h2>/g, '</h4>')}</article>`).join('')}</section>`).join('')}`;
 }

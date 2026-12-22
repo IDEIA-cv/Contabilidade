@@ -106,7 +106,7 @@ export const api = {
 async function confirmOutdated(err) {
   if (!err.outdated) throw err;
   const { confirmDialog } = await import('./util.js');
-  const ok = await confirmDialog('Versão desatualizada', `${err.message.replace(/[<>&]/g, '')}<br><br><a href="#/atualizacoes">Ver a atualização</a>`, 'Continuar mesmo assim');
+  const ok = await confirmDialog('Continuar com a versão desatualizada?', `${err.message.replace(/[<>&]/g, '')}<br><br><a href="#/atualizacoes">Ver a atualização</a>`, 'Continuar mesmo assim');
   if (!ok) { err.cancelled = true; err.message = 'Operação cancelada: atualize o programa primeiro.'; throw err; }
 }
 

@@ -57,7 +57,7 @@ await page.locator('#fiscal-rules').scrollIntoViewIfNeeded();
 await shot('historico');
 // apagar a regra nova devolve o período à antiga
 await page.click('#fiscal-rules tbody tr:has-text("01/01/2026") [data-del]');
-await page.click('.modal footer button.primary');
+await page.click('.modal footer button.danger');
 await page.waitForFunction(() => document.querySelectorAll('#fiscal-rules tbody tr').length && ![...document.querySelectorAll('#fiscal-rules tbody tr')].some((tr) => tr.innerText.includes('01/01/2026')));
 check((await api('fiscal.params', { date: '2026-06-01' })).inps_employee_bp?.value === 850, 'apagar: a regra anterior volta a valer');
 

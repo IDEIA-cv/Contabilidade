@@ -116,13 +116,13 @@ export async function render({ view }) {
   view.querySelectorAll('[data-abs]').forEach((b) => { b.onclick = () => absForm(d.absences.find((x) => String(x.id) === b.dataset.abs)); });
   view.querySelectorAll('[data-ot]').forEach((b) => { b.onclick = () => otForm(d.overtime.find((x) => String(x.id) === b.dataset.ot)); });
   const del = (what, id, label) => async () => {
-    if (!(await confirmDialog(`Apagar ${label}`, 'O registo é apagado e o processamento em rascunho do mês é atualizado.', 'Apagar'))) return;
+    if (!(await confirmDialog(`Apagar ${label}?`, 'O registo é apagado e o processamento em rascunho do mês é atualizado.', 'Apagar', { danger: true }))) return;
     try { await api.post(what, { id }); toast('Registo apagado.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   };
   view.querySelectorAll('[data-swap]').forEach((b) => {
     b.onclick = async () => {
       const on = b.dataset.on === '1';
-      if (on && !(await confirmDialog('Trocar por férias', 'A pedido do trabalhador, esta falta deixa de descontar na retribuição e os dias saem do saldo de férias do ano (no máximo 1/3 das férias, art. 191.º). Peça o pedido por escrito.', 'Trocar'))) return;
+      if (on && !(await confirmDialog('Trocar por férias?', 'A pedido do trabalhador, esta falta deixa de descontar na retribuição e os dias saem do saldo de férias do ano (no máximo 1/3 das férias, art. 191.º). Peça o pedido por escrito.', 'Trocar'))) return;
       try {
         const r = await api.post('payroll.absence_swap', { id: b.dataset.swap, swap: on ? 1 : 0 });
         saved(r, on ? `Falta trocada por férias (saldo: ${r.balance.end} dias)` : 'Troca desfeita');

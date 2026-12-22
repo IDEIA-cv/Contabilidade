@@ -42,7 +42,7 @@ export async function render(ctx) {
         <div id="saft-check" class="mt-8"></div>
         <p class="small muted">As faturas, faturas-recibo, talões, notas e guias são comunicadas à e-Fatura e não entram no SAF-T. Sem código postal em Cabo Verde, o campo obrigatório do XSD leva 0000-000.</p></div>
       <div class="card"><h2>Histórico de importações</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Histórico de importações"><table><thead><tr><th>Data</th><th>Origem</th><th>Ficheiro</th><th>Resumo</th></tr></thead><tbody>
-        ${logs.map((l) => `<tr><td>${esc(l.ts)}</td><td>${esc(l.source)}</td><td style="overflow-wrap:anywhere">${esc(l.filename || '')}</td><td class="small">${esc(l.summary || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sem importações.</td></tr>'}</tbody></table></div></div>
+        ${logs.map((l) => `<tr><td>${esc(l.ts)}</td><td>${esc(l.source)}</td><td class="wrap-any">${esc(l.filename || '')}</td><td class="small">${esc(l.summary || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sem importações.</td></tr>'}</tbody></table></div></div>
     </div>`;
 
   // ---------------- SAF-T
@@ -64,7 +64,7 @@ export async function render(ctx) {
         ${p.warnings.map((w) => `<div class="alert warn small">${esc(w)}</div>`).join('')}
         ${p.conflicts.length ? `<h3 class="mt-12">Contas a mapear</h3><p class="muted small">Estas contas têm subcontas no plano atual. Indique a conta de movimento de destino.</p>
           ${p.conflicts.map((c) => `<div class="form"><label>${esc(c.code)} ${esc(c.name)}<input class="mono" data-map="${esc(c.code)}" placeholder="ex.: ${esc(c.code)}8"></label></div>`).join('')}` : ''}
-        ${p.opening_total ? `<label style="display:flex;gap:8px;margin-top:12px"><input type="checkbox" id="saft-opening" ${p.suggest_opening ? 'checked' : ''}> Criar lançamento de abertura a partir dos saldos iniciais das contas</label>` : ''}
+        ${p.opening_total ? `<label class="inline mt-12"><input type="checkbox" id="saft-opening" ${p.suggest_opening ? 'checked' : ''}> Criar lançamento de abertura a partir dos saldos iniciais das contas</label>` : ''}
         <div class="toolbar mt-12"><button class="primary" id="saft-commit" data-admin ${p.can_import ? '' : 'disabled'}>Importar ${p.transactions} lançamentos</button></div>`;
       const btn = saftOut.querySelector('#saft-commit');
       btn.onclick = async () => {

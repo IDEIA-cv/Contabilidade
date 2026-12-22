@@ -236,7 +236,7 @@ async function renderEditor({ view, query }, doc) {
     <div class="card"><div class="form" id="head">
       <label>Tipo de documento<select name="type" ${doc ? 'disabled' : ''}>${[...new Set([...CREATABLE, type])].map((t) => `<option value="${t}" ${t === type ? 'selected' : ''}>${T[t].name}</option>`).join('')}</select></label>
       <label class="cust-field">Cliente${paidNow ? ' (opcional)' : ''}
-        <span style="display:flex;gap:6px"><input name="customer" list="dl-custs" value="${esc(custLabel(curCust))}" placeholder="Escreva o nome ou NIF" autocomplete="off" class="grow">
+        <span class="field-row"><input name="customer" list="dl-custs" value="${esc(custLabel(curCust))}" placeholder="Escreva o nome ou NIF" autocomplete="off" class="grow">
         <button type="button" id="new-cust" title="Criar um cliente novo">+ Novo</button></span>
         <span class="small" id="cust-hint"></span></label>
       ${paidNow ? `<label>Nome do cliente (sem ficha)<input name="customer_name" value="${esc(d.customer_name || '')}" placeholder="${type === 'TV' ? 'Consumidor final' : ''}"></label>
@@ -259,12 +259,12 @@ async function renderEditor({ view, query }, doc) {
       <div class="table-wrap"><table class="lines sales-lines">
         <thead><tr><th style="width:24%">Artigo</th><th>Descrição</th><th class="num" style="width:80px">Qtd.</th><th class="num" style="width:120px">Preço s/ IVA</th><th class="num" style="width:70px">Desc. %</th><th style="width:110px">IVA</th><th class="num" style="width:120px">Total</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody id="lines"></tbody></table></div>
-      <div class="toolbar" style="justify-content:space-between;margin-top:8px">
+      <div class="toolbar justify-between mt-8">
         <span class="toolbar"><button id="add-line">+ Acrescentar linha</button>${['FT', 'FR', 'TV'].includes(type) ? '<button id="add-advance">Deduzir adiantamento</button>' : ''}<a href="#/${cpath('artigos')}" class="small">Gerir artigos</a></span>
         <table class="sales-totals" aria-label="Totais"><tbody id="totals"></tbody></table>
       </div>
     </div>
-    <div class="card"><label class="form" style="display:block">Observações (aparecem no documento)<textarea name="notes" id="notes" rows="3" style="width:100%">${esc(d.notes || '')}</textarea></label></div>
+    <div class="card"><label class="block-label">Observações (aparecem no documento)<textarea name="notes" id="notes" rows="3" style="width:100%">${esc(d.notes || '')}</textarea></label></div>
     <div class="toolbar no-print sticky-actions justify-end">
       ${doc ? '<button id="delete" class="danger">Apagar rascunho</button><button id="preview">Pré-visualizar</button>' : ''}
       <button id="save">Guardar rascunho</button><button class="primary" id="issue">Emitir ${esc(info.name.toLowerCase())}</button>
@@ -444,7 +444,7 @@ async function renderEditor({ view, query }, doc) {
   };
   view.querySelector('#preview')?.addEventListener('click', async () => { try { await save(false); openPrint(doc.id); } catch (e) { toast(e, 'bad'); } });
   view.querySelector('#delete')?.addEventListener('click', async () => {
-    if (!await confirmDialog('Apagar rascunho?', 'O rascunho é apagado. Não fica registo na numeração.', 'Apagar')) return;
+    if (!await confirmDialog('Apagar rascunho?', 'O rascunho é apagado. Não fica registo na numeração.', 'Apagar', { danger: true })) return;
     await api.post('sales.delete', { id: doc.id });
     toast('Rascunho apagado.');
     go(cpath('vendas'));
@@ -461,7 +461,7 @@ function pickDoc({ title, intro, base, exclude = [], empty = 'Nenhum documento e
     title, wide: true,
     body: `<p class="small muted">${intro}</p>
       <div class="form"><label class="wide">Pesquisar<input id="pick-q" placeholder="N.º do documento, cliente ou NIF" autocomplete="off"></label></div>
-      <div class="table-wrap" style="margin-top:10px;max-height:50vh;overflow:auto" tabindex="0" role="region" aria-label="Documentos"><table><thead><tr><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="pick-rows"><tr><td colspan="5" class="loading">A carregar…</td></tr></tbody></table></div>`,
+      <div class="table-wrap scroll-box mt-10" tabindex="0" role="region" aria-label="Documentos"><table><thead><tr><th>Documento</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="pick-rows"><tr><td colspan="5" class="loading">A carregar…</td></tr></tbody></table></div>`,
     actions: [{ label: 'Cancelar' }],
   });
   const rows = m.el.querySelector('#pick-rows');
@@ -793,7 +793,7 @@ async function renderItems({ view, query }) {
     const m = modal({
       title: isNew ? 'Novo artigo' : `Editar ${r.code}`,
       body: `<div class="form">
-        <label>Tipo de artigo<span style="display:flex;gap:6px"><select name="family_id" class="grow">${famOpts(r.family_id)}</select><button type="button" id="new-fam" title="Criar um tipo de artigo novo">+ Novo</button></span></label>
+        <label>Tipo de artigo<span class="field-row"><select name="family_id" class="grow">${famOpts(r.family_id)}</select><button type="button" id="new-fam" title="Criar um tipo de artigo novo">+ Novo</button></span></label>
         <label>Produto ou serviço<select name="kind"><option value="P" ${r.kind !== 'S' ? 'selected' : ''}>Produto</option><option value="S" ${r.kind === 'S' ? 'selected' : ''}>Serviço</option></select></label>
         <label>Código<input name="code" class="mono" value="${esc(r.code || '')}" placeholder="automático"></label>
         <label class="wide">Descrição<input name="name" value="${esc(r.name || '')}"></label>
@@ -900,7 +900,7 @@ async function renderDebtors({ view, query }) {
         <td class="num"><b>${money(x.open)}</b></td>
         <td>${x.reminder ? `<span class="badge ${x.reminder.level >= 3 ? 'bad' : x.reminder.level === 2 ? 'warn' : ''}" title="${x.reminder.count} lembrete(s) enviado(s)">${fmtDate(x.reminder.date)}</span>` : (x.overdue && x.third_party ? '<span class="muted small">nunca</span>' : '')}</td>
         <td class="no-print nowrap">${x.third_party && x.overdue ? `<button data-pay data-remind="${x.third_party}">Lembrete</button> ` : ''}${x.third_party ? `<a class="btn" href="#/${cpath('cliente/' + x.third_party)}">Ver faturas</a>` : ''}</td></tr>`).join('')
-        || '<tr><td colspan="10" class="empty">Não há dívidas de clientes. 👍</td></tr>'}</tbody>
+        || '<tr><td colspan="10" class="empty">Não há dívidas de clientes.</td></tr>'}</tbody>
       ${r.rows.length ? `<tfoot><tr class="total"><td>Total</td><td></td>${BUCKETS.map(([k]) => `<td class="num">${money(t[k])}</td>`).join('')}<td class="num">${money(t.open)}</td><td></td><td class="no-print"></td></tr></tfoot>` : ''}
     </table></div></div>`;
   const form = view.querySelector('#filters');
@@ -930,8 +930,8 @@ export async function reminderDialog(party, level, done) {
     toast(channel === 'carta' ? 'Carta registada como enviada.' : 'Lembrete registado.', 'good');
     done?.();
   };
-  const intro = `<div class="card" style="margin:0 0 12px;padding:10px 12px">
-      <div class="toolbar" style="justify-content:space-between;align-items:center">
+  const intro = `<div class="card slim">
+      <div class="toolbar justify-between items-center">
         <div><b>${esc(p.party.name)}</b> · ${p.docs.length} fatura(s) vencida(s) · <b class="neg">${money(p.total_cents)}</b></div>
         <label class="small">Tom <select id="rm-level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${Number(k) === p.level ? 'selected' : ''}>${k}. ${v}</option>`).join('')}</select></label></div>
       <div class="small muted mt-4">${p.docs.map((d) => `${esc(d.doc_no)} (${d.days_overdue} dias, ${money(d.open_cents)})`).join(' · ')}</div>
@@ -1093,7 +1093,7 @@ async function familiesDialog(vats, onChange) {
     el.querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = async () => {
         const f = fams.find((x) => String(x.id) === b.dataset.del);
-        if (!await confirmDialog(`Apagar o tipo ${esc(f.name)}?`, Number(f.items) ? `Os ${f.items} artigo(s) deste tipo ficam sem tipo. Os artigos não são apagados.` : 'Este tipo não tem artigos.', 'Apagar')) return;
+        if (!await confirmDialog(`Apagar o tipo ${esc(f.name)}?`, Number(f.items) ? `Os ${f.items} artigo(s) deste tipo ficam sem tipo. Os artigos não são apagados.` : 'Este tipo não tem artigos.', 'Apagar', { danger: true })) return;
         await api.post('items.family_delete', { id: f.id });
         fams = await api.get('items.families'); draw();
       };

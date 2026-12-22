@@ -110,7 +110,7 @@
   <label>Até<select><option>Dezembro</option></select></label>
   <label>Pesquisar<input type="search" placeholder="N.º, cliente ou NIF"></label>
   <label class="check"><input type="checkbox"> Só vencidas</label>
-  <span class="spacer"></span><button>Excel</button><button>Imprimir</button>
+  <span class="spacer"></span><button>Excel</button><button>Imprimir / PDF</button>
 </div></div>
 <ul class="ds-rules"><li>Os filtros aplicam-se ao mudar, sem botão “Filtrar”.</li><li>Os filtros à esquerda, exportar e imprimir à direita.</li><li><code>no-print</code> para não saírem no papel.</li></ul></article>
 
@@ -299,7 +299,7 @@
 <script>
   // tema, índice, código dos exemplos e amostras de cor (lidas do app.css)
   const root = document.documentElement; const sel = document.getElementById('ds-theme');
-  const names = { bg: 'Fundo do ecrã', surface: 'Cartões e campos', 'surface-2': 'Cabeçalhos e totais', border: 'Linhas e contornos', text: 'Texto', muted: 'Texto secundário', primary: 'Ação e ligação', 'primary-soft': 'Fundo informativo', good: 'Concluído', 'good-soft': 'Fundo concluído', warn: 'Atenção', 'warn-soft': 'Fundo de atenção', bad: 'Erro e perigo', 'bad-soft': 'Fundo de erro', 'series-1': 'Gráfico: ano atual', 'series-2': 'Gráfico: ano anterior', 'series-3': 'Gráfico: linha', sidebar: 'Menu lateral' };
+  const names = { bg: 'Fundo do ecrã', surface: 'Cartões e campos', 'surface-2': 'Cabeçalhos e totais', border: 'Linhas e contornos', 'field-border': 'Contorno dos campos', text: 'Texto', muted: 'Texto secundário', primary: 'Ação e ligação', 'primary-soft': 'Fundo informativo', good: 'Concluído', 'good-soft': 'Fundo concluído', warn: 'Atenção', 'warn-soft': 'Fundo de atenção', bad: 'Erro e perigo', 'bad-soft': 'Fundo de erro', 'series-1': 'Gráfico: ano atual', 'series-2': 'Gráfico: ano anterior', 'series-3': 'Gráfico: linha', sidebar: 'Menu lateral' };
   function theme(t) {
     root.setAttribute('data-theme', t);
     const cs = getComputedStyle(root);

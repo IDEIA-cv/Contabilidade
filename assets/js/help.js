@@ -344,7 +344,7 @@ export const HELP = {
     steps: [
       'Escolha o separador no topo. Os valores são do exercício escolhido no seletor do topo.',
       'Em Orçamento, carregue em "Orçamentar conta" para definir os valores por mês e comparar com o real.',
-      'O Relatório de gestão junta o essencial numa página: "Imprimir / guardar em PDF".',
+      'O Relatório de gestão junta o essencial numa página: "Imprimir / PDF".',
     ],
     terms: [
       ['Liquidez geral', 'Ativo corrente ÷ passivo corrente. Acima de 1 a empresa tem com que pagar as dívidas de curto prazo.'],

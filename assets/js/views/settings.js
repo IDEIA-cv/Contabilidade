@@ -67,7 +67,7 @@ async function years({ view }) {
     actions: [{ label: 'Cancelar' }, { label: 'Bloquear', primary: true, onClick: async (el) => { await api.post('years.lock', { year: b.dataset.lock, ...formData(el) }); toast('Período bloqueado.', 'good'); await rerender(); } }],
   }));
   act('[data-close]', async (b) => {
-    if (!(await confirmDialog(`Fechar o exercício ${b.dataset.close}`, 'São criados os lançamentos de apuramento e o exercício fica fechado. Esta operação não se desfaz. Faça antes uma cópia de segurança.', 'Fechar exercício'))) return;
+    if (!(await confirmDialog(`Fechar o exercício ${b.dataset.close}?`, 'São criados os lançamentos de apuramento e o exercício fica fechado. Esta operação não se desfaz. Faça antes uma cópia de segurança.', 'Fechar exercício'))) return;
     await api.post('years.close', { year: b.dataset.close });
     toast('Exercício fechado.', 'good');
     await rerender();
@@ -123,7 +123,7 @@ function integrityCard(el, integ, reload) {
       <ol class="small"><li>Descarregue o relatório técnico e envie-o à IDEIA (produtor do programa).</li><li>A IDEIA analisa e responde com o relato técnico.</li><li>Registe aqui a referência e as conclusões do relato (e o ficheiro, se o tiver).</li></ol>
       <div class="toolbar"><button class="primary ro-ok" id="integ-report" data-admin>Descarregar relatório técnico</button>
         ${inc.report_at ? `<span class="small muted">Último relatório: ${fmtDate(inc.report_at.slice(0, 10))} ${esc(inc.report_at.slice(11, 16))}</span>` : ''}</div>
-      <div class="form" id="integ-form" style="margin-top:12px" data-admin>
+      <div class="form mt-12" id="integ-form" data-admin>
         <label>Referência do relato técnico<input name="producer_ref" placeholder="Ex.: RT-2026-014"></label>
         <label class="wide">Conclusões do relato<textarea name="producer_text" rows="3" placeholder="O que aconteceu e o que foi feito"></textarea></label>
         <label class="wide">Ficheiro do relato (opcional)<input type="file" name="file" id="integ-file" accept=".pdf,.txt,.json,.zip,.png,.jpg"></label>
@@ -176,7 +176,7 @@ async function company({ view, query = {} }) {
         <label>Email<input name="email" type="email" value="${esc(info.email || '')}"></label>
         <label class="wide">IBAN / NIB (aparece nas faturas)<input name="bank" value="${esc(info.bank || '')}"></label>
         <label class="wide">Rodapé dos documentos de venda<input name="sales_footer" value="${esc(info.sales_footer || '')}" placeholder="Ex.: horário, condições de venda, site"><span class="small muted">Texto livre. Os dados legais (capital, matrícula, conservatória) saem sozinhos, a partir de "Dados legais" abaixo.</span></label>
-        <h3 class="wide" style="margin:8px 0 0">Dados legais <span class="small muted">obrigatórios em faturas, cartas, recibos e emails</span></h3>
+        <h3 class="wide mt-8 mb-0">Dados legais <span class="small muted">obrigatórios em faturas, cartas, recibos e emails</span></h3>
         ${legalFields(info)}
         ${[['cash_account_default', 'Conta de caixa por omissão (numerário)', info.cash_defaults?.cash], ['bank_account_default', 'Conta bancária por omissão (transferências, cartões, cheques)', info.cash_defaults?.bank]].map(([n, l, v]) => {
           const ok = (info.cash_accounts || []).some((a) => a.code === v);
@@ -184,7 +184,7 @@ async function company({ view, query = {} }) {
         }).join('')}</div>
         <div class="toolbar mt-12"><button class="primary" id="save" data-admin>Guardar</button></div>
         <h3 class="mt-16">Logótipo nas faturas</h3>
-        <div class="toolbar">${info.logo ? `<img src="${esc(info.logo)}" alt="Logótipo atual" style="max-height:48px;max-width:160px;border:1px solid var(--border);border-radius:6px;padding:4px;background:#fff">` : '<span class="muted small">Sem logótipo.</span>'}
+        <div class="toolbar">${info.logo ? `<img src="${esc(info.logo)}" alt="Logótipo atual" class="logo-preview">` : '<span class="muted small">Sem logótipo.</span>'}
           <label class="btn">Escolher imagem<input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden></label>
           ${info.logo ? '<button id="logo-rm" data-admin>Retirar</button>' : ''}<span class="muted small">PNG ou JPG, até 300 KB</span></div></div>
       <div class="card"><h2>Parâmetros fiscais</h2>
@@ -273,8 +273,8 @@ export async function externalBackupCard(box) {
       A cópia automática diária de cada empresa passa a ir também para lá (ficam as últimas 14).</p>
     <div class="alert ${lvl}">Última cópia fora deste computador: <b>${when}</b>.${st.level === 'alerta' || st.level === 'nunca' ? ' Faça uma agora: as cópias são da sua responsabilidade.' : ''}</div>
     ${st.server ? '<p class="small muted">Nesta instalação em servidor, a pasta indicada é do servidor (por exemplo, um segundo disco ou uma pasta sincronizada com outro local).</p>' : ''}
-    <form class="toolbar" id="ext-form" style="margin-top:8px">
-      <label style="flex:1;min-width:260px">Pasta para as cópias <input id="ext-dir" class="mono" value="${esc(st.dir || '')}" placeholder="Ex.: D:\\Cópias IDEIA ou /Volumes/PEN/IDEIA" data-admin></label>
+    <form class="toolbar mt-8" id="ext-form">
+      <label class="grow" style="min-width:260px">Pasta para as cópias <input id="ext-dir" class="mono" value="${esc(st.dir || '')}" placeholder="Ex.: D:\\Cópias IDEIA ou /Volumes/PEN/IDEIA" data-admin></label>
       <button type="submit" data-admin>Guardar pasta</button>
       ${st.configured ? '<button type="button" id="ext-remove" data-admin>Deixar de usar</button>' : ''}
     </form>
@@ -314,7 +314,7 @@ async function inventoryCard(box, fy, date = '') {
         <td class="num">${money(k.cost_ytd)}</td></tr>`).join('')}</tbody></table></div>
       ${open ? `<div class="toolbar mt-10"><button class="primary" id="inv-post" data-admin>Lançar apuramento</button><span class="small muted">Indique o valor contado de cada natureza (vazio = nada em armazém). Lançamento validado no diário de operações diversas, com a data da contagem.</span></div>` : ''}`
       : '<p class="empty">Sem compras de mercadorias ou matérias (contas 311 e 312) neste exercício. Se só presta serviços, não precisa de fazer nada aqui.</p>'}
-    ${st.postings.length ? `<h3 style="margin-top:14px">Apuramentos de ${y}</h3><table><tbody>${st.postings.map((p) => `<tr><td>${fmtDate(p.date)}</td><td><a href="#/${cpath('lancamento/' + p.id)}">${esc(p.journal)} / ${p.number}</a></td><td class="num">custo ${money(p.cost_cents)}</td>
+    ${st.postings.length ? `<h3 class="sub-head">Apuramentos de ${y}</h3><table><tbody>${st.postings.map((p) => `<tr><td>${fmtDate(p.date)}</td><td><a href="#/${cpath('lancamento/' + p.id)}">${esc(p.journal)} / ${p.number}</a></td><td class="num">custo ${money(p.cost_cents)}</td>
       <td class="num">${open && p === last ? `<button data-admin data-inv-undo="${p.id}">Anular</button>` : ''}</td></tr>`).join('')}</tbody></table>` : ''}`;
   box.querySelector('[name=date]')?.addEventListener('change', (e) => inventoryCard(box, fy, e.target.value));
   const recalc = () => box.querySelectorAll('tr[data-k]').forEach((tr) => {
@@ -332,7 +332,7 @@ async function inventoryCard(box, fy, date = '') {
     box.querySelectorAll('tr[data-k] input').forEach((i) => { body[i.name] = i.value; });
     try {
       const p = await api.get('inventory.preview', body);
-      if (!(await confirmDialog('Lançar apuramento do CMVMC', `Em ${fmtDate(p.date)}: ${p.rows.map((r) => `${r.label.toLowerCase()} — custo ${money(r.cost)} (inventário final ${money(r.final)})`).join('; ')}.`, 'Lançar'))) return;
+      if (!(await confirmDialog('Lançar apuramento do CMVMC?', `Em ${fmtDate(p.date)}: ${p.rows.map((r) => `${r.label.toLowerCase()} — custo ${money(r.cost)} (inventário final ${money(r.final)})`).join('; ')}.`, 'Lançar'))) return;
       await api.post('inventory.post', body);
       toast('Apuramento lançado.', 'good');
       await refreshInfo();
@@ -340,7 +340,7 @@ async function inventoryCard(box, fy, date = '') {
     } catch (err) { toast(err, 'bad'); }
   });
   box.querySelector('[data-inv-undo]')?.addEventListener('click', async (e) => {
-    if (!(await confirmDialog('Anular o apuramento?', 'O lançamento é estornado e as compras voltam a ficar por passar ao inventário.', 'Anular'))) return;
+    if (!(await confirmDialog('Anular o apuramento?', 'O lançamento é estornado e as compras voltam a ficar por passar ao inventário.', 'Anular', { danger: true }))) return;
     try { await api.post('inventory.unpost', { year: y, entry: e.target.dataset.invUndo }); toast('Apuramento anulado.'); inventoryCard(box, fy); } catch (err) { toast(err, 'bad'); }
   });
 }
@@ -394,7 +394,7 @@ async function irpcCard(box, fy, q = {}) {
   const vals = () => formData(box.querySelector('#irpc-f'));
   box.querySelector('#irpc-calc').onclick = () => irpcCard(box, fy, vals());
   box.querySelector('#irpc-post')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Lançar estimativa de IRPC', `É lançado a 31/12/${y}: débito 812 e crédito ${p.account} pelo imposto estimado.`, 'Lançar'))) return;
+    if (!(await confirmDialog('Lançar estimativa de IRPC?', `É lançado a 31/12/${y}: débito 812 e crédito ${p.account} pelo imposto estimado.`, 'Lançar'))) return;
     try { await api.post('irpc.post', { year: y, ...vals() }); toast('Estimativa de IRPC lançada.', 'good'); irpcCard(box, fy); } catch (err) { toast(err, 'bad'); }
   });
 }
@@ -419,7 +419,7 @@ async function bugsCard(box) {
       ${st.enabled && st.configured ? `<button id="bugs-send">Enviar agora</button><button id="bugs-test">Enviar um erro de teste</button>` : ''}</div>` : ''}`;
   const t = box.querySelector('#bugs-toggle');
   if (t) t.onclick = async () => {
-    if (st.enabled && !(await confirmDialog('Desligar o envio de erros', 'Os erros por enviar são apagados e deixam de ser guardados neste computador.', 'Desligar'))) return;
+    if (st.enabled && !(await confirmDialog('Desligar o envio de erros?', 'Os erros por enviar são apagados e deixam de ser guardados neste computador.', 'Desligar', { danger: true }))) return;
     try { await api.post('bugs.save', { enabled: !st.enabled }); toast(st.enabled ? 'Envio de erros desligado.' : 'Envio de erros ligado.', 'good'); bugsCard(box); } catch (err) { toast(err, 'bad'); }
   };
   const send = async (action) => {
@@ -465,7 +465,7 @@ async function fiscalRulesCard(box, reload) {
   box.querySelectorAll('[data-ignore]').forEach((b) => { b.onclick = () => decide(b.dataset.ignore, false); });
   box.querySelectorAll('[data-del]').forEach((b) => {
     b.onclick = async () => {
-      if (!(await confirmDialog('Apagar esta regra?', 'A regra anterior passa a valer também neste período. Os salários já processados não mudam.', 'Apagar'))) return;
+      if (!(await confirmDialog('Apagar esta regra?', 'A regra anterior passa a valer também neste período. Os salários já processados não mudam.', 'Apagar', { danger: true }))) return;
       try { await api.post('fiscal.rule_delete', { id: Number(b.dataset.del) }); toast('Regra apagada.'); reload(); } catch (err) { toast(err, 'bad'); }
     };
   });

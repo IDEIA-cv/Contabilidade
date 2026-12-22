@@ -35,15 +35,14 @@ $lum = function (string $hex): float {
 
 return [
     'Design system: sem cores, tamanhos de letra ou cantos soltos no app.css' => function () use ($lines) {
-        // exceções: impressão (preto no branco), listas nativas do menu escuro e avatar (cor calculada pelo nome)
-        $allowColor = ['.company-switch option', '.theme-pick select option', 'body { background: #fff; color: #000;', '.help-steps li::before { background: none;', 'background: hsl(var(--avatar-h)'];
-        $allowSize = ['.ctx-nav a {', '.help-glossary h2 {'];
+        // exceções: fundo do logótipo carregado, impressão (preto no branco), listas nativas do menu escuro e avatar (cor calculada pelo nome)
+        $allowColor = ['.logo-preview {', '.company-switch option', '.theme-pick select option', 'body { background: #fff; color: #000;', '.help-steps li::before { background: none;', 'background: hsl(var(--avatar-h)'];
         $bad = [];
         foreach ($lines() as $n => $l) {
             $decl = (string) preg_replace('/--[a-z0-9-]+:[^;]+;?/', '', $l);
             $has = fn(array $list) => (bool) array_filter($list, fn($a) => str_contains($l, $a));
             if (preg_match('/:[^;{]*(#[0-9a-fA-F]{3,8}\b|\b(rgb|hsl)a?\()/', (string) preg_replace('/^[^{]*\{|:is\([^)]*\)/', '', $decl)) && !$has($allowColor)) $bad[] = "linha $n (cor): $l";
-            if (preg_match('/font-size:\s*[\d.]/', $decl) && !$has($allowSize)) $bad[] = "linha $n (letra): $l";
+            if (preg_match('/font-size:\s*[\d.]/', $decl)) $bad[] = "linha $n (letra): $l";
             if (preg_match('/border-radius:\s*[\d.]+px/', $decl)) $bad[] = "linha $n (canto): $l";
         }
         same([], $bad);
@@ -66,15 +65,34 @@ return [
         $pairs = [['text', 'bg'], ['text', 'surface'], ['text', 'surface-2'], ['text', 'primary-soft'], ['text', 'warn-soft'], ['muted', 'bg'], ['muted', 'surface'], ['muted', 'surface-2'], ['muted', 'primary-soft'],
             ['primary', 'bg'], ['primary', 'surface'], ['primary', 'surface-2'], ['primary', 'primary-soft'], ['primary-ink', 'primary'], ['good', 'surface'], ['good', 'good-soft'], ['warn', 'surface'], ['warn', 'warn-soft'],
             ['bad', 'surface'], ['bad', 'bad-soft'], ['on-status', 'good'], ['on-status', 'bad'], ['sidebar-ink', 'sidebar'], ['sidebar-muted', 'sidebar'], ['sidebar-strong', 'sidebar']];
+        // contorno dos campos: 3:1 (WCAG 1.4.11)
+        foreach (['bg', 'surface', 'surface-2'] as $b) $pairs[] = ['field-border', $b, 3.0];
         $low = [];
         foreach ($themes as $name => $t) {
-            foreach ($pairs as [$a, $b]) {
+            foreach ($pairs as $pair) {
+                [$a, $b] = $pair;
                 $x = [$lum($t[$a]), $lum($t[$b])];
                 $r = (max($x) + 0.05) / (min($x) + 0.05);
-                if ($r < 4.5) $low[] = sprintf('%s: --%s em --%s = %.2f', $name, $a, $b, $r);
+                if ($r < ($pair[2] ?? 4.5)) $low[] = sprintf('%s: --%s em --%s = %.2f', $name, $a, $b, $r);
             }
         }
         same([], $low);
+    },
+    'Design system: ecrãs sem estilos soltos nem emojis; confirmações em pergunta e a vermelho quando apagam' => function () {
+        $bad = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../../assets/js', FilesystemIterator::SKIP_DOTS)) as $f) {
+            foreach (file((string) $f) ?: [] as $i => $l) {
+                $at = basename((string) $f) . ':' . ($i + 1);
+                // em style só larguras e valores que vêm dos dados (cor de uma série, cor do avatar)
+                preg_match_all('/style="([^"]*)"/', $l, $m);
+                foreach ($m[1] as $s) if (!preg_match('/^((min-|max-)?width:[^;]+|background:\$\{[^;]+|--avatar-h:[^;]+)$/', $s)) $bad[] = "$at (style): $s";
+                if (preg_match('/[\x{1F300}-\x{1FAFF}]/u', $l)) $bad[] = "$at (emoji)";
+                if (!preg_match('/confirmDialog\((\'[^\']*\'|`(?:[^`$]|\$\{[^}]*\})*`)/', $l, $c)) continue;
+                if (!str_ends_with(substr($c[1], 0, -1), '?')) $bad[] = "$at (confirmação sem pergunta): $c[1]";
+                if (preg_match("/'(Apagar|Anular|Desligar|Eliminar)'\)/", $l)) $bad[] = "$at (falta { danger: true })";
+            }
+        }
+        same([], $bad);
     },
     'Design system: a galeria só usa classes do app.css' => function () use ($css) {
         $html = (string) file_get_contents(__DIR__ . '/../../docs/design-system/index.html');

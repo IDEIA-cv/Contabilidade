@@ -28,7 +28,7 @@ export async function render({ view, query, params }) {
   view.innerHTML = `
     <div class="page-head"><div><h1>Apuramento do IVA</h1><p class="muted">${MONTHS_FULL[q.from - 1]}${q.from !== q.to ? ' a ' + MONTHS_FULL[q.to - 1] : ''} de ${state.year}. Base: contas 2432 (dedutível), 2433 (liquidado) e 2434 (regularizações).</p></div>
       <div class="toolbar no-print" id="tb"><label>De<select name="from">${monthOptions(q.from)}</select></label><label>Até<select name="to">${monthOptions(q.to)}</select></label>
-        ${r.posted.length ? '' : '<button id="post" class="primary" data-admin>Gerar lançamento de apuramento</button>'}<button data-print>Imprimir</button></div></div>
+        ${r.posted.length ? '' : '<button id="post" class="primary" data-admin>Gerar lançamento de apuramento</button>'}<button data-print>Imprimir / PDF</button></div></div>
     ${rempeNote}
     ${r.posted.length ? `<div class="alert good">Este período já foi apurado: ${r.posted.map(([f, t, id]) => `<a href="#/${cpath('lancamento/' + id)}">${MONTHS_FULL[f - 1]}${f !== t ? ' a ' + MONTHS_FULL[t - 1] : ''}</a>`).join(', ')}. Para refazer, estorne esse lançamento.</div>` : ''}
     ${r.manifests && (r.manifests.sales.length || r.manifests.purchases.length) ? `<div class="alert warn" id="manifests"><b>Notas de crédito do período à espera de manifestação</b> (DL 79/2020, art. 8.º, n.º 2; CIVA, art. 65.º, n.º 5)<ul class="small">
@@ -59,7 +59,7 @@ export async function render({ view, query, params }) {
   view.querySelectorAll('[data-xlsx]').forEach((b) => { b.onclick = () => tableToXlsx(view.querySelector('#' + b.dataset.xlsx), `iva_${b.dataset.xlsx}_${state.year}.xlsx`, { sheet: 'IVA', title: `${state.info.name} · Apuramento do IVA ${state.year}` }); });
   view.querySelectorAll('[data-csv]').forEach((b) => { b.onclick = () => tableToCsv(view.querySelector('#' + b.dataset.csv), `iva_${b.dataset.csv}_${state.year}.csv`); });
   view.querySelector('#post')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Gerar apuramento do IVA', `Será criado e validado um lançamento no último dia de ${MONTHS_FULL[q.to - 1]} com o resultado de ${money(r.resultado)}${r.credito_anterior && r.resultado > 0 ? `, abatendo ${money(Math.min(r.credito_anterior, r.resultado))} de crédito do período anterior` : ''}.`, 'Gerar'))) return;
+    if (!(await confirmDialog('Gerar apuramento do IVA?', `Será criado e validado um lançamento no último dia de ${MONTHS_FULL[q.to - 1]} com o resultado de ${money(r.resultado)}${r.credito_anterior && r.resultado > 0 ? `, abatendo ${money(Math.min(r.credito_anterior, r.resultado))} de crédito do período anterior` : ''}.`, 'Gerar'))) return;
     try {
       const e = await api.post('vat.post', { year: state.year, from: q.from, to: q.to });
       toast(`Apuramento lançado: ${e.journal} / ${e.number}`, 'good');

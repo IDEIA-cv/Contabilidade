@@ -42,7 +42,7 @@ export async function render({ view, query }) {
   view.querySelectorAll('[data-del]').forEach((b) => {
     b.onclick = async () => {
       const p = d.partners.find((x) => String(x.id) === b.dataset.del);
-      if (!(await confirmDialog(`Apagar ${p.name}`, 'Apaga o sócio do registo. Os lançamentos com o terceiro ficam como estão. Se o sócio saiu da sociedade, indique antes a data de saída.', 'Apagar'))) return;
+      if (!(await confirmDialog(`Apagar ${p.name}?`, 'Apaga o sócio do registo. Os lançamentos com o terceiro ficam como estão. Se o sócio saiu da sociedade, indique antes a data de saída.', 'Apagar', { danger: true }))) return;
       try { await api.post('partners.delete', { id: p.id }); toast('Sócio apagado.'); reload(); } catch (err) { toast(err, 'bad'); }
     };
   });
@@ -140,7 +140,7 @@ async function resultsCard(box, closed, year, pick, after) {
       ${a.entry_id ? `<a href="#/${cpath('lancamento/' + a.entry_id)}">Lançamento ${esc(a.journal)}/${a.number}</a>` : ''}${a.below_min_reason ? `<div>Dividendo abaixo do mínimo: ${esc(a.below_min_reason)}</div>` : ''}</div>
       <div class="toolbar"><button id="undo" data-admin>Anular a aplicação</button></div>`;
     body.querySelector('#undo').onclick = async () => {
-      if (!(await confirmDialog(`Anular a aplicação do resultado de ${p.year}`, 'O lançamento é estornado hoje e pode registar outra aplicação. Faça-o só se a deliberação foi corrigida em assembleia.', 'Anular'))) return;
+      if (!(await confirmDialog(`Anular a aplicação do resultado de ${p.year}?`, 'O lançamento é estornado hoje e pode registar outra aplicação. Faça-o só se a deliberação foi corrigida em assembleia.', 'Anular', { danger: true }))) return;
       try { await api.post('profits.undo', { year: p.year }); toast('Aplicação anulada.'); after(); } catch (err) { toast(err, 'bad'); }
     };
     return;

@@ -208,7 +208,7 @@ export function itemHtml(n) {
       ${body}<div class="notif-meta small muted"><span class="sr-only">${esc(SEV[n.severity] || '')}. </span>${esc(relTime(n.created_at))} ${state}</div></div>
     <div class="notif-acts">
       ${n.read ? '' : '<button type="button" class="icon-btn" data-read title="Marcar como lida" aria-label="Marcar como lida">✓</button>'}
-      ${n.pinned || n.archived ? '' : `<button type="button" class="icon-btn" data-del title="${n.scope === 'sistema' ? 'Arquivar' : 'Apagar'}" aria-label="${n.scope === 'sistema' ? 'Arquivar' : 'Apagar'}">${n.scope === 'sistema' ? '⤓' : '🗑'}</button>`}
+      ${n.pinned || n.archived ? '' : `<button type="button" class="icon-btn" data-del title="${n.scope === 'sistema' ? 'Arquivar' : 'Apagar'}" aria-label="${n.scope === 'sistema' ? 'Arquivar' : 'Apagar'}">${n.scope === 'sistema' ? '⤓' : '✕'}</button>`}
     </div></article>`;
 }
 
@@ -287,7 +287,7 @@ async function pollWaiting() {
       waitBox.querySelector('.spinner')?.remove();
       if (ctx.state.auth?.role === 'admin' || !ctx.state.auth?.enabled) {
         if (!acts.innerHTML) {
-          acts.innerHTML = `<div class="toolbar" style="justify-content:center">
+          acts.innerHTML = `<div class="toolbar justify-center">
             ${s.previous || s.lock?.backup ? '<button class="primary" data-rollback>Voltar à versão anterior</button>' : ''}
             <button data-resume>${failedTest ? 'Continuar mesmo assim' : 'Cancelar a atualização'}</button></div>`;
           acts.querySelector('[data-rollback]')?.addEventListener('click', async (e) => { e.target.disabled = true; try { await api.post('updates.rollback'); } catch (err) { toast(err, 'bad'); e.target.disabled = false; } });

@@ -9,7 +9,7 @@ export function irpsTableEditor(k, p) {
     <td><input data-f="deduct" class="num w-full" inputmode="decimal" aria-label="Escalão ${n + 1}: parcela a abater" value="${x.deduct_cents !== undefined ? money(x.deduct_cents) : ''}"></td></tr>`;
   const n = Math.max(3, b.length);
   return `<div class="wide" data-table="${k}"><span>${esc(p.label)}</span>
-    <table style="width:100%;table-layout:fixed"><thead><tr><th class="num">Rendimento mensal até</th><th class="num">Taxa (%)</th><th class="num">Parcela a abater</th></tr></thead>
+    <table class="fixed-cols"><thead><tr><th class="num">Rendimento mensal até</th><th class="num">Taxa (%)</th><th class="num">Parcela a abater</th></tr></thead>
     <tbody>${Array.from({ length: n }, (_, i) => row(b[i], i)).join('')}</tbody></table>
     <label>Mínimo de retenção<input data-f="min" class="num" inputmode="decimal" value="${p.value ? money(p.value.min_cents) : ''}" placeholder="por definir"></label>
     <span class="small muted">Retenção = taxa × rendimento − parcela a abater. O último escalão fica sem limite. Tudo em branco = sem tabela.</span></div>`;

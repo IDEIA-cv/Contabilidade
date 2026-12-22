@@ -77,7 +77,7 @@ export async function render({ view, query, state }) {
     const ids = r.rows.filter((n) => n.read && !n.pinned).map((n) => n.id);
     if (!ids.length) { toast('Não há notificações lidas para ' + (scope === 'sistema' ? 'arquivar.' : 'apagar.')); return; }
     const verb = scope === 'sistema' ? 'Arquivar' : 'Apagar';
-    if (!await confirmDialog(`${verb} as lidas`, `${verb} ${ids.length} notificação(ões) já lida(s)?${scope === 'sistema' ? ' Continuam no histórico.' : ''}`, verb)) return;
+    if (!await confirmDialog(`${verb} as lidas?`, `${ids.length} notificação(ões) já lida(s).${scope === 'sistema' ? ' Continuam no histórico.' : ''}`, verb, { danger: verb === 'Apagar' })) return;
     try { await api.post('notifications.delete', { ids: { [scope]: ids } }); await refreshBell(); await load(); } catch (err) { toast(err, 'bad'); }
   };
   await load();

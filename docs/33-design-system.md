@@ -1,6 +1,6 @@
 # Design system
 
-Regras para que um ecrã novo pareça e funcione como os que já existem. Não é um redesenho: descreve o aspeto atual do programa e dá nome a cada peça.
+Regras para que um ecrã novo pareça e funcione como os que já existem. Não é um redesenho: descreve o aspeto do programa e dá nome a cada peça. Os ecrãs existentes já seguem estas regras.
 
 | O quê | Onde |
 |---|---|
@@ -22,9 +22,9 @@ A galeria usa o `app.css` verdadeiro, por isso nunca fica diferente do programa.
 
 ## Cor
 
-- O fundo do ecrã é `--bg`; cartões, campos e janelas são `--surface`; cabeçalhos de tabela e totais são `--surface-2`. Separe com `--border`.
+- O fundo do ecrã é `--bg`; cartões, campos e janelas são `--surface`; cabeçalhos de tabela e totais são `--surface-2`. Separe com `--border`. O contorno de um campo é `--field-border`, mais escuro, para se ver onde escrever (3:1 nos três fundos).
 - Texto em `--text`; explicações e etiquetas em `--muted`. Os dois leem-se nestes três fundos.
-- `--primary` é ação e ligação: botão principal, ligação, separador aberto, contorno do foco. Texto por cima em `--primary-ink`. Não o use para decorar.
+- `--primary` é ação e ligação: botão principal, ligação, separador aberto, contorno do foco. Um separador fechado escurece para `--text` ao passar o rato; o aberto fica em `--primary`. Texto por cima em `--primary-ink`. Não o use para decorar.
 - Estados: `--good` concluído, `--warn` falta fazer, `--bad` erro ou perigo. O fundo é o `-soft` da mesma cor.
 - Gráficos: `--series-1` ano atual, `--series-2` ano anterior, `--series-3` linha. Partes de um total: `--pie-1` a `--pie-6` por ordem, e `--pie-other` para o resto.
 - O menu lateral é escuro nos dois temas e tem as suas próprias cores, `--sidebar-*`.
@@ -80,8 +80,8 @@ Formulários longos: campos em `form`, agrupados em cartões, e os botões em `s
 
 - Português europeu, frases curtas, sem “por favor”. Fale com o utilizador na terceira pessoa: “Escolha o cliente”.
 - Só a primeira letra em maiúscula: “Fatura de fornecedor”.
-- Botões com verbo: “Guardar”, “Registar pagamento”. As mesmas palavras em todo o lado: **Guardar** (não Gravar), **Apagar** (rascunhos e registos), **Anular** (documentos já emitidos), **Imprimir**, **Voltar à lista**.
-- Confirmação: título em pergunta (“Apagar rascunho?”), a consequência no texto, e o verbo no botão.
+- Botões com verbo: “Guardar”, “Registar pagamento”. As mesmas palavras em todo o lado: **Guardar** (não Gravar), **Apagar** (rascunhos e registos), **Anular** (documentos já emitidos), **Imprimir / PDF** (a janela do browser também guarda em PDF), **Voltar à lista**.
+- Confirmação: título em pergunta (“Apagar rascunho?”), a consequência no texto, e o verbo no botão. Se apaga, anula ou desliga, `confirmDialog(…, { danger: true })`: o botão fica vermelho. O texto não repete a pergunta.
 - Erro: o que falhou e como resolver. “O NIF tem de ter 9 algarismos.”
 - Lista vazia: “Ainda não há…” e o passo seguinte; ou “Não há … com este filtro.”
 - Dinheiro `115 000,00` com `money()`, datas `22/12/2026` com `fmtDate()`, percentagens `15%`. A moeda (ECV) só no total ou na etiqueta.
@@ -112,7 +112,7 @@ Só o menu lateral e a barra de topo têm ícones: desenho a traço, 24×24, lin
 ## Lista de verificação de um ecrã novo
 
 - [ ] Só usa peças da galeria. Uma peça nova entra primeiro na galeria.
-- [ ] Nenhuma cor, tamanho de letra ou canto escrito à mão; sem `style="…"`, salvo larguras.
+- [ ] Nenhuma cor, tamanho de letra ou canto escrito à mão; sem `style="…"`, salvo larguras e cores calculadas dos gráficos.
 - [ ] Um só botão principal; `data-admin` no que é do contabilista.
 - [ ] Lista vazia, a carregar e erro tratados.
 - [ ] Tema de ajuda em `help.js` e entrada em `NAV`.
@@ -126,18 +126,16 @@ Só o menu lateral e a barra de topo têm ícones: desenho a traço, 24×24, lin
 3. Acrescente um `<article class="ds">` à galeria, com exemplo e regras.
 4. Uma variável de cor nova leva valor claro e escuro. O tema escuro está escrito duas vezes (automático e escolhido); o teste confirma que são iguais.
 
-## Diferenças que ainda existem
+## Ajustes pequenos
 
-Encontradas ao levantar os ecrãs (v0.31). Os ecrãs novos seguem a regra; estes corrigem-se quando se mexer neles.
+Em vez de `style="…"`, use estas classes do `app.css`:
 
-| Hoje | Regra |
+| Para | Classes |
 |---|---|
-| 18 confirmações de apagar, anular ou desligar têm o botão azul | `confirmDialog(…, { danger: true })` |
-| 28 de 41 confirmações têm título sem pergunta | título em pergunta |
-| “Pago” aparece verde e também sem cor (Pessoal) | sempre `good` |
-| “Imprimir”, “Imprimir / PDF” e “Imprimir / guardar em PDF” | “Imprimir” |
-| No Painel, a variação é verde quando sobe, mesmo no IVA a pagar | verde quando é bom para a empresa |
-| 90 atributos `style` nos ecrãs | classes, salvo larguras calculadas |
-| Um 👍 na lista de dívidas de clientes | sem emojis |
-| O contorno dos campos tem pouco contraste (1,3:1) | 3:1, a decidir para todo o programa |
-| Títulos do menu da secção a 13,5 px e do glossário a 18 px | tamanhos da escala |
+| Margens | `mb-0`, `mb-6`, `mb-8`, `ml-6`, `mr-auto` |
+| Alinhar | `items-center`, `justify-center`, `float-right` |
+| Texto | `warn-text`, `underline`, `ellipsis`, `wrap-any`, `sub-head` |
+| Formulários | `field-row`, `check-row`, `block-label`, `fieldset.plain`, `form.six` |
+| Caixas e tabelas | `scroll-box`, `notice-list`, `card.slim`, `table.fixed-cols`, `tr.group-start` |
+
+O teste recusa estilos soltos, emojis, confirmações sem pergunta no título e confirmações de apagar sem o botão vermelho.

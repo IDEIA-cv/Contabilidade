@@ -60,7 +60,7 @@ async function renderQueue(box, ov, ctx) {
       <label>Até<input type="date" name="to" value="${esc(f.to)}"></label>
     </form></div>
     <div class="card">
-      <div class="toolbar" style="justify-content:space-between;margin-bottom:8px">
+      <div class="toolbar justify-between mb-8">
         <span class="small muted">${res.since ? `Comunicação desde ${fmtDate(res.since)}. Documentos anteriores ficam como "Não comunicar".` : ''}</span>
         <span class="toolbar"><button id="exclude" data-admin>Não comunicar</button><button id="restore" data-admin>Repor na fila</button>
           <button id="send-sel" ${ov.enabled ? '' : 'disabled'}>Enviar selecionados</button><button class="primary" id="send-all" ${ov.enabled && c.pendente ? '' : 'disabled'}>Enviar todos por comunicar</button></span></div>
@@ -143,7 +143,7 @@ function renderSettings(box, ov, ctx) {
         <label>Motivo de contingência por omissão<select name="contingency_reason">${opt(ov.contingency_reasons, s.contingency_reason)}</select><span class="small muted">usado quando um documento é enviado mais de 24 h depois de emitido</span></label>
         <label class="wide row-center"><input type="checkbox" name="auto_send" ${s.auto_send !== '0' ? 'checked' : ''}> Enviar cada documento à e-Fatura logo ao emitir (recomendado: a lei pede a autorização antes de entregar o documento ao cliente; sem ligação fica em contingência)</label>
       </div>
-      <h2 style="margin-top:20px">Ligação ao Middleware da e-Fatura</h2>
+      <h2 class="mt-16">Ligação ao Middleware da e-Fatura</h2>
       <p class="small muted">O Middleware é a aplicação da DNRE instalada no seu computador. Assina os documentos com os certificados da Plataforma Eletrónica e envia-os à e-Fatura. Esta aplicação gera o XML, valida-o com o XSD oficial e entrega-o ao Middleware.</p>
       <div class="form">
         <label class="wide">Endereço do Middleware<input name="mw_url" class="mono" value="${esc(s.mw_url)}" placeholder="https://localhost:3443"></label>
