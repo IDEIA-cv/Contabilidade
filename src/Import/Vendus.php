@@ -22,10 +22,12 @@ use Ideia\UserError;
 final class Vendus
 {
     private const SRC = 'vendus';
-    /** Tipo no Vendus => tipo aqui. Os outros (orçamentos, guias, consultas de mesa…) não mexem nas contas e são ignorados. */
-    public const TYPES = ['FT' => 'FT', 'FR' => 'FR', 'FS' => 'TV', 'ND' => 'ND', 'NC' => 'NC', 'RG' => 'RC'];
+    /** Tipo no Vendus => tipo aqui. Os outros (guias, encomendas, consultas de mesa…) não mexem nas contas e são ignorados. */
+    public const TYPES = ['OT' => 'OR', 'PF' => 'PF', 'FT' => 'FT', 'FR' => 'FR', 'FS' => 'TV', 'ND' => 'ND', 'NC' => 'NC', 'RG' => 'RC'];
+    /** Orçamentos e pró-formas: entram para consulta e conversão, sem lançamento e fora da comparação de valores. */
+    private const QUOTES = ['OT', 'PF'];
     /** Ordem de entrada no mesmo dia: a fatura antes da nota de crédito e do recibo que a referem. */
-    private const ORDER = ['FT' => 0, 'FR' => 0, 'FS' => 0, 'ND' => 1, 'NC' => 2, 'RG' => 3];
+    private const ORDER = ['OT' => 0, 'PF' => 0, 'FT' => 0, 'FR' => 0, 'FS' => 0, 'ND' => 1, 'NC' => 2, 'RG' => 3];
     /** NIF que os programas usam para consumidor final. */
     private const FINAL_CONSUMER = ['', '999999999', '999999990', '000000000'];
     /** Meio de pagamento oficial (SAF-T) => meio daqui. */
@@ -229,7 +231,8 @@ final class Vendus
                 }
                 $db->run('INSERT INTO ext_docs(source, ext_id, type, number, date, cancelled, gross_cents, net_cents, unpaid_cents, state, seen_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
                     ON CONFLICT(source, ext_id) DO UPDATE SET number = excluded.number, date = excluded.date, cancelled = excluded.cancelled, gross_cents = excluded.gross_cents,
-                        net_cents = excluded.net_cents, unpaid_cents = COALESCE(excluded.unpaid_cents, unpaid_cents), seen_at = excluded.seen_at',
+                        net_cents = excluded.net_cents, unpaid_cents = COALESCE(excluded.unpaid_cents, unpaid_cents), seen_at = excluded.seen_at,
+                        state = CASE WHEN state = \'ignorado\' THEN excluded.state ELSE state END', // tipos que uma versão anterior saltava
                     [self::SRC, $ext, $type, self::text($r['number'] ?? '') ?: $type . ' ' . $ext, $date, self::cancelled($r['status'] ?? null) ? 1 : 0,
                      $abs($r['amount_gross'] ?? null) ?? 0, $abs($r['amount_net'] ?? null), $unpaid, isset(self::TYPES[$type]) ? 'pendente' : 'ignorado', $now]);
             }
@@ -369,6 +372,9 @@ final class Vendus
                 }
             }
             $id = Sales::importIssued($db, $row, $lines, $settle, $cancelled);
+            if ($type !== 'RC') {
+                self::linkQuotes($db, $id, $x['type'], $party, $d);
+            }
             $message = $warnings ? implode(' ', $warnings) : null;
             $unpaid = VendusClient::cents(is_array($d['debt'] ?? null) ? ($d['debt']['unpaid'] ?? null) : null);
             $db->run("UPDATE ext_docs SET doc_id = ?, state = 'importado', message = ?, cancelled = ?, unpaid_cents = COALESCE(unpaid_cents, ?) WHERE source = ? AND ext_id = ?",
@@ -578,6 +584,22 @@ final class Vendus
         return $out;
     }
 
+    /**
+     * Associa orçamentos e pró-formas às faturas (e entre si) pelos documentos relacionados. O Vendus dá a relação nos dois
+     * sentidos, por isso liga-se o que já cá estiver e o resto fica para quando o outro documento entrar.
+     */
+    private static function linkQuotes(Db $db, int $id, string $type, ?int $party, array $d): void
+    {
+        foreach (array_column(self::related($d), 'number') as $n) {
+            $o = $db->one("SELECT x.type, s.id, s.third_party FROM ext_docs x JOIN sales_docs s ON s.id = x.doc_id WHERE x.source = ? AND x.number = ? AND x.type IN ('OT','PF','FT','FR','FS')", [self::SRC, $n]);
+            if (!$o || (int) $o['id'] === $id || (int) $o['third_party'] !== (int) $party
+                || (!in_array($type, self::QUOTES, true) && !in_array($o['type'], self::QUOTES, true))) {
+                continue;
+            }
+            $db->run('INSERT OR IGNORE INTO sales_doc_links(a_id, b_id) VALUES(?, ?)', [min($id, (int) $o['id']), max($id, (int) $o['id'])]);
+        }
+    }
+
     /** Fatura de origem de uma nota: a referida nas linhas ou nos documentos relacionados. */
     private static function origin(Db $db, array $d): ?int
     {
@@ -687,7 +709,7 @@ final class Vendus
             }
             unset($x);
         }
-        $mine = "d.id IN (SELECT doc_id FROM ext_docs WHERE source = ? AND doc_id IS NOT NULL) AND d.date BETWEEN ? AND ? AND d.status = 'emitido'";
+        $mine = "d.id IN (SELECT doc_id FROM ext_docs WHERE source = ? AND doc_id IS NOT NULL) AND d.date BETWEEN ? AND ? AND d.status = 'emitido' AND d.type NOT IN ('OR','PF')";
         foreach ($db->all("SELECT CAST(substr(d.date,6,2) AS INTEGER) AS m, d.type = 'RC' AS rec, COUNT(*) AS n, SUM(CASE WHEN d.type = 'NC' THEN -d.total_cents ELSE d.total_cents END) AS t,
                 SUM(CASE WHEN d.type = 'NC' THEN -d.net_cents ELSE d.net_cents END) AS b, SUM(CASE WHEN d.type = 'NC' THEN -d.vat_cents ELSE d.vat_cents END) AS v
             FROM sales_docs d WHERE $mine GROUP BY 1, 2", $p) as $r) {
@@ -736,15 +758,17 @@ final class Vendus
         $debt['diffs'] = array_slice($debt['diffs'], 0, 200);
         $by = static fn(string $where) => $db->all("SELECT x.number, x.date, x.type, x.gross_cents, x.doc_id, x.state, x.message FROM ext_docs x WHERE x.source = ? AND x.date BETWEEN ? AND ? AND $where ORDER BY x.date, x.number LIMIT 500", $p);
         $missing = $by("x.state IN ('pendente','erro')");
+        $missingSales = array_filter($missing, static fn($r) => !in_array($r['type'], self::QUOTES, true));
         return ['from' => $from, 'to' => $to, 'rows' => array_values($months), 'totals' => $tot, 'debt' => $debt, 'missing' => $missing,
             'warnings' => $by("x.state = 'importado' AND x.message IS NOT NULL"),
             'ignored' => self::counts($db->all("SELECT type, COUNT(*) AS n FROM ext_docs WHERE source = ? AND date BETWEEN ? AND ? AND state = 'ignorado' GROUP BY type ORDER BY type", $p)),
+            'quotes' => self::counts($db->all("SELECT type, COUNT(*) AS n FROM ext_docs WHERE source = ? AND date BETWEEN ? AND ? AND state = 'importado' AND type IN ('OT','PF') GROUP BY type ORDER BY type", $p)),
             'diffs' => $db->all("SELECT x.number, x.date, x.gross_cents, x.net_cents, d.id AS doc_id, d.total_cents, d.net_cents AS own_net FROM ext_docs x JOIN sales_docs d ON d.id = x.doc_id
                 WHERE x.source = ? AND x.date BETWEEN ? AND ? AND ((x.cancelled = 1) <> (d.status = 'anulado') OR (x.cancelled = 0 AND (d.total_cents <> x.gross_cents
                     OR (d.type <> 'RC' AND x.net_cents IS NOT NULL AND d.net_cents <> x.net_cents)))) ORDER BY x.date LIMIT 200", $p),
             'read' => (int) $db->value('SELECT COUNT(*) FROM ext_docs WHERE source = ? AND date BETWEEN ? AND ?', $p),
             'read_at' => $db->value('SELECT MAX(seen_at) FROM ext_docs WHERE source = ? AND date BETWEEN ? AND ?', $p),
-            'sales_ok' => $ok && !$missing, 'debt_ok' => !$debt['diffs'] && !$debt['unknown']] + self::situation($db);
+            'sales_ok' => $ok && !$missingSales, 'debt_ok' => !$debt['diffs'] && !$debt['unknown']] + self::situation($db);
     }
 
     // ------------------------------------------------------------------ utilidades

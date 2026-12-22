@@ -1,10 +1,10 @@
 {
-  "versao": "0.32.0",
+  "versao": "0.33.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Importar faturas de fornecedores e despesas de uma folha Excel/CSV.",
+  "resumo": "A importação do Vendus traz também os orçamentos e as faturas pró-forma.",
   "novidades": [
-    "Importar e exportar: novo tipo \"Compras e despesas\", com uma linha por fatura, nacional ou estrangeira (moeda e câmbio); cria os fornecedores e salta as já registadas"
+    "Importar do Vendus: orçamentos e pró-formas, com o número e a data originais e ligados às faturas; se já importou, repita a importação do ano para acrescentar só os que faltam"
   ],
   "minima_correta": {},
   "etapas_dias": 0

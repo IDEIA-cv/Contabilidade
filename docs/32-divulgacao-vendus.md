@@ -64,7 +64,7 @@ Não publicar valores, clientes nem o nome da empresa testada sem autorização 
 
 - **Que substitui o Vendus** ou que é um programa de faturação certificado: a homologação da e-Fatura com a DNRE ainda está em curso ([roadmap](10-roadmap.md)).
 - **Que há parceria** ou aprovação do Vendus. Vendus é marca do seu proprietário: usar só o nome, para dizer de onde vêm os dados, sem o logótipo. Juntar: "O IDEIA Contabilidade é independente e não tem ligação à empresa que faz o Vendus."
-- **Que importa tudo**: não traz compras, fornecedores, orçamentos, pró-formas nem guias.
+- **Que importa tudo**: não traz compras, fornecedores nem guias.
 - **Que bate sempre certo**: o que se garante é que a comparação mostra as diferenças. Um recibo de uma fatura anterior ao período importado, por exemplo, entra na conta do cliente sem fatura.
 - **Que os documentos importados se podem apagar**: ficam lançados. Aconselhar a experimentar primeiro numa empresa de teste.
 

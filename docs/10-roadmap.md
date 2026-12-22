@@ -290,3 +290,7 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.32.0 (compras por folha)
 
 - Importar faturas de fornecedores e despesas de uma folha Excel/CSV, nacionais e estrangeiras: IVA misto, moeda e câmbio, pagamento, fornecedores criados e repetidas saltadas. Ver [07](07-importacao-exportacao.md#compras-e-despesas-importpurchasesheet-v032).
+
+## Feito — versão 0.33.0 (orçamentos e pró-formas do Vendus)
+
+- A importação do Vendus traz também os orçamentos e as faturas pró-forma, associados às faturas, sem mexer nas contas; numa empresa já importada, repetir a importação acrescenta só os que faltam. Ver [31](31-importacao-vendus.md#o-que-entra).
