@@ -28,8 +28,10 @@ final class ReportsRoutes
             'reports.journal' => [Route::READ, static fn(Request $req, ?Db $db, array $in): mixed => Reports::journal($db, $req->year(), $req->from, $req->to, ($in['journal'] ?? '') ?: null, Request::int($in, 'limit', 0), Request::int($in, 'offset', 0))],
             'reports.balance' => [Route::READ, static function (Request $req, ?Db $db, array $in): mixed {
                 // v0.21: coluna do ano anterior (valores comparativos, art. 57.º do Código Comercial), como na DR
-                $bs = Reports::balanceSheet($db, $req->year(), $req->to);
-                $bs['previous'] = $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$req->year() - 1]) ? Reports::balanceSheet($db, $req->year() - 1, $req->to) : null;
+                // v0.35: soma os anos anteriores ainda sem abertura, como o Painel
+                $bs = Reports::balanceSheet($db, $req->year(), $req->to, true);
+                $bs['carried_years'] = array_slice(Reports::balanceYears($db, $req->year()), 0, -1);
+                $bs['previous'] = $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$req->year() - 1]) ? Reports::balanceSheet($db, $req->year() - 1, $req->to, true) : null;
                 return $bs;
             }],
             'reports.income' => [Route::READ, static function (Request $req, ?Db $db, array $in): mixed {

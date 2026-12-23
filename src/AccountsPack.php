@@ -189,15 +189,15 @@ final class AccountsPack
 
     // ------------------------------------------------------------------ dados calculados
 
-    /** Movimentos por conta (3 dígitos) de um prefixo: saldo inicial (abertura), débitos, créditos, saldo final. */
+    /** Movimentos por conta (3 dígitos) de um prefixo: saldo inicial (abertura, ou anos anteriores ainda sem abertura), débitos, créditos, saldo final. */
     private static function movements(Db $db, int $year, array $prefixes): array
     {
         $where = implode(' OR ', array_fill(0, count($prefixes), 'm.account LIKE ?'));
         $rows = $db->all("SELECT substr(m.account, 1, 3) AS acc,
-                SUM(CASE WHEN m.journal_kind = 'abertura' THEN m.debit_cents - m.credit_cents ELSE 0 END) AS opening,
-                SUM(CASE WHEN m.journal_kind NOT IN ('abertura', 'apuramento') THEN m.debit_cents ELSE 0 END) AS debit,
-                SUM(CASE WHEN m.journal_kind NOT IN ('abertura', 'apuramento') THEN m.credit_cents ELSE 0 END) AS credit
-            FROM v_movements m WHERE m.fiscal_year = ? AND ($where) GROUP BY acc ORDER BY acc", [$year, ...array_map(static fn($p) => $p . '%', $prefixes)]);
+                SUM(CASE WHEN m.journal_kind = 'abertura' OR m.fiscal_year < ? THEN m.debit_cents - m.credit_cents ELSE 0 END) AS opening,
+                SUM(CASE WHEN m.journal_kind <> 'abertura' AND m.fiscal_year = ? THEN m.debit_cents ELSE 0 END) AS debit,
+                SUM(CASE WHEN m.journal_kind <> 'abertura' AND m.fiscal_year = ? THEN m.credit_cents ELSE 0 END) AS credit
+            FROM v_movements m WHERE m.fiscal_year BETWEEN ? AND ? AND m.journal_kind <> 'apuramento' AND ($where) GROUP BY acc ORDER BY acc", [$year, $year, $year, Reports::balanceYears($db, $year)[0], $year, ...array_map(static fn($p) => $p . '%', $prefixes)]);
         foreach ($rows as &$r) {
             $r['name'] = (string) ($db->value('SELECT name FROM accounts WHERE code = ?', [$r['acc']]) ?? $r['acc']);
             $r['closing'] = (int) $r['opening'] + (int) $r['debit'] - (int) $r['credit'];
@@ -270,8 +270,8 @@ final class AccountsPack
         $legal = Company::legal($db);
         $society = $st['society'];
         $hasPrev = (bool) $db->value('SELECT 1 FROM fiscal_years WHERE year = ?', [$year - 1]);
-        $bs = Reports::balanceSheet($db, $year);
-        $bp = $hasPrev ? Reports::balanceSheet($db, $year - 1) : null;
+        $bs = Reports::balanceSheet($db, $year, 12, true);
+        $bp = $hasPrev ? Reports::balanceSheet($db, $year - 1, 12, true) : null;
         $is = Reports::incomeStatement($db, $year);
         $ip = $hasPrev ? Reports::incomeStatement($db, $year - 1) : null;
         $para = static fn(string $txt) => implode('', array_map(static fn($p) => '<p>' . nl2br($e($p)) . '</p>', array_filter(preg_split("/\n{2,}/", $txt) ?: [], static fn($p) => trim($p) !== '')));
@@ -279,6 +279,9 @@ final class AccountsPack
         $text = static fn(string $k) => trim($t[$k]) !== '' ? $para($t[$k]) : $todo(self::TEXTS[$k][1]);
         $cols = static fn(string $label, $cur, $prev, string $cls = '') => "<tr class=\"{$cls}\"><td>{$label}</td><td class=num>{$m($cur)}</td>" . ($hasPrev ? "<td class=num>{$m($prev)}</td>" : '') . '</tr>';
         $th = '<thead><tr><th></th><th class=num>' . $year . '</th>' . ($hasPrev ? '<th class=num>' . ($year - 1) . '</th>' : '') . '</tr></thead>';
+
+        $carried = array_slice(Reports::balanceYears($db, $year), 0, -1);
+        $carriedNote = $carried ? '. Inclui os saldos de ' . implode(', ', $carried) . ', ainda sem lançamento de abertura em ' . $year : '';
 
         // Balanço
         $ps = $bp ? array_column($bp['sections'], null, 'key') : [];
@@ -424,7 +427,7 @@ final class AccountsPack
             . PrintPage::bar() . $pending
             . "<section class=\"page cover\">{$draft}<h1>{$firma}</h1><h2>Prestação de contas do exercício de {$year}</h2>"
             . '<p>Período de 1 de janeiro a 31 de dezembro de ' . $year . '</p><ol><li>Balanço</li><li>Demonstração dos resultados por naturezas</li><li>Anexo</li><li>' . $relTitle . '</li></ol>' . $idHtml . '</section>'
-            . "<section class=page><h2>Balanço em 31 de dezembro de {$year}</h2><p class=unit>Valores em escudos cabo-verdianos (ECV)</p><table>{$th}<tbody>{$bal}</tbody></table></section>"
+            . "<section class=page><h2>Balanço em 31 de dezembro de {$year}</h2><p class=unit>Valores em escudos cabo-verdianos (ECV){$carriedNote}</p><table>{$th}<tbody>{$bal}</tbody></table></section>"
             . "<section class=page><h2>Demonstração dos resultados por naturezas — {$year}</h2><p class=unit>Valores em ECV. Rendimentos positivos, gastos negativos.</p><table>{$th}<tbody>{$dr}</tbody></table></section>"
             . "<section class=page><h2>Anexo às demonstrações financeiras de {$year}</h2>{$anexo}</section>"
             . "<section class=page><h2>{$relTitle} do exercício de {$year}</h2>{$relat}<p class=place>{$placeDate}</p><p>" . ($society ? 'A gerência / o conselho de administração' : 'O empresário') . ":</p><div class=sigs>{$sig}</div></section>"

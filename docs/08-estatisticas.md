@@ -30,9 +30,9 @@ IVA apurado e TEU não levam indicação. O regime é o do fim do período: num 
 
 ### Saldos de anos ainda sem abertura (`Reports::balanceYears`)
 
-Os saldos (meios financeiros, dívidas em aberto, contas com saldo credor, rácios e antiguidade de saldos) somam os anos anteriores seguidos até ao primeiro que tenha lançamento de abertura validado. A abertura já traz tudo o que está para trás, por isso nada conta duas vezes: o valor é o mesmo antes e depois de fechar e abrir. `carried_years` diz que anos foram somados e o ecrã explica-o. Nos rácios, os resultados desses anos entram em Resultados transitados (56).
+Os saldos (Balanço, meios financeiros, dívidas em aberto, contas com saldo credor, rácios e antiguidade de saldos) somam os anos anteriores seguidos até ao primeiro que tenha lançamento de abertura validado. A abertura já traz tudo o que está para trás, por isso nada conta duas vezes: o valor é o mesmo antes e depois de fechar e abrir. `carried_years` diz que anos foram somados e o ecrã explica-o. No Balanço e nos rácios, os resultados desses anos entram em Resultados transitados (56).
 
-O Balanço, o balancete, os extratos de conta e a declaração de IVA continuam a mostrar só o que está lançado no exercício.
+O balancete, os extratos de conta e a declaração de IVA continuam a mostrar só o que está lançado no exercício.
 
 ### Indicadores do painel (`stats.panel`, `BusinessStats::panel`)
 

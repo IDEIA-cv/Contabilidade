@@ -22,6 +22,40 @@ return [
         same(null, callApi('reports.balance', ['c' => $id, 'year' => '2025'])['data']['previous'], 'sem 2024');
     },
 
+    'Balanço e contas anuais: somam os anos anteriores ainda sem abertura, e ficam iguais depois de fechar e abrir' => function () {
+        $db = demoCompany();
+        $id = basename($db->path, '.ideia');
+        \Ideia\Assets::save($db, ['category' => 'informatica', 'description' => 'Portátil', 'acquisition_date' => '2025-07-01', 'cost' => '120.000,00']);
+        Ledger::saveEntry($db, ['date' => '2025-07-01', 'journal' => 'DIV', 'description' => 'Portátil', 'validate' => true, 'lines' => [
+            ['account' => '435', 'debit' => '120.000,00'], ['account' => '121', 'credit' => '120.000,00']]]);
+        Ledger::createFiscalYear($db, 2026);
+        Ledger::saveEntry($db, ['date' => '2026-02-10', 'journal' => 'DIV', 'description' => 'Monitor', 'validate' => true, 'lines' => [
+            ['account' => '435', 'debit' => '10.000,00'], ['account' => '121', 'credit' => '10.000,00']]]);
+        $sheet = static function (string $year) use ($id): array {
+            $d = callApi('reports.balance', ['c' => $id, 'year' => $year])['data'];
+            return ['carried' => $d['carried_years'], 'balance' => array_diff_key($d, ['carried_years' => 1])];
+        };
+        $before = $sheet('2026');
+        same([2025], $before['carried']);
+        same(0, $before['balance']['difference']);
+        same(13000000, $before['balance']['sections'][0]['lines'][0]['value'], 'imobilizado dos dois anos');
+        same([], $sheet('2025')['carried']);
+        same($before['balance']['previous'], array_diff_key($sheet('2025')['balance'], ['previous' => 1]), 'a coluna de 2025 é o Balanço de 2025');
+        $html = AccountsPack::packHtml($db, 2026);
+        check(str_contains($html, 'Inclui os saldos de 2025'));
+        $row = '/<td>435 [^<]*<\/td><td class=num>120\D?000,00<\/td><td class=num>10\D?000,00<\/td><td class=num>0,00<\/td><td class=num>130\D?000,00/u';
+        check((bool) preg_match($row, $html), 'Anexo com saldo inicial de 2025');
+
+        Closing::closeYear($db, 2025);
+        Closing::openNextYear($db, 2025);
+        $after = $sheet('2026');
+        same([], $after['carried']);
+        same($before['balance'], $after['balance'], 'a abertura não conta duas vezes');
+        $html = AccountsPack::packHtml($db, 2026);
+        check(!str_contains($html, 'Inclui os saldos de'));
+        check((bool) preg_match($row, $html), 'Anexo igual com a abertura');
+    },
+
     'gerência: lista com qualidade, datas e trabalhador ligado; quem está em funções numa data' => function () {
         Auth::actAs(null);
         $db = demoCompany();

@@ -388,7 +388,7 @@ final class Company
         if ($capital <= 0) {
             return null;
         }
-        $equity = (int) Reports::balanceSheet($db, $year)['total_capital_proprio'];
+        $equity = (int) Reports::balanceSheet($db, $year, 12, true)['total_capital_proprio'];
         return $equity * 2 < $capital ? ['year' => $year, 'equity' => $equity, 'capital' => $capital] : null;
     }
 

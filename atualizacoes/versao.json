@@ -1,10 +1,10 @@
 {
-  "versao": "0.34.0",
+  "versao": "0.35.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "A importação do Vendus traz também as categorias dos artigos.",
+  "resumo": "O Balanço soma os saldos dos anos anteriores ainda por fechar.",
   "novidades": [
-    "Importar do Vendus: as categorias dos artigos passam a tipos de artigo; se já importou, importe outra vez para os artigos que já tem as receberem"
+    "Balanço e contas anuais: com anos anteriores por fechar, os saldos desses anos já vêm somados e uma nota diz quais são"
   ],
   "minima_correta": {},
   "etapas_dias": 0

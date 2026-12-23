@@ -60,7 +60,7 @@ Base: `Reports::leafBalances()` soma débito − crédito por conta de movimento
 | **Balancete** | Saldos das contas folha agregados para todos os níveis (cada conta-mãe soma as filhas). Colunas: abertura, débitos e créditos do período, saldo devedor/credor. Filtro por nível |
 | **Extrato (razão)** | Movimentos de uma conta (ou de todas as filhas de uma conta-mãe) com saldo acumulado, a partir do saldo anterior ao período |
 | **Diário** | Lançamentos validados por ordem de data/diário/número, opcionalmente de um só diário |
-| **Balanço** | À data do mês "até", excluindo o diário de apuramento (para mostrar o resultado do período mesmo depois do fecho) |
+| **Balanço** | À data do mês "até", excluindo o diário de apuramento (para mostrar o resultado do período mesmo depois do fecho). Soma os anos anteriores ainda sem abertura, com os resultados deles em Resultados transitados ([08](08-estatisticas.md#saldos-de-anos-ainda-sem-abertura-reportsbalanceyears)) |
 | **DR por naturezas** | Classes 6 e 7 do período, excluindo o diário de apuramento, com a coluna do ano anterior |
 
 ### Mapeamento do balanço

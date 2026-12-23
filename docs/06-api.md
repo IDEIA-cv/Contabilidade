@@ -263,7 +263,7 @@ Com acessos ativos, qualquer outra ação sem sessão responde HTTP 401 `{ok:fal
 | `reports.trial` | GET | `year`, `from`, `to`, `level?` |
 | `reports.ledger` | GET | `account`, `year`, `from`, `to` |
 | `reports.journal` | GET | `year`, `from`, `to`, `journal?` |
-| `reports.balance` | GET | `year`, `to`; desde a v0.21 devolve também `previous` (Balanço do exercício anterior, se existir) |
+| `reports.balance` | GET | `year`, `to`; desde a v0.21 devolve também `previous` (Balanço do exercício anterior, se existir); `carried_years`: anos ainda sem abertura somados aos saldos |
 | `reports.income` | GET | `year`, `from`, `to` (inclui `previous` se existir o ano anterior) |
 | `vat.settlement` | GET | `year`, `from`, `to` |
 | `vat.post` | POST | `year`, `from`, `to` |

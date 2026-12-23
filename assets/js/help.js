@@ -109,7 +109,7 @@ export const HELP = {
   'relatorios/balanco': {
     title: 'Balanço',
     what: 'Fotografia da empresa numa data: o que tem (ativo), o que deve (passivo) e o que pertence aos sócios (capital próprio). O ativo é sempre igual ao passivo mais o capital próprio.',
-    steps: ['Escolha o mês: o balanço mostra a situação no último dia desse mês.', 'Exporte para Excel ou imprima para o dossiê fiscal.'],
+    steps: ['Escolha o mês: o balanço mostra a situação no último dia desse mês.', 'Com anos anteriores por fechar, os saldos deles já estão somados e uma nota diz que anos são.', 'Exporte para Excel ou imprima para o dossiê fiscal.'],
     terms: [
       ['Ativo corrente / não corrente', 'Corrente: dinheiro e o que se converte em dinheiro dentro de um ano. Não corrente: imobilizado e investimentos de longo prazo.'],
       ['Capital próprio', 'Capital realizado, reservas e resultados acumulados, incluindo o resultado do ano.'],
