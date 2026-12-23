@@ -352,13 +352,14 @@ final class Reports
     }
 
     /**
-     * Saldos para o balanço: classe 1 por conta e classe 2 por conta e terceiro. Lista de [conta, saldo devedor líquido].
+     * Saldos para o balanço: classe 1 por conta e classe 2 por conta e terceiro. As contas 24 (Estado) são só por conta:
+     * a dívida é com o Estado e não com o cliente ou fornecedor da linha, e o apuramento salda-as sem terceiro. Lista de [conta, saldo devedor líquido].
      */
     private static function splitBalances(Db $db, int $year, int $to, bool $carry = false): array
     {
         [$where, $args] = self::balanceWhere($db, $year, $to, $carry);
         $out = [];
-        foreach ($db->all("SELECT account, CASE WHEN substr(account,1,1) = '2' THEN third_party END AS tp, SUM(debit_cents) - SUM(credit_cents) AS bal
+        foreach ($db->all("SELECT account, CASE WHEN substr(account,1,1) = '2' AND substr(account,1,2) <> '24' THEN third_party END AS tp, SUM(debit_cents) - SUM(credit_cents) AS bal
                 FROM v_movements WHERE $where AND journal_kind <> 'apuramento'
                   AND substr(account,1,1) IN ('1','2') GROUP BY account, tp", $args) as $r) {
             $out[] = [(string) $r['account'], (int) $r['bal']];

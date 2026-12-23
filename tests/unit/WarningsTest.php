@@ -33,6 +33,37 @@ return [
         same(1150000, $line('pc', 'Outras contas a pagar'), 'saldo a favor do Hotel no passivo');
         same(0, $bs['difference']);
     },
+    'N4b: depois do apuramento do IVA, as contas do Estado contam por conta e não por terceiro' => function () {
+        $db = demoCompany();
+        $a = Ledger::saveThirdParty($db, ['name' => 'Mercearia', 'nif' => '111111112', 'kind' => 'C']);
+        $f = Ledger::saveThirdParty($db, ['name' => 'Armazém', 'nif' => '111111114', 'kind' => 'F']);
+        Ledger::saveEntry($db, ['date' => '2025-05-02', 'journal' => 'VEN', 'description' => 'Venda', 'validate' => true, 'lines' => [
+            ['account' => '211', 'debit' => '23000', 'third_party' => $a['id']], ['account' => '721', 'credit' => '20000'],
+            ['account' => '2433', 'credit' => '3000', 'third_party' => $a['id']]]]);
+        Ledger::saveEntry($db, ['date' => '2025-05-03', 'journal' => 'COM', 'description' => 'Compra', 'validate' => true, 'lines' => [
+            ['account' => '624', 'debit' => '10000'], ['account' => '2432', 'debit' => '1500', 'third_party' => $f['id']],
+            ['account' => '221', 'credit' => '11500', 'third_party' => $f['id']]]]);
+        $state = static function () use ($db): array {
+            $out = [];
+            foreach (Reports::balanceSheet($db, 2025)['sections'] as $s) {
+                foreach ($s['lines'] as $l) {
+                    if ($l['label'] === 'Estado e outros entes públicos') {
+                        $out[$s['key']] = $l['value'];
+                    }
+                }
+            }
+            return $out;
+        };
+        $before = $state();
+        $equity = Reports::balanceSheet($db, 2025)['total_capital_proprio'];
+        Vat::postSettlement($db, 2025, 1, 12);
+        $after = $state();
+        $bal = array_column($db->all("SELECT SUM(debit_cents - credit_cents) AS b FROM v_movements WHERE fiscal_year = 2025 AND account LIKE '24%' GROUP BY account"), 'b');
+        same(array_sum(array_map(static fn($b) => max((int) $b, 0), $bal)), $after['ac'], 'ativo: só contas a favor da empresa');
+        same(array_sum(array_map(static fn($b) => max(-(int) $b, 0), $bal)), $after['pc'], 'passivo: só contas a pagar');
+        same($before['pc'] - $before['ac'], $after['pc'] - $after['ac']);
+        same($equity, Reports::balanceSheet($db, 2025)['total_capital_proprio']);
+    },
     'N5: caixa negativa vai para o passivo e aparece como alerta no painel' => function () {
         $db = demoCompany();
         Ledger::saveEntry($db, ['date' => '2025-05-10', 'journal' => 'CXA', 'description' => 'Despesa em numerário', 'validate' => true, 'lines' => [

@@ -302,3 +302,7 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.35.0 (Balanço com anos por fechar)
 
 - **Balanço** (pedido de 23/12/2026): soma os anos anteriores ainda sem abertura, como o Painel, com uma nota a dizer quais. Vale também para as contas anuais e o seu Anexo, o aviso de perda de metade do capital e o limite dos lucros a distribuir.
+
+## Feito — versão 0.35.1 (Balanço depois do apuramento do IVA)
+
+- **Balanço**: depois do apuramento do IVA, o ativo e o passivo do Estado ficavam ambos inflacionados pelo IVA já apurado, por as contas 24 se separarem por cliente e fornecedor. Passam a contar só por conta.
