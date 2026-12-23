@@ -263,6 +263,29 @@ return [
         same(1, (int) $db->value("SELECT COUNT(*) FROM leave_adjustments WHERE employee_id = ? AND kind = 'inicial'", [$bia['id']]));
         check((bool) $db->value("SELECT 1 FROM audit_log WHERE action = 'pessoal.importacao'"));
     },
+    'ficheiro temporário: sem escrita na pasta do PHP usa a pasta de dados; sem nenhuma, mensagem clara' => function () {
+        $f = \Ideia\TempFile::create('tst');
+        same('', file_get_contents($f), 'criado e vazio');
+        unlink($f);
+        $f = \Ideia\TempFile::create('tst', ['', '/pasta-que-nao-existe']);
+        same(realpath(\Ideia\Companies::dataDir() . '/temp'), realpath(dirname($f)));
+        same(5, file_put_contents($f, 'teste'));
+        unlink($f);
+        rmdir(dirname($f));
+        touch(\Ideia\Companies::dataDir() . '/temp'); // um ficheiro no lugar da pasta: não há onde escrever
+        try {
+            throws(fn() => \Ideia\TempFile::create('tst', []), 'ficheiro temporário');
+        } finally {
+            unlink(\Ideia\Companies::dataDir() . '/temp');
+        }
+    },
+    'nenhum ficheiro temporário fora de TempFile' => function () {
+        foreach (glob(IDEIA_ROOT . '/src/{,*/}*.php', GLOB_BRACE) as $f) {
+            if (basename($f) !== 'TempFile.php') {
+                same(false, str_contains((string) file_get_contents($f), 'tempnam('), basename($f));
+            }
+        }
+    },
     'importar: .xlsx com números e datas do Excel, coluna escolhida à mão e guardada; 50 trabalhadores em menos de 5 s' => function () {
         $db = b1Setup();
         $rows = [['Lista do pessoal', '', '', '', '', ''], ['Nome', 'NIF', 'Vencimento base', 'Admissão', 'Remuneração', 'Taxa de IRPS (%)']];

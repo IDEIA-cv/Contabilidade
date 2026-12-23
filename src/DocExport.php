@@ -174,7 +174,7 @@ final class DocExport
         if (!class_exists(\ZipArchive::class)) {
             throw new UserError('A extensão zip do PHP não está ativa (php.ini: extension=zip).');
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'exp');
+        $tmp = TempFile::create('exp');
         $z = new \ZipArchive();
         $z->open($tmp, \ZipArchive::OVERWRITE);
         foreach ($files as $name => $content) {

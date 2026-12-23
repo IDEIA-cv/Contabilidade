@@ -903,7 +903,7 @@ final class Efatura
         if (!class_exists(\ZipArchive::class)) {
             throw new UserError('A extensão zip do PHP não está ativa.');
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'dfe');
+        $tmp = TempFile::create('dfe');
         $z = new \ZipArchive();
         $z->open($tmp, \ZipArchive::OVERWRITE);
         foreach ($files as $name => $xml) {
@@ -1032,7 +1032,7 @@ final class Efatura
         if (!function_exists('curl_init')) {
             throw new UserError('A extensão curl do PHP não está ativa (necessária para comunicar com o Middleware).');
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'dfe');
+        $tmp = TempFile::create('dfe');
         file_put_contents($tmp, $zip);
         $ch = curl_init($url);
         curl_setopt_array($ch, [

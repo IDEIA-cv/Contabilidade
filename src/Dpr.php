@@ -821,7 +821,7 @@ final class Dpr
         if (!class_exists(\ZipArchive::class)) {
             throw new UserError('A extensão zip do PHP não está ativa: descarregue os ficheiros XML em separado.');
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'dpr');
+        $tmp = TempFile::create('dpr');
         $z = new \ZipArchive();
         $z->open($tmp, \ZipArchive::OVERWRITE);
         foreach ($files as $k => $x) {
