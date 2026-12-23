@@ -80,7 +80,8 @@ jobs:
           EOF
           sudo a2dissite 000-default >/dev/null
           sudo a2ensite ideia >/dev/null
-          sudo systemctl restart apache2
+          # se não arrancar, o error.log fica vazio: o motivo só aparece no journal (e na lista de portas ocupadas)
+          sudo systemctl restart apache2 || { sudo journalctl -u apache2 --no-pager -n 40; sudo apache2ctl configtest; sudo ss -ltnp; exit 1; }
           # empresa de demonstração no modo local, como o utilizador do Apache (que não lê a pasta do runner: usa a cópia instalada)
           sudo -u www-data php /var/www/local/contabilidade/tools/seed-demo.php /var/www/local/contabilidade/data --aceitar-termos
 

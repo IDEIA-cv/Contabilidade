@@ -205,6 +205,7 @@ export const HELP = {
       'Registe cada trabalhador com o vencimento base e os abonos fixos (alimentação, transporte…). Os avisos mostram o que falta (NIF, n.º de INPS) ou vencimentos abaixo do salário mínimo.',
       'Ao longo do mês: registe as ausências e as horas extra em "Faltas e horas extra". Entram sozinhas no processamento, pelo valor-hora (art. 210.º do Código Laboral).',
       'Todos os meses: "Novo processamento", acrescente subsídios ou outros abonos, confira e "Lançar na contabilidade". Uma falta registada depois de lançar entra no mês seguinte como acerto.',
+      'Se começar a usar o Pessoal a meio, não processe meses cujos salários já estão na contabilidade: contavam a dobrar. O programa avisa quando encontra salários lançados à mão ou importados nesse mês.',
       'Registe o pagamento dos salários e, até ao dia 15 do mês seguinte, o pagamento do INPS e do IRPS no cartão "Obrigações do dia 15".',
       'Férias: em "Férias e 13.º mês" marque as férias de cada um e veja o saldo e o mapa do ano. Numa empresa que já existia, comece pelo "Saldo inicial" de cada trabalhador (ou importe-o com "Importar").',
       'Em dezembro (se a empresa paga o 13.º mês) e no mês em que alguém sai, use "Propor 13.º mês" e "Propor férias da saída" no processamento em rascunho.',

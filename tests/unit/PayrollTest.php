@@ -28,6 +28,24 @@ function itemId(Db $db, string $code): int
 }
 
 return [
+    'aviso: o mês já tem salários na contabilidade que não vieram do Pessoal' => function () {
+        $db = payrollSetup();
+        Payroll::saveEmployee($db, ['name' => 'Ana', 'nif' => '123456789', 'base_cents' => '50 000', 'irps_mode' => 'tabela']);
+        $manual = fn(string $date) => Ledger::saveEntry($db, ['date' => $date, 'journal' => 'SAL', 'description' => 'Salários importados', 'source' => 'csv', 'validate' => true,
+            'lines' => [['account' => '632', 'debit_cents' => 5000000, 'credit_cents' => 0], ['account' => '231', 'debit_cents' => 0, 'credit_cents' => 5000000]]]);
+        $manual('2025-02-28');
+        $run = Payroll::create($db, 2025, 3);
+        same(null, $run['other_costs'], 'mês sem salários (os de fevereiro não contam)');
+        same(null, Payroll::post($db, (int) $run['id'])['other_costs'], 'o próprio lançamento não avisa');
+        same(null, Payroll::unpost($db, (int) $run['id'])['other_costs'], 'nem o lançamento anulado');
+        $e = $manual('2025-03-22');
+        $other = Payroll::get($db, (int) $run['id'])['other_costs'];
+        same(5000000, $other['total']);
+        same([(int) $e['id']], array_column($other['entries'], 'id'));
+        same(5000000, Payroll::post($db, (int) $run['id'])['other_costs']['total'], 'depois de lançar continua a avisar, só pelo que veio de fora');
+        Ledger::reverseEntry($db, (int) $e['id'], '2025-03-31');
+        same(null, Payroll::get($db, (int) $run['id'])['other_costs'], 'o importado foi anulado');
+    },
     'IRPS: fórmula de retenção (exemplos publicados, limiar, mínimo e continuidade)' => function () {
         $t = FiscalParams::published()['irps_table'];
         $w = fn(int $cve) => FiscalParams::irpsWithholding($t, $cve * 100);

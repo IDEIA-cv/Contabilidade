@@ -306,3 +306,7 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.35.1 (Balanço depois do apuramento do IVA)
 
 - **Balanço**: depois do apuramento do IVA, o ativo e o passivo do Estado ficavam ambos inflacionados pelo IVA já apurado, por as contas 24 se separarem por cliente e fornecedor. Passam a contar só por conta.
+
+## Feito — versão 0.36.0 (salários que já estão na contabilidade)
+
+- **Pessoal** (pedido de 23/12/2026): o processamento de um mês que já tem salários na contabilidade, lançados à mão ou importados, mostra um aviso com os lançamentos encontrados, e a confirmação de "Lançar" repete-o. Não impede o lançamento. Ver [18](18-fiscalidade-e-pessoal.md).
