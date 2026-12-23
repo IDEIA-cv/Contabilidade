@@ -88,7 +88,7 @@ final class Profits
         $reserveMin = min($need, self::ceilDiv($profit * $profitBp, 10000), $base);
         $full = $reserve + $reserveMin >= $target;
         $distributable = $base - $reserveMin;
-        $equity = (int) Reports::balanceSheet($db, $year)['total_capital_proprio'];
+        $equity = (int) Reports::balanceSheet($db, $year, 12, true)['total_capital_proprio'];
         $art40 = $equity - $capital - ($reserve + $reserveMin);
         $maxDiv = $full ? max(0, min($distributable, $art40)) : 0;
         $minDiv = min($maxDiv, self::ceilDiv($distributable * $divBp, 10000));

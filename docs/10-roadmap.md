@@ -298,3 +298,7 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.34.0 (categorias dos artigos do Vendus)
 
 - **Categorias do Vendus** (pedido de 22/12/2026): passam a tipos de artigo, também nos artigos já importados. Ver [31](31-importacao-vendus.md).
+
+## Feito — versão 0.35.0 (Balanço com anos por fechar)
+
+- **Balanço** (pedido de 23/12/2026): soma os anos anteriores ainda sem abertura, como o Painel, com uma nota a dizer quais. Vale também para as contas anuais e o seu Anexo, o aviso de perda de metade do capital e o limite dos lucros a distribuir.

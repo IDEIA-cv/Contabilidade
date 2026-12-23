@@ -1,7 +1,7 @@
 // Relatórios: balancete, extrato de conta (razão), diário, balanço e demonstração dos resultados.
 import { api } from '../api.js';
 import { state, go, cpath, setCrumbs } from '../main.js';
-import { esc, money, fmtDate, monthOptions, tableToCsv, signClass, MONTHS_FULL, pager, bindPager } from '../util.js';
+import { carriedText, esc, money, fmtDate, monthOptions, tableToCsv, signClass, MONTHS_FULL, pager, bindPager } from '../util.js';
 import { tableToXlsx } from '../xlsx.js';
 
 const TITLES = { balancete: 'Balancete', razao: 'Extrato de conta', diario: 'Diário', balanco: 'Balanço', dr: 'Demonstração dos resultados por naturezas' };
@@ -108,6 +108,7 @@ export async function render({ view, params, query }) {
     const s = Object.fromEntries(r.sections.map((x) => [x.key, x]));
     const head = (t) => `<thead><tr><th>${t}</th><th class="num">${p ? y : 'ECV'}</th>${p ? `<th class="num">${y - 1}</th>` : ''}</tr></thead>`;
     out.innerHTML = `<p class="muted">Balanço em ${fmtDate(r.date)} (antes do apuramento de resultados)${p ? `, comparado com ${fmtDate(p.date)}` : ''}. Valores em ECV.</p>
+      ${r.carried_years.length ? `<p class="muted" data-carried>${esc(carriedText(r.carried_years, y))}</p>` : ''}
       <div class="grid cols-2"><div class="table-wrap"><table>${head('Ativo')}<tbody>${sec(s.anc)}${sec(s.ac)}
         <tr class="total"><td>TOTAL DO ATIVO</td><td class="num">${money(r.total_ativo)}</td>${pc(p?.total_ativo)}</tr></tbody></table></div>
       <div class="table-wrap"><table>${head('Capital próprio e passivo')}<tbody>${sec(s.cp)}${sec(s.pnc)}${sec(s.pc)}
