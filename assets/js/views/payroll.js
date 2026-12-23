@@ -34,6 +34,7 @@ const STATUS = {
   pago: '<span class="badge good">Pago</span>',
   rascunho: '<span class="badge">Processamento em rascunho</span>',
   sem_valor: '<span class="badge">Nada a pagar</span>',
+  historico: '<span class="badge">Fora do Pessoal</span>',
   por_exportar: '<span class="badge warn">Por exportar</span>',
   exportada: '<span class="badge good">Exportada</span>',
 };
@@ -145,7 +146,7 @@ async function renderHome({ view, query = {} }) {
     <div class="card"><h2>Processamentos de ${state.year}</h2><div class="table-wrap"><table>
       <thead><tr><th>Mês</th><th>Data</th><th class="num">Trabalhadores</th><th class="num">Ilíquido</th><th class="num">Líquido</th><th>Estado</th></tr></thead>
       <tbody>${runs.map((r) => `<tr><td><a href="#/${cpath('pessoal/processamento/' + r.id)}">${MONTHS_FULL[r.month - 1]} ${r.year}</a></td><td>${fmtDate(r.date)}</td><td class="num">${r.employees}</td>
-        <td class="num">${money(r.gross)}</td><td class="num">${money(r.net)}</td><td>${r.status === 'lancado' ? `<span class="badge good">Lançado</span>${r.payment_entry_id ? ' <span class="badge good">Pago</span>' : ''}` : '<span class="badge warn">Rascunho</span>'}</td></tr>`).join('')
+        <td class="num">${money(r.gross)}</td><td class="num">${money(r.net)}</td><td>${Number(r.historic) ? '<span class="badge">Histórico</span>' : r.status === 'lancado' ? `<span class="badge good">Lançado</span>${r.payment_entry_id ? ' <span class="badge good">Pago</span>' : ''}` : '<span class="badge warn">Rascunho</span>'}</td></tr>`).join('')
         || '<tr><td colspan="6" class="empty">Ainda não há processamentos neste exercício.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Trabalhadores</h2><div class="table-wrap"><table id="emps">
       <thead><tr><th>Nome</th><th>NIF</th><th>INPS</th><th>Categoria</th><th class="num">Vencimento base</th><th class="num">Abonos fixos</th><th>IRPS</th><th>Estado</th><th><span class="sr-only">Ações</span></th></tr></thead>
@@ -260,6 +261,7 @@ async function renderRun({ view }, id) {
   const label = `${MONTHS_FULL[r.month - 1]} ${r.year}`;
   setCrumbs('Pessoal', `Salários de ${label}`);
   const draft = r.status === 'rascunho';
+  const historic = Number(r.historic) === 1; // recibos importados: os salários foram lançados fora do Pessoal
   const reload = () => renderRun({ view }, id);
   const names = { base: 'Base', absence: 'Faltas', irps: 'IRPS', other_deductions: 'Outros descontos' };
   const irpsHint = (l) => (Number(l.irps_manual) ? 'manual' : (l.irps_mode === 'tabela' ? 'tabela' : `taxa ${pct(l.irps_bp)}`));
@@ -286,12 +288,14 @@ async function renderRun({ view }, id) {
   const obRow = (o) => `<tr><td>${esc(o.label)}</td><td class="num">${o.amount === null ? '—' : money(o.amount)}</td><td>${fmtDate(o.due)}</td><td>${STATUS[o.status]}${o.late ? ' <span class="small muted">fora do prazo</span>' : ''}</td>
     <td>${o.kind === 'dpr' ? (draft ? '' : dprAction(o, r.year, r.month)) : o.entry ? `<a href="#/${cpath('lancamento/' + o.entry.id)}">${esc(o.entry.journal)}/${o.entry.number}</a> · ${fmtDate(o.entry.date)}` : (['por_pagar', 'atraso'].includes(o.status) ? `<button class="link-btn" data-pay data-obk="${o.kind}">Registar pagamento</button>` : '')}</td></tr>`;
   view.innerHTML = `
-    <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge good">Pago</span>' : ''}
+    <div class="page-head"><div><h1>Salários de ${label}</h1><p>${draft ? '<span class="badge warn">Rascunho</span>' : historic ? '<span class="badge">Histórico</span>' : '<span class="badge good">Lançado</span>'} ${r.payment_entry ? '<span class="badge good">Pago</span>' : ''}
       <span class="small muted">INPS trabalhador ${pct(r.inps_employee_bp)} · entidade ${Number(r.inps_employer_bp) === 0 && state.info?.regime === 'rempe' ? '0% (incluído no TEU)' : pct(r.inps_employer_bp)} · IRPS ${r.irps_table ? 'pela tabela copiada dos parâmetros' : 'sem tabela'} · data ${fmtDate(r.date)}</span></p></div>
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button><button id="slips">Recibos (todos)</button><button id="transfers">Transferências bancárias</button>
         ${draft && r.lines.some((l) => l.end_date && l.end_date.slice(0, 7) === `${r.year}-${String(r.month).padStart(2, '0')}`) ? '<button id="exit-leave" data-edit title="Férias vencidas e não gozadas e proporcionais do ano de quem sai neste mês (art. 62.º)">Propor férias da saída</button>' : ''}${draft ? '<button id="christmas" data-edit title="Põe no abono Subsídio de Natal o 13.º mês de cada trabalhador pela assiduidade dos 12 meses (art. 206.º). Só se a empresa o paga.">Propor 13.º mês</button><button id="sync" data-edit title="Volta a ler as faltas e horas extra registadas">Atualizar faltas e horas</button><button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
-        ${!draft && !r.payment_entry ? '<button id="unpost" class="danger" data-undo>Anular lançamento</button><button class="primary" id="pay" data-pay>Registar pagamento</button>' : ''}</div></div>
-    ${other ? `<div class="alert warn" id="other-costs"><b>${label} já tem salários na contabilidade:</b> ${money(other.total)} em ${other.entries.length === 1 ? 'um lançamento' : `${other.entries.length} lançamentos`} que não ${other.entries.length === 1 ? 'veio' : 'vieram'} do Pessoal.
+        ${historic ? '<button class="danger" id="del" data-del>Apagar histórico</button>' : ''}${!draft && !historic && !r.payment_entry ? '<button id="unpost" class="danger" data-undo>Anular lançamento</button><button class="primary" id="pay" data-pay>Registar pagamento</button>' : ''}</div></div>
+    ${historic ? `<div class="alert info" id="historic"><b>Recibos importados.</b> Os salários deste mês foram lançados na contabilidade fora do Pessoal${other ? `: ${money(other.total)}, e estes recibos somam ${money(r.totals.gross)}` : ''}. Aqui servem para os recibos, o mapa anual e as declarações; não mudam as contas.
+      ${other ? `<br>${other.entries.slice(0, 5).map((e) => `<a href="#/${cpath('lancamento/' + e.id)}">${esc(e.journal)}${e.number ? '/' + e.number : ' (rascunho)'}</a> · ${fmtDate(e.date)} · ${esc(e.description)} · ${money(e.amount)}`).join('<br>')}` : ''}</div>` : ''}
+    ${other && !historic ? `<div class="alert warn" id="other-costs"><b>${label} já tem salários na contabilidade:</b> ${money(other.total)} em ${other.entries.length === 1 ? 'um lançamento' : `${other.entries.length} lançamentos`} que não ${other.entries.length === 1 ? 'veio' : 'vieram'} do Pessoal.
       ${draft ? 'Se forem os mesmos salários, não lance este processamento: contavam a dobrar.' : 'Se forem os mesmos salários, estão a contar a dobrar: anule este lançamento ou o outro.'}
       <br>${other.entries.slice(0, 5).map((e) => `<a href="#/${cpath('lancamento/' + e.id)}">${esc(e.journal)}${e.number ? '/' + e.number : ' (rascunho)'}</a> · ${fmtDate(e.date)} · ${esc(e.description)} · ${money(e.amount)}`).join('<br>')}${other.entries.length > 5 ? `<br>e mais ${other.entries.length - 5}.` : ''}</div>` : ''}
     ${warned.length ? `<div class="alert warn" id="warnings"><b>${r.warnings_count} aviso${r.warnings_count > 1 ? 's' : ''}</b> (não impedem o lançamento):<br>${warned.map((l) => `${esc(l.name)}: ${l.warnings.map(esc).join(' ')}`).join('<br>')}</div>` : ''}
@@ -429,7 +433,7 @@ async function renderRun({ view }, id) {
     try { await api.post('payroll.refresh', { id }); toast('Taxas atualizadas.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#del')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Apagar processamento?', 'O processamento em rascunho é apagado.', 'Apagar', { danger: true }))) return;
+    if (!(await confirmDialog(historic ? 'Apagar histórico?' : 'Apagar processamento?', historic ? 'Os recibos importados deste mês saem do Pessoal. A contabilidade não muda.' : 'O processamento em rascunho é apagado.', 'Apagar', { danger: true }))) return;
     await api.post('payroll.delete', { id }); go(cpath('pessoal'));
   });
   view.querySelector('#post')?.addEventListener('click', async () => {

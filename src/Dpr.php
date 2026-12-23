@@ -202,7 +202,7 @@ final class Dpr
     public static function hasContent(Db $db, int $year, int $month): bool
     {
         $ym = sprintf('%04d-%02d', $year, $month);
-        return (bool) $db->value("SELECT 1 FROM payroll_runs WHERE year = ? AND month = ? AND status = 'lancado'", [$year, $month])
+        return (bool) $db->value("SELECT 1 FROM payroll_runs WHERE year = ? AND month = ? AND status = 'lancado' AND historic = 0", [$year, $month])
             || (bool) $db->value("SELECT 1 FROM purchase_docs d WHERE d.status = 'registado' AND substr(d.date, 1, 7) = ? AND (
                     (d.type = 'FP' AND (d.withholding_cents > 0 OR d.dpr_type IS NOT NULL))
                     OR (d.type = 'PG' AND EXISTS (SELECT 1 FROM purchase_settlements s JOIN purchase_docs f ON f.id = s.invoice_id
@@ -226,7 +226,7 @@ final class Dpr
         for ($m = strtotime($from . '-01'); $m <= $t; $m = strtotime('+1 month', $m)) {
             [$y, $mo] = [(int) date('Y', $m), (int) date('n', $m)];
             $current = $m === $t;
-            if ($current ? !$db->value("SELECT 1 FROM payroll_runs WHERE year = ? AND month = ? AND status = 'lancado'", [$y, $mo]) : !self::hasContent($db, $y, $mo)) {
+            if ($current ? !$db->value("SELECT 1 FROM payroll_runs WHERE year = ? AND month = ? AND status = 'lancado' AND historic = 0", [$y, $mo]) : !self::hasContent($db, $y, $mo)) {
                 continue;
             }
             $s = self::monthStatus($db, $y, $mo, $today);
@@ -821,7 +821,7 @@ final class Dpr
         if (!class_exists(\ZipArchive::class)) {
             throw new UserError('A extensão zip do PHP não está ativa: descarregue os ficheiros XML em separado.');
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'dpr');
+        $tmp = TempFile::create('dpr');
         $z = new \ZipArchive();
         $z->open($tmp, \ZipArchive::OVERWRITE);
         foreach ($files as $k => $x) {

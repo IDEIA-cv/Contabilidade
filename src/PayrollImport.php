@@ -119,7 +119,7 @@ final class PayrollImport
         if (!class_exists(\ZipArchive::class)) {
             throw new UserError('Este PHP não lê ficheiros .xlsx (falta a extensão zip). Grave a folha como CSV e importe o CSV.');
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'ideia-xlsx');
+        $tmp = TempFile::create('ideia-xlsx');
         file_put_contents($tmp, $content);
         $zip = new \ZipArchive();
         try {
@@ -367,7 +367,7 @@ final class PayrollImport
             'weekly_hours' => $e['weekly_hours'] === null ? '' : (string) $e['weekly_hours']];
     }
 
-    private static function money(mixed $v, string $label): int
+    public static function money(mixed $v, string $label): int
     {
         if (is_int($v) || is_float($v)) {
             return (int) round($v * 100);

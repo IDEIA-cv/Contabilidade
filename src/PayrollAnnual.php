@@ -70,7 +70,7 @@ final class PayrollAnnual
      * Conferência com a contabilidade, no diário SAL do ano (lançamentos validados): movimento líquido de cada conta nos
      * lançamentos do Pessoal (os dos processamentos e os seus estornos, por isso um processamento anulado soma zero) e,
      * à parte, nos lançamentos feitos à mão nesse diário (por exemplo, salários lançados antes de usar o Pessoal).
-     * diff = Pessoal − mapa; manual ≠ 0 é só um aviso.
+     * diff = Pessoal + histórico − mapa; manual (o lançado fora do Pessoal menos o histórico importado) ≠ 0 é só um aviso.
      */
     public static function check(Db $db, int $year, array $total): array
     {
@@ -80,6 +80,9 @@ final class PayrollAnnual
                 WHERE e.journal = 'SAL' AND e.status = 'validado' AND e.fiscal_year = ? AND (l.account = ? OR l.account LIKE ?) AND " . ($fromPayroll ? $mine : "NOT {$mine}"),
                 [$year, $account, $account . '%']);
         };
+        // meses de histórico: estão no mapa, mas o seu lançamento não veio do Pessoal
+        $h = $db->one("SELECT COALESCE(SUM(l.inps_employee_cents + l.inps_employer_cents), 0) AS inps, COALESCE(SUM(l.irps_cents), 0) AS irps, COALESCE(SUM(l.net_cents), 0) AS net
+            FROM payroll_lines l JOIN payroll_runs r ON r.id = l.run_id WHERE r.year = ? AND r.historic = 1", [$year]);
         $out = [];
         foreach ([
             'inps' => ['INPS (trabalhador e entidade)', FiscalParams::account($db, 'acc_inps'), $total['inps_employee'] + $total['inps_employer']],
@@ -87,7 +90,8 @@ final class PayrollAnnual
             'net' => ['Remunerações líquidas a pagar', FiscalParams::account($db, 'acc_payroll_payable'), $total['net']],
         ] as $k => [$label, $account, $map]) {
             $ledger = $net($account, true);
-            $out[$k] = ['label' => $label, 'account' => $account, 'map' => $map, 'ledger' => $ledger, 'diff' => $ledger - $map, 'manual' => $net($account, false)];
+            $out[$k] = ['label' => $label, 'account' => $account, 'map' => $map, 'ledger' => $ledger, 'historic' => (int) $h[$k], 'diff' => $ledger + (int) $h[$k] - $map,
+                'manual' => $net($account, false) - (int) $h[$k]];
         }
         return $out;
     }

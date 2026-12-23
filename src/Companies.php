@@ -186,7 +186,7 @@ final class Companies
     {
         Crypto::checkPassword($password);
         $db = self::open($id);
-        $tmp = tempnam(sys_get_temp_dir(), 'ideia');
+        $tmp = TempFile::create('ideia');
         @unlink($tmp); // VACUUM INTO exige que o destino não exista
         try {
             self::snapshot($db, $tmp);
@@ -210,7 +210,7 @@ final class Companies
             if ($password === '') {
                 throw new UserError('Esta cópia está encriptada. Indique a palavra-passe da cópia.');
             }
-            $plainFile = tempnam(sys_get_temp_dir(), 'ideia');
+            $plainFile = TempFile::create('ideia');
             try {
                 file_put_contents($plainFile, Crypto::decrypt((string) file_get_contents($tmpFile), $password));
                 return self::restore($plainFile, $originalName);

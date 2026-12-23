@@ -310,3 +310,11 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.36.0 (salários que já estão na contabilidade)
 
 - **Pessoal** (pedido de 23/12/2026): o processamento de um mês que já tem salários na contabilidade, lançados à mão ou importados, mostra um aviso com os lançamentos encontrados, e a confirmação de "Lançar" repete-o. Não impede o lançamento. Ver [18](18-fiscalidade-e-pessoal.md).
+
+## Feito — versão 0.36.1 (ficheiros temporários no XAMPP do Mac)
+
+- **Ficheiros temporários** (`src/TempFile.php`): no Apache do XAMPP do Mac, a pasta temporária do PHP pode não aceitar escrita. A importação de trabalhadores em Excel, os ZIP (DPR, documentos, e-Fatura e recebidos) e as cópias encriptadas falhavam. Passam a usar, nesse caso, a pasta `temp` dentro da pasta de dados, e o ficheiro é apagado logo a seguir.
+
+## Feito — versão 0.37.0 (recibos de meses já lançados)
+
+- **Pessoal** (pedido de 23/12/2026): importar os recibos por trabalhador de meses cujos salários já estão na contabilidade. Ficam como histórico, para os recibos, o mapa anual e as declarações, sem criar nem alterar lançamentos. Ver [18](18-fiscalidade-e-pessoal.md).

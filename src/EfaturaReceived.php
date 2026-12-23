@@ -27,7 +27,7 @@ final class EfaturaReceived
             if (!class_exists(\ZipArchive::class)) {
                 throw new UserError('A extensão zip do PHP não está ativa: descompacte o ficheiro e envie os XML.');
             }
-            $tmp = tempnam(sys_get_temp_dir(), 'dfe');
+            $tmp = TempFile::create('dfe');
             file_put_contents($tmp, $content);
             $z = new \ZipArchive();
             if ($z->open($tmp) !== true) {

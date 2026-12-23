@@ -104,6 +104,7 @@ jobs:
           node tests/e2e/payroll-fase-b1.mjs
           node tests/e2e/payroll-fase-b2.mjs
           node tests/e2e/payroll-fase-c.mjs
+          node tests/e2e/payroll-historico.mjs
           node tests/e2e/sociedades.mjs
           node tests/e2e/socios.mjs
           node tests/e2e/prestacao-contas.mjs

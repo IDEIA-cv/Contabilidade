@@ -555,6 +555,8 @@ export const HELP = {
     steps: [
       'Descarregue o modelo, preencha uma linha por trabalhador e escolha o ficheiro.',
       'Veja primeiro o que vai acontecer a cada linha. Só grava se não houver erros, e grava tudo de uma vez.',
+      'Recibos de meses já lançados: se os salários de meses anteriores já estão na contabilidade, traga os recibos de cada pessoa em "Recibos de meses já lançados". Primeiro crie as fichas dos trabalhadores.',
+      'Esses meses ficam como histórico: aparecem nos recibos, no mapa anual e nas declarações, e a contabilidade não muda. Para corrigir um mês, importe-o outra vez ou apague o histórico.',
     ],
     terms: [],
   },
