@@ -196,7 +196,7 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `irpc.preview` | GET | `year`, `additions?`, `deductions?` |
 | `irpc.post` | POST (contabilista) | `year`, `additions?`, `deductions?` |
 | `payroll.employees` / `payroll.employee_save` | GET / POST | ficha do trabalhador |
-| `payroll.runs` / `payroll.get` | GET | `year?` / `id` |
+| `payroll.runs` / `payroll.get` | GET | `year?` / `id` (`other_costs`: salários do mês já na contabilidade que não vieram do Pessoal, ou `null`) |
 | `payroll.create` | POST | `year`, `month`, `date?` |
 | `payroll.line_save` | POST | `id` (linha) e só os campos alterados: `base`, `allowance`, `other`, `absence`, `irps` (vazio = taxa da ficha), `other_deductions` |
 | `payroll.post` / `payroll.unpost` / `payroll.delete` | POST | `id` |

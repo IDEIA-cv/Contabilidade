@@ -278,6 +278,7 @@ async function renderRun({ view }, id) {
   const cell = (l, k) => draft
     ? `<input name="${k}" class="num" style="width:7.5em" inputmode="decimal" value="${val(l, k) ? money(val(l, k)) : ''}" aria-label="${names[k]}${k === 'absence' ? ' indicadas à mão' : ''} de ${esc(l.name)}"${k === 'irps' ? ` placeholder="${Number(l.irps_manual) ? '' : 'calculado'}" title="${Number(l.irps_manual) ? 'Indicado à mão; apague para voltar ao cálculo' : 'Calculado; escreva um valor para o indicar à mão'}"` : ''}>${k === 'irps' ? `<div class="small muted">${irpsHint(l)}</div>` : ''}`
     : `${money(l[k + '_cents'])}${k === 'irps' ? `<div class="small muted">${irpsHint(l)}</div>` : ''}`;
+  const other = r.other_costs; // salários do mês já lançados à mão ou importados
   const warned = r.lines.filter((l) => l.warnings.length);
   const dedCell = (l) => `${money(l.other_deductions_cents)}<div class="small">${draft
     ? `<button class="link-btn" data-ded="${l.id}" aria-label="Descontos de ${esc(l.name)}">${l.deductions.length ? `${l.deductions.length} desconto${l.deductions.length > 1 ? 's' : ''}` : 'acrescentar'}</button>`
@@ -290,6 +291,9 @@ async function renderRun({ view }, id) {
       <div class="toolbar"><a class="btn" href="#/${cpath('pessoal')}">Voltar</a><button id="xlsx">Mapa INPS/IRPS (Excel)</button><button id="fos">Folha de remunerações (FOS)</button><button id="slips">Recibos (todos)</button><button id="transfers">Transferências bancárias</button>
         ${draft && r.lines.some((l) => l.end_date && l.end_date.slice(0, 7) === `${r.year}-${String(r.month).padStart(2, '0')}`) ? '<button id="exit-leave" data-edit title="Férias vencidas e não gozadas e proporcionais do ano de quem sai neste mês (art. 62.º)">Propor férias da saída</button>' : ''}${draft ? '<button id="christmas" data-edit title="Põe no abono Subsídio de Natal o 13.º mês de cada trabalhador pela assiduidade dos 12 meses (art. 206.º). Só se a empresa o paga.">Propor 13.º mês</button><button id="sync" data-edit title="Volta a ler as faltas e horas extra registadas">Atualizar faltas e horas</button><button id="refresh" data-edit title="Volta a copiar as taxas de INPS e a tabela de IRPS dos Parâmetros fiscais">Atualizar taxas</button><button class="danger" id="del" data-del>Apagar</button><button class="primary" id="post" data-edit>Lançar na contabilidade</button>' : ''}
         ${!draft && !r.payment_entry ? '<button id="unpost" class="danger" data-undo>Anular lançamento</button><button class="primary" id="pay" data-pay>Registar pagamento</button>' : ''}</div></div>
+    ${other ? `<div class="alert warn" id="other-costs"><b>${label} já tem salários na contabilidade:</b> ${money(other.total)} em ${other.entries.length === 1 ? 'um lançamento' : `${other.entries.length} lançamentos`} que não ${other.entries.length === 1 ? 'veio' : 'vieram'} do Pessoal.
+      ${draft ? 'Se forem os mesmos salários, não lance este processamento: contavam a dobrar.' : 'Se forem os mesmos salários, estão a contar a dobrar: anule este lançamento ou o outro.'}
+      <br>${other.entries.slice(0, 5).map((e) => `<a href="#/${cpath('lancamento/' + e.id)}">${esc(e.journal)}${e.number ? '/' + e.number : ' (rascunho)'}</a> · ${fmtDate(e.date)} · ${esc(e.description)} · ${money(e.amount)}`).join('<br>')}${other.entries.length > 5 ? `<br>e mais ${other.entries.length - 5}.` : ''}</div>` : ''}
     ${warned.length ? `<div class="alert warn" id="warnings"><b>${r.warnings_count} aviso${r.warnings_count > 1 ? 's' : ''}</b> (não impedem o lançamento):<br>${warned.map((l) => `${esc(l.name)}: ${l.warnings.map(esc).join(' ')}`).join('<br>')}</div>` : ''}
     ${!r.min_wage_set ? `<div class="alert info small">Indique o salário mínimo em <a href="#/${cpath('empresa')}">Parâmetros fiscais</a> para ser avisado de vencimentos abaixo dele.</div>` : ''}
     <div class="card"><div class="table-wrap"><table id="tbl">
@@ -430,7 +434,7 @@ async function renderRun({ view }, id) {
   });
   view.querySelector('#post')?.addEventListener('click', async () => {
     const warn = r.warnings_count ? ` Há ${r.warnings_count} aviso${r.warnings_count > 1 ? 's' : ''} por rever (ver no topo).` : '';
-    if (!(await confirmDialog('Lançar salários?', `É criado e validado o lançamento de ${label} no diário de salários.${warn}`, 'Lançar'))) return;
+    if (!(await confirmDialog('Lançar salários?', `É criado e validado o lançamento de ${label} no diário de salários.${other ? ` Atenção: este mês já tem ${money(other.total)} de salários na contabilidade. Se forem os mesmos, passam a contar a dobrar.` : ''}${warn}`, 'Lançar'))) return;
     try { await api.post('payroll.post', { id }); toast('Salários lançados.', 'good'); reload(); } catch (e) { toast(e, 'bad'); }
   });
   view.querySelector('#unpost')?.addEventListener('click', async () => {

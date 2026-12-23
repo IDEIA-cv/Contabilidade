@@ -1,9 +1,10 @@
 {
-  "versao": "0.35.1",
+  "versao": "0.36.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Corrige o Balanço depois do apuramento do IVA.",
+  "resumo": "Avisa quando o mês a processar já tem salários na contabilidade.",
   "novidades": [
+    "Pessoal: aviso quando o mês já tem salários na contabilidade, lançados à mão ou importados, para não contarem a dobrar",
     "Balanço: depois do apuramento do IVA, o que a empresa deve e tem a receber do Estado aparece pelo valor certo",
     "Balanço e contas anuais: com anos anteriores por fechar, os saldos desses anos já vêm somados e uma nota diz quais são"
   ],

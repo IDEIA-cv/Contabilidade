@@ -587,7 +587,28 @@ final class Payroll
         $r['entry'] = $entry($r['entry_id']);
         $r['payment_entry'] = $entry($r['payment_entry_id']);
         $r['obligations'] = self::runObligations($db, $r);
+        $r['other_costs'] = self::otherCosts($db, (int) $r['year'], (int) $r['month']);
         return $r;
+    }
+
+    /**
+     * Salários do mês que já estão na contabilidade sem virem do Pessoal (lançados à mão ou importados): lançar o
+     * processamento por cima contava-os a dobrar. Soma os gastos com remunerações (631, 632 e a conta dos Parâmetros
+     * fiscais) dos lançamentos com data desse mês; um lançamento anulado e o seu estorno ficam de fora.
+     * @return array{total:int,entries:list<array<string,mixed>>}|null null quando não há nenhum
+     */
+    public static function otherCosts(Db $db, int $year, int $month): ?array
+    {
+        $first = sprintf('%04d-%02d-01', $year, $month);
+        $account = FiscalParams::account($db, 'acc_payroll_cost');
+        $rows = $db->all("SELECT e.id, e.journal, e.number, e.date, e.description, e.status, SUM(l.debit_cents - l.credit_cents) AS amount
+            FROM entries e JOIN entry_lines l ON l.entry_id = e.id
+            WHERE e.date BETWEEN ? AND ? AND (l.account = ? OR l.account LIKE '631%' OR l.account LIKE '632%')
+              AND e.source NOT IN ('salarios', 'estorno', 'abertura', 'resultados', 'fecho') AND e.reversed_by IS NULL
+            GROUP BY e.id HAVING SUM(l.debit_cents - l.credit_cents) <> 0 ORDER BY e.date, e.id", [$first, date('Y-m-t', strtotime($first)), $account]);
+        $rows = array_map(static fn($e) => ['id' => (int) $e['id'], 'amount' => (int) $e['amount']] + $e, $rows);
+        $total = array_sum(array_column($rows, 'amount'));
+        return $total > 0 ? ['total' => $total, 'entries' => $rows] : null;
     }
 
     /** Cria o processamento de um mês com uma linha por trabalhador ativo nesse mês (taxas de INPS e tabela de IRPS dos Parâmetros fiscais). */

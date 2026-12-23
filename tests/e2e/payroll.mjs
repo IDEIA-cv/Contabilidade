@@ -90,6 +90,7 @@ let run = (await api('payroll.get', { id: runId })).data;
 const ana = () => run.lines.find((l) => l.name === 'Ana E2E');
 check(ana().irps_cents === 1090500, `IRPS pela tabela: 21% × 103 000 − 10 725 = 10 905 (obtido ${ana().irps_cents / 100})`);
 check(ana().inps_employee_cents === 875500, 'INPS 8,5% de 103 000');
+check((await text('#other-costs')).includes('já tem salários na contabilidade'), 'aviso: março já tem salários lançados à mão');
 check(await page.isVisible('#warnings') && (await text('#warnings')).includes('Beto E2E'), 'avisos no topo do processamento');
 await shot('processamento-criado');
 
@@ -131,6 +132,7 @@ for (const [btn, name] of [['#fos', 'fos'], ['#xlsx', 'salarios']]) {
 
 // 7. Lançar (o diálogo menciona os avisos), pagar salários, INPS e IRPS
 await page.click('#post');
+check((await text('.modal')).includes('contar a dobrar'), 'a confirmação de lançar repete o aviso');
 check((await text('.modal .body')).includes('aviso'), 'diálogo de lançamento menciona os avisos');
 await modalOk();
 await page.waitForSelector('#pay');
