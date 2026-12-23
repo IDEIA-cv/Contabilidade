@@ -1,4 +1,4 @@
-# Documentação técnica do IDEIA Contabilidade, versão 0.36.1
+# Documentação técnica do IDEIA Contabilidade, versão 0.37.0
 
 Documentação para a Administração Fiscal prevista no regime jurídico da fatura eletrónica (Decreto-Lei n.º 79/2020, de 12 de novembro, art. 9.º, n.os 3 e 5). Uma cópia de cada versão publicada fica em `docs/tecnica/` no pacote do programa e está disponível no próprio programa (Fatura eletrónica → Documentação oficial → Documentação técnica).
 
@@ -6,8 +6,8 @@ Documentação para a Administração Fiscal prevista no regime jurídico da fat
 |---|---|
 | Programa | IDEIA Contabilidade |
 | Produtor | IDEIA |
-| Versão | 0.36.1 |
-| Versão do esquema de dados | 26 |
+| Versão | 0.37.0 |
+| Versão do esquema de dados | 27 |
 | Licença | Código aberto (ver LICENSE) |
 | Tecnologia | PHP 8 com SQLite (um ficheiro `.ideia` por empresa), interface no browser, sem nuvem |
 
@@ -568,6 +568,7 @@ v13: pessoal (processamento salarial simplificado)
 | salary_due_date | TEXT | v20: prazos guardados no lançamento (um feriado alterado depois não os muda) |
 | inps_due_date | TEXT |  |
 | irps_due_date | TEXT |  |
+| historic | INTEGER | obrigatório; v27: 1 = recibos importados de um mês já lançado fora do Pessoal (sem lançamento próprio) |
 | created_at | TEXT | obrigatório |
 
 ### payroll_lines

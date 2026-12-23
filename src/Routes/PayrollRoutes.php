@@ -13,6 +13,7 @@ use Ideia\Leave;
 use Ideia\MonthClose;
 use Ideia\Payroll;
 use Ideia\PayrollAnnual;
+use Ideia\PayrollHistory;
 use Ideia\PayrollImport;
 
 /** Ações da API: Pessoal, calendário e fecho do mês. Ver Route para as marcas de cada ação. */
@@ -26,6 +27,10 @@ final class PayrollRoutes
             $map = $in['map'] ?? null;
             $map = is_string($map) ? (json_decode($map, true) ?: null) : (is_array($map) ? $map : null);
             return PayrollImport::run($db, $content, $name, $map, Request::int($in, 'year', (int) date('Y')), $req->action === 'payroll.import');
+        };
+        $payrollHistory = static function (Request $req, ?Db $db, array $in): mixed {
+            [, $name, $content] = Request::upload();
+            return PayrollHistory::run($db, $content, $name, $req->action === 'payroll.history_import');
         };
         return [
             'payroll.employees' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Payroll::employees($db)],
@@ -82,6 +87,9 @@ final class PayrollRoutes
             'payroll.christmas' => [Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => Leave::proposeChristmas($db, Request::int($in, 'id', 0))],
             'payroll.import_preview' => [Route::ADMIN | Route::PAYROLL, $payrollImport],
             'payroll.import' => [Route::ADMIN | Route::PAYROLL, $payrollImport],
+            'payroll.history_template' => [Route::READ | Route::ADMIN | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => PayrollHistory::template($db)],
+            'payroll.history_preview' => [Route::ADMIN | Route::PAYROLL, $payrollHistory],
+            'payroll.history_import' => [Route::ADMIN | Route::PAYROLL, $payrollHistory],
             'payroll.annual' => [Route::READ | Route::PAYROLL, static fn(Request $req, ?Db $db, array $in): mixed => PayrollAnnual::annual($db, Request::int($in, 'year', (int) date('Y')))],
             'payroll.declaration' => [Route::READ | Route::PAYROLL, static function (Request $req, ?Db $db, array $in): mixed {
                 return new Download(PayrollAnnual::declarationHtml($db, Request::int($in, 'employee_id', 0), Request::int($in, 'year', (int) date('Y')), !empty($in['autoprint'])),

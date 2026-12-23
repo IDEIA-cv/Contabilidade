@@ -1129,6 +1129,9 @@ final class Payroll
             if ($r['status'] !== 'lancado') {
                 throw new UserError('Lance primeiro o processamento.');
             }
+            if ((int) $r['historic']) {
+                throw new UserError('Este mês é histórico: os salários e os pagamentos já estão na contabilidade.');
+            }
             if ($r['payment_entry_id']) {
                 throw new UserError('O pagamento destes salários já foi registado.');
             }
@@ -1200,6 +1203,7 @@ final class Payroll
             $entry = $r[$col] ? $db->one('SELECT id, journal, number, date FROM entries WHERE id = ?', [$r[$col]]) : null;
             $status = match (true) {
                 $r['status'] !== 'lancado' => 'rascunho',
+                (bool) (int) $r['historic'] => 'historico', // pago e registado fora do Pessoal
                 $amount <= 0 => 'sem_valor',
                 $entry !== null => 'pago',
                 $today > $due => 'atraso',
@@ -1211,7 +1215,7 @@ final class Payroll
         // v0.29: a DPR do mês (declaração, não pagamento): por exportar / exportada, com o mesmo prazo do IRPS
         $d = Dpr::monthStatus($db, (int) $r['year'], (int) $r['month'], $today, $out['irps']['due']);
         $out['dpr'] = ['kind' => 'dpr', 'label' => 'DPR (declaração de rendimentos e retenções)', 'amount' => null, 'due' => $d['due'],
-            'status' => $r['status'] !== 'lancado' ? 'rascunho' : $d['status'], 'entry' => null, 'late' => $d['late'], 'exported_at' => $d['exported_at']];
+            'status' => $r['status'] !== 'lancado' ? 'rascunho' : ((int) $r['historic'] ? 'historico' : $d['status']), 'entry' => null, 'late' => $d['late'], 'exported_at' => $d['exported_at']];
         return $out;
     }
 
@@ -1222,7 +1226,7 @@ final class Payroll
         foreach ($db->all("SELECT id FROM payroll_runs WHERE status = 'lancado'" . ($year ? ' AND year = ?' : '') . ' ORDER BY year, month', $year ? [$year] : []) as $x) {
             $r = self::get($db, (int) $x['id']);
             foreach ($r['obligations'] as $o) {
-                if ($o['status'] === 'sem_valor' || $o['status'] === 'rascunho') {
+                if (in_array($o['status'], ['sem_valor', 'rascunho', 'historico'], true)) {
                     continue;
                 }
                 $rows[] = $o + ['run_id' => (int) $r['id'], 'year' => (int) $r['year'], 'month' => (int) $r['month']];
@@ -1247,6 +1251,9 @@ final class Payroll
             $r = self::get($db, $id);
             if ($r['status'] !== 'lancado') {
                 throw new UserError('Lance primeiro o processamento.');
+            }
+            if ((int) $r['historic']) {
+                throw new UserError('Este mês é histórico: os salários e os pagamentos já estão na contabilidade.');
             }
             $o = $r['obligations'][$kind];
             if ($o['entry']) {
@@ -1285,6 +1292,9 @@ final class Payroll
             if ($r['status'] !== 'lancado') {
                 throw new UserError('O processamento não está lançado.');
             }
+            if ((int) $r['historic']) {
+                throw new UserError('Este mês é histórico e não tem lançamento próprio. Pode apagá-lo do Pessoal: a contabilidade não muda.');
+            }
             if ($r['payment_entry_id']) {
                 throw new UserError('Os salários deste mês já foram pagos: o processamento já não pode ser anulado.');
             }
@@ -1299,10 +1309,14 @@ final class Payroll
 
     public static function delete(Db $db, int $id): void
     {
-        if ($db->value('SELECT status FROM payroll_runs WHERE id = ?', [$id]) !== 'rascunho') {
+        $r = $db->one('SELECT year, month, status, historic FROM payroll_runs WHERE id = ?', [$id]);
+        if (!$r || ($r['status'] !== 'rascunho' && !(int) $r['historic'])) {
             throw new UserError('Só se apaga um processamento em rascunho.');
         }
         $db->run('DELETE FROM payroll_runs WHERE id = ?', [$id]);
+        if ((int) $r['historic']) {
+            $db->audit('pessoal.historico_apagado', ['mes' => sprintf('%02d/%d', $r['month'], $r['year'])]);
+        }
     }
 
     /** Recibo de vencimento (página A4). Com $autoprint abre logo a janela de impressão (guardar como PDF). */

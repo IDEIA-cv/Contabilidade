@@ -367,7 +367,7 @@ final class PayrollImport
             'weekly_hours' => $e['weekly_hours'] === null ? '' : (string) $e['weekly_hours']];
     }
 
-    private static function money(mixed $v, string $label): int
+    public static function money(mixed $v, string $label): int
     {
         if (is_int($v) || is_float($v)) {
             return (int) round($v * 100);

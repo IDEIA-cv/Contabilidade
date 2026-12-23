@@ -2,7 +2,7 @@
 // reconhecidas pelo nome ou escolhidas à mão (a escolha fica guardada), pré-visualização por linha e gravação de tudo ou nada.
 import { api } from '../api.js';
 import { setCrumbs, go, cpath, state } from '../main.js';
-import { esc, toast } from '../util.js';
+import { esc, money, toast } from '../util.js';
 import { downloadXlsx } from '../xlsx.js';
 
 const ACTION = {
@@ -10,6 +10,42 @@ const ACTION = {
   atualiza: '<span class="badge">Atualiza</span>',
   erro: '<span class="badge bad">Erro</span>',
 };
+
+/** Recibos de meses já lançados na contabilidade: pré-visualização por mês e por linha, sem escolha de colunas. */
+function historyCard(card) {
+  let file = null;
+  const out = card.querySelector('#hist-out');
+  const send = (commit) => api.upload(commit ? 'payroll.history_import' : 'payroll.history_preview', file, {});
+  card.querySelector('#hist-model').onclick = async () => {
+    try {
+      const { columns } = await api.get('payroll.history_template');
+      downloadXlsx([columns.map((t) => ({ text: t, bold: true }))], 'modelo_recibos.xlsx', { sheet: 'Recibos' });
+    } catch (e) { toast(e, 'bad'); }
+  };
+  card.querySelector('#hist-file').onchange = (e) => { file = e.target.files[0] || null; out.innerHTML = ''; };
+  const show = (r) => {
+    const bad = r.rows.filter((x) => x.error);
+    out.innerHTML = `
+      ${bad.length ? `<div class="alert warn"><b>${bad.length} linha(s) com erro.</b> Nada é gravado enquanto houver erros.<br>${bad.map((x) => `Linha ${x.line}, ${esc(x.name)} ${esc(x.month)}: ${esc(x.error)}`).join('<br>')}</div>` : ''}
+      <div class="table-wrap"><table id="hist-months"><thead><tr><th>Mês</th><th class="num">Trabalhadores</th><th class="num">Ilíquido dos recibos</th><th class="num">Na contabilidade</th><th class="num">Diferença</th><th>Resultado</th></tr></thead>
+      <tbody>${r.months.map((m) => `<tr><td>${esc(m.month)}</td><td class="num">${m.employees}</td><td class="num">${money(m.gross)}</td><td class="num">${money(m.ledger)}</td>
+        <td class="num">${m.gross - m.ledger ? `<b class="neg">${money(m.gross - m.ledger)}</b>` : '<span class="badge good">Bate</span>'}</td><td>${m.replaces ? 'Substitui' : 'Novo'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Sem meses para importar.</td></tr>'}</tbody></table></div>
+      <p class="small muted">Uma diferença não impede a importação: a contabilidade fica como está.</p>
+      <div class="toolbar"><button class="primary" id="hist-commit" ${bad.length || !r.months.length ? 'disabled' : ''}>Importar ${r.months.length} mês(es)</button></div>`;
+    out.querySelector('#hist-commit').onclick = async () => {
+      try {
+        const done = await send(true);
+        if (!done.saved) { show(done); toast('Nada foi gravado: há linhas com erro.', 'bad'); return; }
+        toast(`Recibos de ${done.months.length} mês(es) importados. A contabilidade não mudou.`, 'good');
+        go(cpath('pessoal'));
+      } catch (e) { toast(e, 'bad'); }
+    };
+  };
+  card.querySelector('#hist-preview').onclick = async () => {
+    if (!file) { toast('Escolha o ficheiro.', 'bad'); return; }
+    try { show(await send(false)); } catch (e) { out.innerHTML = ''; toast(e, 'bad'); }
+  };
+}
 
 export async function render({ view }) {
   setCrumbs('Pessoal', 'Importar trabalhadores');
@@ -25,7 +61,13 @@ export async function render({ view }) {
     </div>
     <p class="small muted">Um trabalhador que já existe (mesmo NIF ou, sem NIF, mesmo nome) é atualizado: só mudam os campos com valor no ficheiro. "Férias por gozar" entra como saldo inicial e "já gozadas" como dias gozados antes do programa; importar outra vez substitui-os.</p>
     <div class="toolbar"><button class="primary" id="preview">Pré-visualizar</button></div></div>
-    <div id="imp-out"></div>`;
+    <div id="imp-out"></div>
+    <div class="card" id="history"><h2>Recibos de meses já lançados</h2>
+      <p class="muted">Se os salários de meses anteriores já estão na contabilidade, traga aqui os recibos de cada trabalhador, uma linha por pessoa e mês. Ficam no Pessoal como histórico, para os recibos, o mapa anual e as declarações, sem criar nem alterar lançamentos.</p>
+      <div class="form"><label class="wide">Ficheiro (.xlsx ou .csv)<input type="file" id="hist-file" accept=".xlsx,.csv,.txt"></label></div>
+      <div class="toolbar"><button id="hist-model">Descarregar modelo</button><button class="primary" id="hist-preview">Pré-visualizar</button></div>
+      <div id="hist-out"></div></div>`;
+  historyCard(view.querySelector('#history'));
 
   view.querySelector('#model').onclick = () => {
     const fields = last?.fields;

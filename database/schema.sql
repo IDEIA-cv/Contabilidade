@@ -493,6 +493,7 @@ CREATE TABLE IF NOT EXISTS payroll_runs (
     salary_due_date TEXT,                             -- v20: prazos guardados no lançamento (um feriado alterado depois não os muda)
     inps_due_date TEXT,
     irps_due_date TEXT,
+    historic    INTEGER NOT NULL DEFAULT 0,           -- v27: 1 = recibos importados de um mês já lançado fora do Pessoal (sem lançamento próprio)
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (year, month)
 );

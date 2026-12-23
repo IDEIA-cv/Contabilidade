@@ -1,9 +1,10 @@
 {
-  "versao": "0.36.1",
+  "versao": "0.37.0",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Corrige a importação em Excel e os ficheiros ZIP em computadores onde a pasta temporária do PHP não aceita escrita.",
+  "resumo": "Traz para o Pessoal os recibos de meses já lançados na contabilidade e corrige a importação em Excel no XAMPP do Mac.",
   "novidades": [
+    "Pessoal: importar os recibos de meses cujos salários já estão na contabilidade, para o mapa anual e as declarações, sem mexer nas contas",
     "Importar trabalhadores em Excel, exportar documentos em ZIP e DPR, enviar à e-Fatura e cópias encriptadas: funcionam também no XAMPP do Mac, onde falhavam com \"Pedido com dados inválidos\"",
     "Pessoal: aviso quando o mês já tem salários na contabilidade, lançados à mão ou importados, para não contarem a dobrar",
     "Balanço: depois do apuramento do IVA, o que a empresa deve e tem a receber do Estado aparece pelo valor certo",

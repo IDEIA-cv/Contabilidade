@@ -219,6 +219,8 @@ As ações `assets.*` estão em [imobilizado](16-imobilizado.md#api); as de inve
 | `month.close_mark` | POST | `year`, `month`, `item`, `done` (1/0), `note?` — marca ou desmarca à mão |
 | `month.close_items` | POST | `items` (lista de textos) — itens da empresa, repetidos em todos os meses |
 | `payroll.import_preview` / `payroll.import` | POST (multipart, admin) | `file` (.xlsx ou .csv), `year` (saldos de férias), `map?` (JSON campo → coluna) — pré-visualiza ou grava tudo ou nada |
+| `payroll.history_template` | GET (admin) | — colunas do modelo dos recibos de meses já lançados |
+| `payroll.history_preview` / `payroll.history_import` | POST (multipart, admin) | `file` (.xlsx ou .csv) — recibos de meses cujos salários já estão na contabilidade; pré-visualiza ou grava tudo ou nada, sem lançamentos |
 | `payroll.absence_save` | POST | `id?`, `employee_id`, `kind`, `date_from`, `date_to?`, `hours?` (parte do dia), `certificate?`, `inps_subsidy?`, `notes?` — divide por mês; devolve os processamentos em rascunho atualizados |
 | `payroll.overtime_save` | POST | `id?`, `employee_id`, `date`, `hours`, `night?`, `notes?` |
 | `payroll.absence_delete` / `payroll.overtime_delete` | POST | `id` (recusado se já entrou num processamento lançado) |

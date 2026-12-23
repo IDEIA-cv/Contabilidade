@@ -10,7 +10,7 @@ use PDO;
  */
 final class Db
 {
-    public const SCHEMA_VERSION = 26;
+    public const SCHEMA_VERSION = 27;
 
     /**
      * v24: proteções na própria base de dados (revisão de qualidade v0.25). Lançamentos validados e documentos de venda
@@ -394,6 +394,13 @@ SQL;
             }
             if ($this->meta('dpr_calendar_since') === null) {
                 $this->setMeta('dpr_calendar_since', date('Y-m', strtotime('first day of last month')));
+            }
+            $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
+        }
+        if ($v < 27) {
+            // v27: histórico no Pessoal: recibos de meses cujos salários já estavam na contabilidade (sem lançamento próprio)
+            if (!in_array('historic', array_column($this->all('PRAGMA table_info(payroll_runs)'), 'name'), true)) {
+                $this->pdo->exec('ALTER TABLE payroll_runs ADD COLUMN historic INTEGER NOT NULL DEFAULT 0');
             }
             $this->setMeta('schema_version', (string) self::SCHEMA_VERSION);
         }

@@ -192,12 +192,15 @@ final class MonthClose
                 if (!self::hasEmployees($db, $first, $last)) {
                     return $r('na', 'Sem trabalhadores no mês.');
                 }
-                $run = $db->one('SELECT id, status, payment_entry_id FROM payroll_runs WHERE year = ? AND month = ?', [$year, $month]);
+                $run = $db->one('SELECT id, status, payment_entry_id, historic FROM payroll_runs WHERE year = ? AND month = ?', [$year, $month]);
                 if (!$run) {
                     return $r('pendente', 'Processamento por criar.');
                 }
                 if ($run['status'] !== 'lancado') {
                     return $r('pendente', 'Processamento em rascunho.');
+                }
+                if ((int) $run['historic']) {
+                    return $r('feito', 'Lançados na contabilidade fora do Pessoal.');
                 }
                 return $run['payment_entry_id'] ? $r('feito') : $r('pendente', 'Salários por pagar.');
             case 'inps_irps':
@@ -212,7 +215,7 @@ final class MonthClose
                 if (!$run) {
                     return $r('pendente', "Processamento de {$label} por lançar.");
                 }
-                $open = array_filter(Payroll::get($db, (int) $run['id'])['obligations'], static fn($o) => in_array($o['kind'], ['inps', 'irps'], true) && !in_array($o['status'], ['pago', 'sem_valor'], true));
+                $open = array_filter(Payroll::get($db, (int) $run['id'])['obligations'], static fn($o) => in_array($o['kind'], ['inps', 'irps'], true) && !in_array($o['status'], ['pago', 'sem_valor', 'historico'], true));
                 return $open ? $r('pendente', implode(' e ', array_map(static fn($o) => strtoupper($o['kind']), $open)) . " de {$label} por entregar.") : $r('feito');
             case 'iva':
                 if (Regime::isRempe($db, $last)) {
