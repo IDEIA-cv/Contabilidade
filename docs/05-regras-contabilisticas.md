@@ -80,7 +80,7 @@ Base: `Reports::leafBalances()` soma débito − crédito por conta de movimento
 | Estado (passivo) | 24 | folhas credoras |
 | Outras contas a pagar | 21, 23, 27 | folhas credoras |
 
-A classe 2 é repartida por **sinal de cada conta folha e terceiro** (v0.11.1): um cliente com saldo credor (adiantamento ou pagamento a mais) vai para o passivo sem abater a dívida dos outros clientes que estão na mesma 211. A classe 1 é repartida por conta: uma caixa ou banco com saldo credor aparece no passivo corrente ("Caixa e bancos com saldo credor") e o painel mostra um alerta, em vez de ficar compensada com os outros meios financeiros. O balanço verifica e mostra se ativo = capital próprio + passivo.
+A classe 2 é repartida por **sinal de cada conta folha e terceiro** (v0.11.1): um cliente com saldo credor (adiantamento ou pagamento a mais) vai para o passivo sem abater a dívida dos outros clientes que estão na mesma 211. As contas 24 (Estado) contam só por conta (v0.35.1), porque o apuramento do IVA as salda sem terceiro. A classe 1 é repartida por conta: uma caixa ou banco com saldo credor aparece no passivo corrente ("Caixa e bancos com saldo credor") e o painel mostra um alerta, em vez de ficar compensada com os outros meios financeiros. O balanço verifica e mostra se ativo = capital próprio + passivo.
 
 ### Linhas da DR
 

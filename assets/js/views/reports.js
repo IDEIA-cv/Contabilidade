@@ -114,7 +114,7 @@ export async function render({ view, params, query }) {
       <div class="table-wrap"><table>${head('Capital próprio e passivo')}<tbody>${sec(s.cp)}${sec(s.pnc)}${sec(s.pc)}
         <tr class="total"><td>TOTAL DO CAPITAL PRÓPRIO E PASSIVO</td><td class="num">${money(r.total_capital_proprio + r.total_passivo)}</td>${pc(p ? p.total_capital_proprio + p.total_passivo : 0)}</tr></tbody></table></div></div>
       ${r.difference !== 0 ? `<div class="alert bad">Diferença de ${money(r.difference)} entre ativo e capital próprio + passivo. Verifique contas fora do mapeamento.</div>` : '<div class="alert good">Ativo = Capital próprio + Passivo ✓</div>'}
-      <p class="muted small">Modelo simplificado com base nas classes SNCRF. Os saldos da classe 2 são separados conta a conta: devedores no ativo, credores no passivo.</p>`;
+      <p class="muted small">Modelo simplificado com base nas classes SNCRF. Os saldos da classe 2 são separados por conta e terceiro (Estado: só por conta): devedores no ativo, credores no passivo.</p>`;
   }
 
   if (type === 'dr') {

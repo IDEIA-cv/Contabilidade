@@ -1,9 +1,10 @@
 {
-  "versao": "0.35.0",
+  "versao": "0.35.1",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "O Balanço soma os saldos dos anos anteriores ainda por fechar.",
+  "resumo": "Corrige o Balanço depois do apuramento do IVA.",
   "novidades": [
+    "Balanço: depois do apuramento do IVA, o que a empresa deve e tem a receber do Estado aparece pelo valor certo",
     "Balanço e contas anuais: com anos anteriores por fechar, os saldos desses anos já vêm somados e uma nota diz quais são"
   ],
   "minima_correta": {},
