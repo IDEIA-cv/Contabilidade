@@ -39,7 +39,7 @@ final class PayrollHistory
     public static function run(Db $db, string $content, string $filename, bool $commit): array
     {
         [$headers, $data] = PayrollImport::read($content, $filename);
-        $types = array_values(array_filter(Payroll::items($db), static fn($t) => (int) $t['active']));
+        $types = array_values(array_filter(Payroll::items($db), static fn($t) => (int) $t['active'] === 1));
         [$map, $items] = self::columns($headers, $data, $types);
         $rows = [];
         $months = [];
@@ -100,7 +100,7 @@ final class PayrollHistory
     /** Colunas do modelo: as fixas, com os abonos a seguir às faltas. */
     public static function template(Db $db): array
     {
-        return ['columns' => self::labels(array_values(array_filter(Payroll::items($db), static fn($t) => (int) $t['active'])))];
+        return ['columns' => self::labels(array_values(array_filter(Payroll::items($db), static fn($t) => (int) $t['active'] === 1)))];
     }
 
     private static function labels(array $types): array
