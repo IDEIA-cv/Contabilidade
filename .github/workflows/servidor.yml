@@ -78,6 +78,9 @@ jobs:
               </Directory>
           </VirtualHost>
           EOF
+          # só as portas dos dois sites: a 443 do ports.conf está às vezes ocupada por um proxy do próprio runner (127.0.0.2:443)
+          # e o Apache não arrancava
+          echo '# portas em sites-available/ideia.conf' | sudo tee /etc/apache2/ports.conf >/dev/null
           sudo a2dissite 000-default >/dev/null
           sudo a2ensite ideia >/dev/null
           # se não arrancar, o error.log fica vazio: o motivo só aparece no journal (e na lista de portas ocupadas)
