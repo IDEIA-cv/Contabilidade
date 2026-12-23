@@ -318,3 +318,7 @@ Fase C e pontos 3 e 6 do [plano da fase 2 do Pessoal](24-pessoal-fase2-plano.md)
 ## Feito — versão 0.37.0 (recibos de meses já lançados)
 
 - **Pessoal** (pedido de 23/12/2026): importar os recibos por trabalhador de meses cujos salários já estão na contabilidade. Ficam como histórico, para os recibos, o mapa anual e as declarações, sem criar nem alterar lançamentos. Ver [18](18-fiscalidade-e-pessoal.md).
+
+## Feito — versão 0.37.1 (Fecho do mês com recibos importados)
+
+- **Fecho do mês**: nos meses de histórico do Pessoal, os salários e a entrega do INPS e do IRPS apareciam como feitos sem o programa saber se estavam pagos. Passam a pedir confirmação à mão.

@@ -200,7 +200,7 @@ final class MonthClose
                     return $r('pendente', 'Processamento em rascunho.');
                 }
                 if ((int) $run['historic']) {
-                    return $r('feito', 'Lançados na contabilidade fora do Pessoal.');
+                    return $r('pendente', 'Lançados na contabilidade fora do Pessoal: confirme que estão pagos e marque à mão.', false);
                 }
                 return $run['payment_entry_id'] ? $r('feito') : $r('pendente', 'Salários por pagar.');
             case 'inps_irps':
@@ -215,7 +215,10 @@ final class MonthClose
                 if (!$run) {
                     return $r('pendente', "Processamento de {$label} por lançar.");
                 }
-                $open = array_filter(Payroll::get($db, (int) $run['id'])['obligations'], static fn($o) => in_array($o['kind'], ['inps', 'irps'], true) && !in_array($o['status'], ['pago', 'sem_valor', 'historico'], true));
+                $open = array_filter(Payroll::get($db, (int) $run['id'])['obligations'], static fn($o) => in_array($o['kind'], ['inps', 'irps'], true) && !in_array($o['status'], ['pago', 'sem_valor'], true));
+                if ($open && in_array('historico', array_column($open, 'status'), true)) {
+                    return $r('pendente', "{$label} foi lançado fora do Pessoal: confirme que o INPS e o IRPS estão entregues e marque à mão.", false);
+                }
                 return $open ? $r('pendente', implode(' e ', array_map(static fn($o) => strtoupper($o['kind']), $open)) . " de {$label} por entregar.") : $r('feito');
             case 'iva':
                 if (Regime::isRempe($db, $last)) {

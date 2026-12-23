@@ -1,9 +1,10 @@
 {
-  "versao": "0.37.0",
+  "versao": "0.37.1",
   "nivel": "normal",
   "afeta": [],
-  "resumo": "Traz para o Pessoal os recibos de meses já lançados na contabilidade e corrige a importação em Excel no XAMPP do Mac.",
+  "resumo": "O Fecho do mês deixa de dar como pagos os meses com recibos importados.",
   "novidades": [
+    "Fecho do mês: nos meses com recibos importados, pede para confirmar os pagamentos em vez de os dar como feitos",
     "Pessoal: importar os recibos de meses cujos salários já estão na contabilidade, para o mapa anual e as declarações, sem mexer nas contas",
     "Importar trabalhadores em Excel, exportar documentos em ZIP e DPR, enviar à e-Fatura e cópias encriptadas: funcionam também no XAMPP do Mac, onde falhavam com \"Pedido com dados inválidos\"",
     "Pessoal: aviso quando o mês já tem salários na contabilidade, lançados à mão ou importados, para não contarem a dobrar",

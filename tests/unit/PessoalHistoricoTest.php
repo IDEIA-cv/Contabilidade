@@ -57,7 +57,12 @@ return [
         same(0, $a['check']['irps']['manual'], 'o lançado fora do Pessoal já está no mapa');
         check(str_contains(Payroll::payslipHtml($db, (int) $ana['id']), '56 900,00'), 'recibo');
         $items = array_column(MonthClose::get($db, 2025, 1)['items'], null, 'key');
-        same('feito', $items['salarios']['status']);
+        same(['pendente', false], [$items['salarios']['status'], $items['salarios']['auto']], 'o programa não sabe se estão pagos: pede confirmação');
+        $next = fn() => array_column(MonthClose::get($db, 2025, 2)['items'], null, 'key')['inps_irps'];
+        same('pendente', $next()['status'], 'nem se o INPS e o IRPS foram entregues');
+        check(str_contains((string) $next()['detail'], '01/2025 foi lançado fora do Pessoal'));
+        MonthClose::mark($db, 2025, 2, 'inps_irps', true);
+        same('manual', $next()['status']);
     },
     'histórico: não se paga, não se anula, não se lança; apaga-se e substitui-se' => function () {
         $db = historySetup();
